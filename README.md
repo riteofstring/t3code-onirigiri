@@ -10,6 +10,12 @@ conversation, terminal, browser, file view and diff is a pane on a niri-style ca
 in rows and columns, pan across them and zoom out to an overview. T3 Code's sidebar, settings and
 providers are unchanged.
 
+<p align="center">
+  <a href="https://onirigiri.dev/t3"><img src="docs/onirigiri/images/workspace.jpg" alt="The workspace: T3 Code's thread sidebar beside a grid of chat panes, with a terminal and a file pane below and a minimap in the corner" width="880"></a>
+</p>
+
+<p align="center"><em>Chats, a terminal and files side by side. <a href="https://onirigiri.dev/t3">Watch it move</a>.</em></p>
+
 This is an alpha. It is not made, endorsed or supported by the T3 Code team.
 
 ## Install
@@ -19,7 +25,8 @@ You do not need to build anything. Every
 for each platform under **Assets**. Take the newest release.
 
 Before you install, quit T3 Code if it is running. This app reads and writes the same `~/.t3` data
-as T3 Code, so keep a copy of that folder.
+as T3 Code, so keep a copy of that folder. On Windows, the installer also replaces an installed
+T3 Code.
 
 ### macOS (Apple silicon)
 
@@ -39,8 +46,8 @@ There is no installer for Intel Macs.
 2. Windows shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
 3. The installer finishes by itself and starts the app.
 
-The installer uses T3 Code's installer identity and install folder, so it replaces an installed
-T3 Code. Where Smart App Control is on, Windows blocks the installer and offers no way to run it.
+It replaces an installed T3 Code because it uses T3 Code's installer identity and install folder.
+Where Smart App Control is on, Windows blocks the installer and offers no way to run it.
 
 ### Linux (x64)
 
