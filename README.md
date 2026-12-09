@@ -82,6 +82,8 @@ shortcuts below; elsewhere use Alt.
 | Shift + Option + N        | New pane below, as a split                                 |
 | Option + [ / ]            | Pull a pane into the column beside it, or out of its split |
 | Option + R                | Cycle column width                                         |
+| Option + T                | New chat as a tab                                          |
+| Shift + Option + [ / ]    | Move the chat into the pane beside it, as a tab            |
 | Control + Tab             | Next tab in the pane                                       |
 | Enter                     | Leave the overview at the selection, or fill an empty cell |
 

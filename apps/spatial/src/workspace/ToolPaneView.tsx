@@ -49,7 +49,8 @@ import { MAX_TERMINALS_PER_GROUP } from "@t3tools/web/src/types";
 import { PaneProjectPicker } from "./PaneProjectPicker";
 import { usePaneActivity } from "./paneActivity";
 import { newToolResourceId, toolPaneSurface, type ToolPane } from "./useToolPanes";
-import { PaneTabStrip } from "./PaneTabStrip";
+import { TAB_BAR_FILL, WorkspaceTabStrip } from "./WorkspaceTabStrip";
+import { toolSurfaceTitle } from "./useWorkspacePanes";
 import { useToolPaneContext } from "./useToolPaneContext";
 
 const directions: Readonly<
@@ -106,7 +107,7 @@ export function ToolPaneView({
   tabs?: {
     select: (surfaceId: string) => void;
     close: (surfaceId: string) => void;
-    move: (surfaceId: string, index: number) => void;
+    dragStart?: (surfaceId: string, event: React.PointerEvent<HTMLElement>) => void;
   };
 }) {
   const interactive = useOnirigiriPaneInteractive();
@@ -116,6 +117,7 @@ export function ToolPaneView({
     [pane.environmentId, pane.threadId],
   );
   const surface = toolPaneSurface(pane);
+  const showTabs = Boolean(pane.tabs && pane.tabs.length > 1 && tabs && surface);
   const data = useToolPaneContext(threadRef, {
     detail:
       surface?.kind === "diff" || surface?.kind === "files" || surface?.kind === "file"
@@ -476,37 +478,44 @@ export function ToolPaneView({
         }}
       >
         <header
-          className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 bg-background pr-[calc(var(--workspace-controls-right)+1px)] pl-(--workspace-gutter-start)"
+          className={`flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 pr-[calc(var(--workspace-controls-right)+1px)] ${
+            showTabs ? `pl-0 ${TAB_BAR_FILL}` : "bg-background pl-(--workspace-gutter-start)"
+          }`}
           data-tool-pane-header
         >
-          <WorkspaceBreadcrumb ariaLabel="Pane breadcrumb" className="flex-1 overflow-clip">
-            {subtitle ? (
-              <>
-                <WorkspaceBreadcrumbItem className="shrink">
-                  <WorkspaceBreadcrumbText className="max-w-40">{subtitle}</WorkspaceBreadcrumbText>
-                </WorkspaceBreadcrumbItem>
-                <WorkspaceBreadcrumbSeparator>
-                  <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
-                </WorkspaceBreadcrumbSeparator>
-              </>
-            ) : null}
-            <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
-              <h2 className="min-w-0">
-                <WorkspaceBreadcrumbText>{title}</WorkspaceBreadcrumbText>
-              </h2>
-            </WorkspaceBreadcrumbItem>
-          </WorkspaceBreadcrumb>
+          {showTabs ? (
+            <WorkspaceTabStrip
+              label="Pane tabs"
+              variant="header"
+              tabs={pane.tabs!.map((tab) => ({ id: tab.id, title: toolSurfaceTitle(tab) }))}
+              activeId={surface!.id}
+              onSelect={(surfaceId) => tabs!.select(surfaceId)}
+              onClose={(surfaceId) => tabs!.close(surfaceId)}
+              onDragStart={tabs!.dragStart}
+            />
+          ) : (
+            <WorkspaceBreadcrumb ariaLabel="Pane breadcrumb" className="flex-1 overflow-clip">
+              {subtitle ? (
+                <>
+                  <WorkspaceBreadcrumbItem className="shrink">
+                    <WorkspaceBreadcrumbText className="max-w-40">
+                      {subtitle}
+                    </WorkspaceBreadcrumbText>
+                  </WorkspaceBreadcrumbItem>
+                  <WorkspaceBreadcrumbSeparator>
+                    <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
+                  </WorkspaceBreadcrumbSeparator>
+                </>
+              ) : null}
+              <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+                <h2 className="min-w-0">
+                  <WorkspaceBreadcrumbText>{title}</WorkspaceBreadcrumbText>
+                </h2>
+              </WorkspaceBreadcrumbItem>
+            </WorkspaceBreadcrumb>
+          )}
           <PaneWindowControls controls={controls} />
         </header>
-        {pane.tabs && pane.tabs.length > 1 && tabs ? (
-          <PaneTabStrip
-            tabs={pane.tabs}
-            activeId={surface?.id}
-            onSelect={(surfaceId) => tabs.select(surfaceId)}
-            onClose={(surfaceId) => tabs.close(surfaceId)}
-            onMove={(surfaceId, index) => tabs.move(surfaceId, index)}
-          />
-        ) : null}
         {error ? (
           <div role="alert" className="flex items-center gap-2 px-3 py-2 text-sm text-destructive">
             <span className="min-w-0 flex-1">{error}</span>

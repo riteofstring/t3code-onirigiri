@@ -91,6 +91,8 @@ advanced controls lists every shortcut. The main ones (Option on macOS, Alt else
 | Option + [ / ]            | Pull a pane into the column beside it, or out of its split |
 | Option + R                | Cycle the column through a third, half, two thirds, full   |
 | Option + C                | Center the focused pane, or keep it at the left            |
+| Option + T                | New chat as a tab in the focused pane                      |
+| Shift + Option + [ / ]    | Move the chat into the pane beside it, as a tab            |
 | Control + Tab             | Next tab in the pane (Shift for the previous one)          |
 | Option + W                | Close the tab, or the pane when it has one tab             |
 | Shift + Option + T        | Reopen the last closed tab or chat                         |
@@ -103,11 +105,20 @@ A column can hold several panes stacked as a split, such as a chat with its term
 
 - Control + Up and Down swap panes within a split.
 
+Chats can share a pane as tabs too. Option+T opens a new chat as a tab, and Shift+Option+[ or ]
+moves the focused chat into the pane beside it. Only the chat on show is loaded; picking another tab
+swaps it into the same place, and opening a tabbed chat from the sidebar shows its tab.
+
+Tabs of either kind can be dragged. Click a tab to show it, or middle-click to close it. Drop a tab
+on the top bar of another pane to add it there (tool tabs join side panes of the same chat), or on
+a pane's left, right, top or bottom half to give it its own pane on that side. Escape cancels a
+drag.
+
 Three options in the advanced controls change where things open:
 
 - **Open tools as tabs** (on by default). Files, diffs and pull requests open as tabs in their chat's
-  side pane instead of a pane each. Click a tab to show it, drag it to reorder, or middle-click to
-  close it. A diff the agent opens on its own is added behind the tab you are reading.
+  side pane instead of a pane each. A diff the agent opens on its own is added behind the tab you
+  are reading.
 - **Open terminals below their chat** (off by default). A new terminal opens as a split under its
   chat.
 - **Keep recent chats loaded** (off by default). The eight chats you viewed last stay loaded wherever

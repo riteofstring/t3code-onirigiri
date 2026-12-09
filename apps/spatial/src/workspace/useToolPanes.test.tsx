@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { useToolPanes } from "./useToolPanes";
+import { toolPaneSurfaces, useToolPanes } from "./useToolPanes";
 import { createSpatialSurfaceNavigation } from "./SpatialSurfaceHost";
 import {
   browserSurface,
@@ -686,4 +686,40 @@ it("adds an automatic diff as a background tab, and closes a pane with its last 
   expect(hook.takeClosedTab()).toMatchObject({ surface: { kind: "pull-request" } });
   expect(hook.takeClosedTab()).toMatchObject({ surface: { kind: "diff" } });
   expect(hook.takeClosedTab()).toBeNull();
+});
+
+it("moves a tab into another side pane of the same chat, or out into a new pane", async () => {
+  await mount();
+  await act(() => hook.setOpensAsTabs(true));
+  const ref = thread("t1");
+  const navigation = createSpatialSurfaceNavigation(hook, "thread-source", vi.fn());
+  await act(() => navigation.open(ref, "diff"));
+  await act(() => navigation.openFile(ref, "src/app.ts", 3));
+  const side = hook.toolPanes[0]!.paneId;
+  const file = hook.toolPanes[0]!.surface!.id;
+  let added: string | null = null;
+  await act(() => {
+    added = hook.transferTab(side, file, null);
+  });
+  expect(
+    hook.toolPanes.map((pane) => [pane.paneId, toolPaneSurfaces(pane).map((tab) => tab.kind)]),
+  ).toEqual([
+    [side, ["diff"]],
+    [added, ["file"]],
+  ]);
+  await act(() => {
+    hook.transferTab(added!, file, { paneId: side, index: 0 });
+  });
+  expect(hook.toolPanes).toHaveLength(1);
+  expect(hook.toolPanes[0]!.tabs?.map((tab) => tab.kind)).toEqual(["file", "diff"]);
+  expect(hook.toolPanes[0]!.surface?.kind).toBe("file");
+
+  await act(() => navigation.open(thread("t2"), "diff"));
+  const other = hook.toolPanes.find((pane) => pane.threadId === "t2")!.paneId;
+  let refused: string | null = "unset";
+  await act(() => {
+    refused = hook.transferTab(side, file, { paneId: other, index: 0 });
+  });
+  expect(refused).toBeNull();
+  expect(hook.toolPanes.find((pane) => pane.paneId === side)?.tabs).toHaveLength(2);
 });

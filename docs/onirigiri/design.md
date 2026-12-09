@@ -76,6 +76,17 @@ This page records constraints that span files and are easy to break without noti
   diffs, pull requests and lineage take tabs. Terminals, browsers and devices stay one per pane,
   because closing them ends a session and needs confirmation. Surface lookups search every tab, so
   opening a surface that is already open in a background tab shows that tab instead of a copy.
+- Chat tabs are groups of thread panes in `chatTabs.ts`, saved under `onirigiri-t3:chat-tabs`. Only
+  a group's active chat is a workspace pane; the others are hidden like dismissed chats, so they hold
+  no mounted tree, picture slot or lifecycle entry. Every group change reports which chat takes
+  which cell, and the pane reconciliation puts the incoming chat in the outgoing chat's cell
+  (`replacePane`), so a chat keeps its own pane ID, picture and scroll state across tab switches.
+  Groups drop chats that no longer exist; one left with a single chat dissolves.
+- Tab dragging is pointer-based (`tabDrag.ts`), like the upstream layout redesign: a 6 px
+  threshold, Escape to cancel, and targets read from the engine's `data-onirigiri-pane-id`
+  elements. The top 48 px of a pane adds the tab there; the rest of the pane docks it on the
+  nearest side through `dockPane`. A dragged chat tab leaves its group; a dragged tool tab moves
+  between side panes of one chat, or into a new one, through `transferTab`.
 - Each layout mode keeps its own saved layout and switching remounts the workspace. A stored mode wins
   over `?layout=`. Persisted state uses the `onirigiri-t3:*` local storage keys and the
   `onirigiri-t3-pane-pictures` database; renaming either drops users' saved state.

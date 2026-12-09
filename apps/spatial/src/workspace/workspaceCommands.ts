@@ -8,7 +8,10 @@ export type WorkspaceCommand =
   | "nextTab"
   | "previousTab"
   | "closeTab"
-  | "reopenTab";
+  | "reopenTab"
+  | "newChatTab"
+  | "tabIntoLeft"
+  | "tabIntoRight";
 
 const OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
   KeyN: "newPane",
@@ -17,11 +20,14 @@ const OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
   KeyR: "cycleColumnWidth",
   KeyC: "toggleCenter",
   KeyW: "closeTab",
+  KeyT: "newChatTab",
 };
 
 const SHIFT_OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
   KeyN: "newPaneBelow",
   KeyT: "reopenTab",
+  BracketLeft: "tabIntoLeft",
+  BracketRight: "tabIntoRight",
 };
 
 export interface WorkspaceCommandKey {
@@ -65,6 +71,15 @@ export const WORKSPACE_COMMAND_SHORTCUTS = [
   {
     label: "Previous tab in the pane",
     binding: binding("Tab", { control: true, shift: true }),
+  },
+  { label: "New chat tab in the pane", binding: binding("t") },
+  {
+    label: "Move the chat into the pane on the left as a tab",
+    binding: binding("[", { shift: true }),
+  },
+  {
+    label: "Move the chat into the pane on the right as a tab",
+    binding: binding("]", { shift: true }),
   },
   { label: "Close the tab", binding: binding("w") },
   { label: "Reopen the last closed tab", binding: binding("t", { shift: true }) },

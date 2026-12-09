@@ -307,6 +307,49 @@ export function useToolPanes() {
       changeTabs(paneId, (tabs) => movePaneTab(tabs, surfaceId, index)),
     [changeTabs],
   );
+  const transferTab = useCallback(
+    (fromPaneId: string, surfaceId: string, to: { paneId: string; index: number } | null) => {
+      const current = currentRef.current;
+      const source = current.find((entry) => entry.paneId === fromPaneId);
+      const surface = source && toolPaneSurfaces(source).find((entry) => entry.id === surfaceId);
+      if (!source || !surface) return null;
+      const target = to && current.find((entry) => entry.paneId === to.paneId);
+      if (to && (!target || !canTakeTab(source, target))) return null;
+      const remaining = closePaneTab(paneTabs(source), surfaceId);
+      const paneId = target?.paneId ?? newToolResourceId(TOOL_PANE_PREFIX);
+      const moved: ToolPane = target
+        ? withTabs(target, {
+            tabs: (() => {
+              const tabs = [...paneTabs(target).tabs];
+              tabs.splice(Math.max(0, Math.min(tabs.length, to!.index)), 0, surface);
+              return tabs;
+            })(),
+            activeId: surface.id,
+          })
+        : {
+            paneId,
+            kind: "surface",
+            environmentId: source.environmentId,
+            threadId: source.threadId,
+            surface,
+          };
+      update((panes) => {
+        const next = panes.flatMap((entry) => {
+          if (entry.paneId === fromPaneId)
+            return remaining === null ? [] : [withTabs(entry, remaining)];
+          if (entry.paneId === paneId) return [moved];
+          return [entry];
+        });
+        if (target) return next;
+        const at = next.findIndex((entry) => entry.paneId === fromPaneId);
+        return at === -1
+          ? [...next, moved]
+          : [...next.slice(0, at + 1), moved, ...next.slice(at + 1)];
+      });
+      return paneId;
+    },
+    [update],
+  );
   const closedTabs = useRef<readonly ClosedTab[]>([]);
   const rememberClosedChat = useCallback((paneId: string) => {
     closedTabs.current = rememberClosed(
@@ -427,12 +470,14 @@ export function useToolPanes() {
       selectTab,
       stepTab,
       moveTab,
+      transferTab,
       closeTab,
       takeClosedTab,
       rememberClosedChat,
       setOpensAsTabs,
     }),
     [
+      transferTab,
       selectTab,
       stepTab,
       moveTab,
@@ -459,6 +504,15 @@ export function toolPaneSurface(pane: ToolPane): RightPanelSurface | null {
   if (pane.kind === "terminal" && pane.terminalId) return terminalSurface(pane.terminalId);
   if (pane.kind === "diff") return { id: "diff", kind: "diff" };
   return null;
+}
+
+export function canTakeTab(source: ToolPane, target: ToolPane): boolean {
+  return (
+    source.paneId !== target.paneId &&
+    source.environmentId === target.environmentId &&
+    source.threadId === target.threadId &&
+    canHoldTabs(toolPaneSurface(target))
+  );
 }
 
 export function toolPaneSurfaces(pane: ToolPane): readonly RightPanelSurface[] {

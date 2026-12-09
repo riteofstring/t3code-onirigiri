@@ -14,6 +14,8 @@ import {
   pullPane,
   placePane,
   placePaneInSplit,
+  replacePane,
+  dockPane,
   splitPlacementOf,
   reconcilePaneLayout,
   threadLayoutPositions,
@@ -487,4 +489,40 @@ it("remembers where a pane sits in its split so a replacement can take the same 
   assertOnirigiriLayout(replaced);
   expect(columnsOf(replaced)).toEqual([["a", "x", "b", "c"]]);
   expect(splitPlacementOf(stripLayout(["a"]), "a")).toBeNull();
+});
+
+it("puts a pane in another pane's cell, closing the column it leaves and keeping focus with it", () => {
+  const split = placePaneInSplit(stripLayout(["a", "b", "c", "d"]), "b", below("a"));
+  const swapped = replacePane(split, "b", "d");
+  assertOnirigiriLayout(swapped);
+  expect(columnsOf(swapped)).toEqual([["a", "d"], ["c"]]);
+  expect(swapped.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1]);
+  expect(swapped.cursor).toEqual({ column: 0, row: 0, split: 1 });
+
+  const joined = replacePane(stripLayout(["a", "b", "c"]), "b", "a");
+  assertOnirigiriLayout(joined);
+  expect(columnsOf(joined)).toEqual([["a"], ["c"]]);
+  expect(joined.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1]);
+  expect(joined.cursor).toEqual({ column: 0, row: 0, split: 0 });
+
+  const fresh = replacePane(stripLayout(["a", "b"]), "a", "new");
+  assertOnirigiriLayout(fresh);
+  expect(columnsOf(fresh)).toEqual([["new"], ["b"]]);
+  expect(replacePane(fresh, "missing", "b")).toBe(fresh);
+});
+
+it("docks a pane beside, above or below another, leaving any split it was in", () => {
+  const layout = stripLayout(["a", "b", "c", "d"]);
+  expect(columnsOf(dockPane(layout, "d", "a", "right"))).toEqual([["a"], ["d"], ["b"], ["c"]]);
+  expect(columnsOf(dockPane(layout, "a", "c", "right"))).toEqual([["b"], ["c"], ["a"], ["d"]]);
+  expect(columnsOf(dockPane(layout, "a", "c", "left"))).toEqual([["b"], ["a"], ["c"], ["d"]]);
+  const below = dockPane(layout, "d", "b", "below");
+  assertOnirigiriLayout(below);
+  expect(columnsOf(below)).toEqual([["a"], ["b", "d"], ["c"]]);
+  const above = dockPane(below, "d", "c", "above");
+  expect(columnsOf(above)).toEqual([["a"], ["b"], ["d", "c"]]);
+  const out = dockPane(below, "d", "a", "left");
+  assertOnirigiriLayout(out);
+  expect(columnsOf(out)).toEqual([["d"], ["a"], ["b"], ["c"]]);
+  expect(out.cursor).toEqual({ column: 0, row: 0, split: 0 });
 });

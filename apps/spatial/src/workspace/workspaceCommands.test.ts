@@ -23,6 +23,9 @@ it("maps Option chords by physical key, so macOS Option characters still match",
   expect(press("KeyC", { alt: true })).toBe("toggleCenter");
   expect(press("KeyW", { alt: true })).toBe("closeTab");
   expect(press("KeyT", { alt: true, shift: true })).toBe("reopenTab");
+  expect(press("KeyT", { alt: true })).toBe("newChatTab");
+  expect(press("BracketLeft", { alt: true, shift: true })).toBe("tabIntoLeft");
+  expect(press("BracketRight", { alt: true, shift: true })).toBe("tabIntoRight");
   expect(press("Tab", { ctrl: true })).toBe("nextTab");
   expect(press("Tab", { ctrl: true, shift: true })).toBe("previousTab");
 });
@@ -31,7 +34,6 @@ it("leaves T3's Command and Control+Option chords and unmodified keys alone", ()
   expect(press("KeyN", { alt: true, meta: true })).toBeNull();
   expect(press("KeyN", { alt: true, ctrl: true })).toBeNull();
   expect(press("KeyN", {})).toBeNull();
-  expect(press("KeyT", { alt: true })).toBeNull();
   expect(press("Tab", { ctrl: true, alt: true })).toBeNull();
   expect(press("Tab", { ctrl: true, meta: true })).toBeNull();
 });
