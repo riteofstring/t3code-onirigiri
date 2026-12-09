@@ -44,6 +44,7 @@ export function createPaneLifecycleStore(
   let quietSince = performance.now();
   const visited = new Set<string>();
   const focusedAt = new Map<string, number>(focused ? [[focused, performance.now()]] : []);
+  const seenAt = new Map<string, number>(focusedAt);
   const listeners = new Map<string, Set<() => void>>();
   const dataListeners = new Map<string, Set<() => void>>();
   const motionListeners = new Set<() => void>();
@@ -156,7 +157,7 @@ export function createPaneLifecycleStore(
     if (focused && keep.has(focused)) mount(focused);
     if (admitArrivals(keep)) return;
     if (performance.now() - quietSince < QUIET_MS) return;
-    const recent = recentlyViewed();
+    const recent = recentlyViewed(keep);
     for (const id of [...mounted].sort(evictionOrder)) {
       if (mounted.size <= capacity(keep)) break;
       if (
@@ -169,11 +170,11 @@ export function createPaneLifecycleStore(
         evict(id);
     }
   };
-  const recentlyViewed = () =>
+  const recentlyViewed = (keep: Set<string>) =>
     keepRecent
       ? new Set(
-          [...focusedAt]
-            .filter(([id]) => panes.has(id))
+          [...seenAt]
+            .filter(([id]) => panes.has(id) && !keep.has(id))
             .sort(([, a], [, b]) => b - a)
             .slice(0, RECENT_CHATS)
             .map(([id]) => id),
@@ -182,8 +183,7 @@ export function createPaneLifecycleStore(
   const capacity = (keep: Set<string>) =>
     keepRecent ? keep.size + RECENT_CHATS : Math.max(maxMounted, keep.size);
   const evictionOrder = (a: string, b: string) =>
-    (keepRecent ? (focusedAt.get(a) ?? 0) - (focusedAt.get(b) ?? 0) : 0) ||
-    distance(b) - distance(a);
+    (keepRecent ? (seenAt.get(a) ?? 0) - (seenAt.get(b) ?? 0) : 0) || distance(b) - distance(a);
   const release = (retry: boolean) => {
     if (!capturing) return;
     const { paneId } = capturing;
@@ -382,7 +382,7 @@ export function createPaneLifecycleStore(
       }
       const keep = retained();
       if (mounted.size >= capacity(keep)) {
-        const recent = recentlyViewed();
+        const recent = recentlyViewed(keep);
         const farthest = [...mounted]
           .filter((id) => !keep.has(id) && !recent.has(id) && hasPicture(id))
           .sort(evictionOrder)
@@ -562,7 +562,10 @@ export function createPaneLifecycleStore(
       focused = paneId;
       arriving = null;
       overdue.clear();
-      if (paneId !== null) focusedAt.set(paneId, performance.now());
+      if (paneId !== null) {
+        focusedAt.set(paneId, performance.now());
+        seenAt.set(paneId, performance.now());
+      }
       if (moving) {
         const arrived = paneId !== null && covered.delete(paneId);
         if (arrived) motionHolds.set(paneId, true);
@@ -606,7 +609,7 @@ export function createPaneLifecycleStore(
         overdue,
       ])
         for (const id of ids) if (!panes.has(id)) ids.delete(id);
-      for (const entries of [retryAt, motionHolds, focusedAt])
+      for (const entries of [retryAt, motionHolds, focusedAt, seenAt])
         for (const id of entries.keys()) if (!panes.has(id)) entries.delete(id);
       schedule();
     },
@@ -644,6 +647,7 @@ export function createPaneLifecycleStore(
       for (const listener of motionListeners) listener();
     },
     setVisible: (paneId: string, isVisible: boolean) => {
+      if (isVisible !== visible.has(paneId)) seenAt.set(paneId, performance.now());
       if (isVisible) {
         visible.add(paneId);
         visited.add(paneId);

@@ -115,8 +115,9 @@ This page records constraints that span files and are easy to break without noti
 `paneLifecycle.ts` decides which thread panes mount a live ChatView; mounting is the expensive step.
 
 - The focused pane and every visible pane are retained; in full screen the four adjacent panes are
-  retained too. With **Keep recent chats loaded** on, the eight chats focused last are retained
-  beyond those, wherever they are, and eviction takes the chat focused longest ago first.
+  retained too. With **Keep recent chats loaded** on, eight more chats are retained beyond
+  those, wherever they are: the ones focused or on screen most recently, so a chat scrolled past
+  without focus counts. Eviction takes the chat seen longest ago first.
   Otherwise retention is capped at ten trees, but the retained set itself is never evicted, so
   a large visible set can exceed the cap. After a 500 ms quiet tail, the trees
   farthest from the focused pane are evicted first, and only when they have a current picture and

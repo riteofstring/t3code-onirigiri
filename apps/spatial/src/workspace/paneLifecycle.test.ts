@@ -706,3 +706,21 @@ it("keeps the eight chats viewed last loaded, wherever they are, when recent cha
   vi.advanceTimersByTime(501);
   expect(mounted(store)).toHaveLength(9);
 });
+
+it("counts chats scrolled past without focus as recent and keeps eight beyond those on screen", () => {
+  const store = make();
+  store.setPictures(() => true);
+  store.setKeepRecent(true);
+  for (const slot of [3, 6, 9, 12, 15, 18, 21, 24, 27, 30]) {
+    vi.advanceTimersByTime(1);
+    store.setFocus(`p${slot}`);
+  }
+  vi.advanceTimersByTime(1);
+  store.setVisible("p38", true);
+  vi.advanceTimersByTime(501);
+  vi.advanceTimersByTime(1);
+  store.setVisible("p38", false);
+  vi.advanceTimersByTime(501);
+  const kept = ["p30", "p38", "p27", "p24", "p21", "p18", "p15", "p12", "p9"];
+  expect(mounted(store).toSorted()).toEqual(kept.toSorted());
+});
