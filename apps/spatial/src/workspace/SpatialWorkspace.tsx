@@ -87,7 +87,7 @@ import { workspaceCommandForKey, type WorkspaceCommand } from "./workspaceComman
 import { useChatTabs } from "./useChatTabs";
 import { beginTabDrag, type TabDragHandlers, type TabDragSource } from "./tabDrag";
 import { TabDragOverlay } from "./TabDragOverlay";
-import { WorkspaceTabStrip } from "./WorkspaceTabStrip";
+import { ChatTabBar } from "./ChatTabBar";
 import {
   chatTabGroupOf,
   detachChat,
@@ -1305,13 +1305,6 @@ function SpatialWorkspaceView({
     },
     [applyChatTabs],
   );
-  const chatTitles = useMemo(
-    () =>
-      new Map(
-        threadShells.map((thread) => [threadPaneId(thread.environmentId, thread.id), thread.title]),
-      ),
-    [threadShells],
-  );
   const knownChatKey = useMemo(
     () =>
       [
@@ -1559,37 +1552,23 @@ function SpatialWorkspaceView({
   const renderPane = useCallback(
     (pane: WorkspacePane, state: OnirigiriPaneRenderState) => {
       const chatGroup = chatTabGroupOf(chatTabs.groups, pane.paneId);
-      const withChatTabs = (content: React.ReactNode) => {
-        if (!chatGroup) return content;
-        const tabs = chatGroup.tabs.map((tab) => ({
-          id: tab.id,
-          title: chatTitles.get(tab.id) ?? "New thread",
-        }));
-        return (
-          <div className="flex h-full min-h-0 flex-col">
-            <WorkspaceTabStrip
-              label="Chat tabs"
-              tabs={tabs}
-              activeId={pane.paneId}
-              onSelect={(id) => focusSurfacePane(id)}
-              onClose={(id) => closeChatTab(id)}
-              onDragStart={(id, event) =>
-                startTabDrag(
-                  {
-                    kind: "chat",
-                    tabId: id,
-                    paneId: pane.paneId,
-                    title: tabs.find((tab) => tab.id === id)?.title ?? "Chat",
-                    tabCount: tabs.length,
-                  },
-                  event,
-                )
-              }
+      const withChatTabs = (content: React.ReactNode) => (
+        <div className="flex h-full min-h-0 flex-col">
+          {chatGroup ? (
+            <ChatTabBar
+              key="tabs"
+              group={chatGroup}
+              paneId={pane.paneId}
+              onSelect={focusSurfacePane}
+              onClose={closeChatTab}
+              onDragStart={startTabDrag}
             />
-            <div className="min-h-0 flex-1">{content}</div>
+          ) : null}
+          <div key="content" className="min-h-0 flex-1">
+            {content}
           </div>
-        );
-      };
+        </div>
+      );
       if (pane.surfaceKind === "empty-frame") {
         return (
           <div className="p-6 text-sm text-muted-foreground">
@@ -1709,7 +1688,6 @@ function SpatialWorkspaceView({
       active,
       addPaneBeside,
       chatTabs.groups,
-      chatTitles,
       closeChatPane,
       closeChatTab,
       closingToolPanes,
