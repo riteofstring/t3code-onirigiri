@@ -30,14 +30,7 @@ import {
 } from "./useWorkspacePreferences";
 import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
 import { type WorkspaceShortcut, WorkspaceShortcutsDialog } from "./WorkspaceShortcutsDialog";
-
-const NEW_PANE_BINDING = {
-  altKey: true,
-  ctrlKey: false,
-  key: "n",
-  metaKey: false,
-  shiftKey: false,
-};
+import { WORKSPACE_COMMAND_SHORTCUTS } from "./workspaceCommands";
 
 export function WorkspaceToolbar({
   focusAnchor,
@@ -117,7 +110,10 @@ export function WorkspaceToolbar({
     ...(overviewBinding
       ? [{ label: "Overview", keys: formatOnirigiriShortcut(overviewBinding).keys }]
       : []),
-    { label: "New pane", keys: formatOnirigiriShortcut(NEW_PANE_BINDING).keys },
+    ...WORKSPACE_COMMAND_SHORTCUTS.map(({ binding, ...shortcut }) => ({
+      ...shortcut,
+      keys: formatOnirigiriShortcut(binding).keys,
+    })),
   ];
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const rowHeight = preferences.maximizeAll
@@ -406,6 +402,76 @@ export function WorkspaceToolbar({
                     </svg>
                   </Button>
                   <FocusAnchorToggle focusAnchor={focusAnchor} onToggle={onToggleAnchor} />
+                  <Button
+                    aria-label="Open tools as tabs"
+                    aria-pressed={preferences.toolTabs}
+                    tooltip={
+                      preferences.toolTabs
+                        ? "Files, diffs and pull requests open as tabs in a chat's side pane"
+                        : "Files, diffs and pull requests each open in a pane of their own"
+                    }
+                    onClick={() => onPreferencesChange({ toolTabs: !preferences.toolTabs })}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M1.5 13.5v-9h4l1-2h3l1 2h3.5v9z" />
+                      <path d="M1.5 6.5h13" />
+                    </svg>
+                  </Button>
+                  <Button
+                    aria-label="Open terminals below their chat"
+                    aria-pressed={preferences.terminalBelow}
+                    tooltip={
+                      preferences.terminalBelow
+                        ? "New terminals open below their chat, as a split"
+                        : "New terminals open in a pane beside their chat"
+                    }
+                    onClick={() =>
+                      onPreferencesChange({ terminalBelow: !preferences.terminalBelow })
+                    }
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="2" y="2" width="12" height="12" rx="1.5" />
+                      <path d="M2 9h12M4.5 11l1.5 1-1.5 1" />
+                    </svg>
+                  </Button>
+                  <Button
+                    aria-label="Keep recent chats loaded"
+                    aria-pressed={preferences.keepRecentChats}
+                    tooltip={
+                      preferences.keepRecentChats
+                        ? "The eight chats you viewed last stay loaded, wherever they are"
+                        : "The chats nearest the focused pane stay loaded"
+                    }
+                    onClick={() =>
+                      onPreferencesChange({ keepRecentChats: !preferences.keepRecentChats })
+                    }
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="8" cy="8" r="6" />
+                      <path d="M8 4.5V8l2.5 1.5" />
+                    </svg>
+                  </Button>
                   <Button
                     aria-label="Pane pictures"
                     aria-pressed={pictures}

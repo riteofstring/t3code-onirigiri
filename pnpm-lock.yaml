@@ -1019,8 +1019,8 @@ importers:
         specifier: file:./vendor/onirigiri-0.4.0-beta.2-542eac0.tgz
         version: file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-542eac0.tgz(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
       '@riteofstring/onirigiri-t3':
-        specifier: file:./vendor/onirigiri-t3-0.1.0-02f6759.tgz
-        version: file:apps/spatial/vendor/onirigiri-t3-0.1.0-02f6759.tgz
+        specifier: file:./vendor/onirigiri-t3-0.1.0-61a9d90.tgz
+        version: file:apps/spatial/vendor/onirigiri-t3-0.1.0-61a9d90.tgz
       '@t3tools/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
@@ -6321,8 +6321,8 @@ packages:
     peerDependencies:
       '@redis/client': ^6.2.1
 
-  '@riteofstring/onirigiri-t3@file:apps/spatial/vendor/onirigiri-t3-0.1.0-02f6759.tgz':
-    resolution: {integrity: sha512-/pD8f3lWe5SGhYb/yto4DWrGA2vC6WBxFdKvZV364wKwHjvGgRV5O9eJUOkMDT0Tpt/unoxKh0LLZ77zJN2vLw==, tarball: file:apps/spatial/vendor/onirigiri-t3-0.1.0-02f6759.tgz}
+  '@riteofstring/onirigiri-t3@file:apps/spatial/vendor/onirigiri-t3-0.1.0-61a9d90.tgz':
+    resolution: {integrity: sha512-ptMdJqLpZh1bJrqZTqtcaJFNoRUFvrVMPbKvhbxkvbwVZIYfbyiqm60H27O+i7TArlcvfuwGDUMJftjkvc37yQ==, tarball: file:apps/spatial/vendor/onirigiri-t3-0.1.0-61a9d90.tgz}
     version: 0.1.0
 
   '@riteofstring/onirigiri@file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-542eac0.tgz':
@@ -16018,7 +16018,7 @@ snapshots:
     dependencies:
       '@redis/client': 6.2.1
 
-  '@riteofstring/onirigiri-t3@file:apps/spatial/vendor/onirigiri-t3-0.1.0-02f6759.tgz': {}
+  '@riteofstring/onirigiri-t3@file:apps/spatial/vendor/onirigiri-t3-0.1.0-61a9d90.tgz': {}
 
   '@riteofstring/onirigiri@file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-542eac0.tgz(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))':
     dependencies:

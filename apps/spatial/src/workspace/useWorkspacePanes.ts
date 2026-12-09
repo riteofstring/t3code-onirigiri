@@ -266,7 +266,7 @@ function toolPaneDefinition(tool: ToolPane, subtitle: string) {
   };
 }
 
-function toolSurfaceTitle(surface: NonNullable<ToolPane["surface"]>): string {
+export function toolSurfaceTitle(surface: NonNullable<ToolPane["surface"]>): string {
   switch (surface.kind) {
     case "preview":
       return "Browser";

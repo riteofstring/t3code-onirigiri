@@ -1,4 +1,13 @@
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  closeTab as closePaneTab,
+  moveTab as movePaneTab,
+  openTab as openPaneTab,
+  rememberClosed,
+  selectTab as selectPaneTab,
+  stepTab as stepPaneTab,
+  type PaneTabs,
+} from "@riteofstring/onirigiri-t3";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -23,7 +32,31 @@ export interface ToolPane {
   readonly projectId?: ProjectId;
   readonly terminalId?: string;
   readonly surface?: RightPanelSurface;
+  readonly tabs?: readonly RightPanelSurface[];
 }
+
+const TABBED_SURFACE_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new Set([
+  "diff",
+  "files",
+  "file",
+  "pull-request",
+  "pull-requests",
+  "lineage",
+]);
+const CLOSED_TAB_LIMIT = 20;
+
+export function canHoldTabs(surface: RightPanelSurface | null | undefined) {
+  return surface ? TABBED_SURFACE_KINDS.has(surface.kind) : false;
+}
+
+export type ClosedTab =
+  | {
+      readonly kind: "surface";
+      readonly environmentId: EnvironmentId;
+      readonly threadId: ThreadId;
+      readonly surface: RightPanelSurface;
+    }
+  | { readonly kind: "chat"; readonly paneId: string };
 
 function isToolPane(value: unknown): value is ToolPane {
   if (typeof value !== "object" || value === null) return false;
@@ -56,6 +89,14 @@ function readToolPanes(): ToolPane[] {
       seen.add(pane.paneId);
       if (pane.kind !== "surface") return [pane];
       const surface = readRightPanelSurface(pane.surface)!;
+      const tabs = Array.isArray(pane.tabs)
+        ? pane.tabs.flatMap((tab) => {
+            const read = readRightPanelSurface(tab);
+            return read && canHoldTabs(read) ? [read] : [];
+          })
+        : [];
+      if (canHoldTabs(surface) && tabs.length > 1 && tabs.some((tab) => tab.id === surface.id))
+        return [{ ...pane, surface, tabs }];
       if (surface.kind === "pull-request") {
         const key = JSON.stringify([pane.environmentId, pane.threadId, surface.id]);
         const existing = pullRequests.get(key);
@@ -65,7 +106,8 @@ function readToolPanes(): ToolPane[] {
         }
         pullRequests.set(key, surface);
       }
-      return [{ ...pane, surface }];
+      const { tabs: _tabs, ...single } = pane;
+      return [{ ...single, surface }];
     });
   } catch {
     return [];
@@ -85,6 +127,10 @@ export function newToolResourceId(prefix: string) {
 export function useToolPanes() {
   const [toolPanes, setToolPanes] = useState(readToolPanes);
   const currentRef = useRef(toolPanes);
+  const opensAsTabsRef = useRef(false);
+  const setOpensAsTabs = useCallback((enabled: boolean) => {
+    opensAsTabsRef.current = enabled;
+  }, []);
   const revisions = useRef(new Map<string, number>());
   const getUserActionRevision = useCallback(
     (thread: { environmentId: EnvironmentId; threadId: ThreadId }) =>
@@ -140,21 +186,20 @@ export function useToolPanes() {
       thread: { environmentId: EnvironmentId; threadId: ThreadId },
       surface: RightPanelSurface,
       afterPaneId: string | null,
+      background = false,
     ) => {
       const current = currentRef.current;
       const belongs = (pane: ToolPane) =>
         pane.environmentId === thread.environmentId && pane.threadId === thread.threadId;
-      const existing = current.find((pane) => {
-        if (!belongs(pane)) return false;
-        const currentSurface = toolPaneSurface(pane);
-        return (
-          currentSurface?.id === surface.id ||
-          (surface.kind === "terminal" &&
-            currentSurface?.kind === "terminal" &&
-            currentSurface.terminalIds.includes(surface.resourceId))
-        );
-      });
-      const previousSurface = existing && toolPaneSurface(existing);
+      const matches = (candidate: RightPanelSurface) =>
+        candidate.id === surface.id ||
+        (surface.kind === "terminal" &&
+          candidate.kind === "terminal" &&
+          candidate.terminalIds.includes(surface.resourceId));
+      const existing = current.find(
+        (pane) => belongs(pane) && toolPaneSurfaces(pane).some(matches),
+      );
+      const previousSurface = existing && toolPaneSurfaces(existing).find(matches);
       if (surface.kind === "terminal" && previousSurface?.kind === "terminal")
         surface = { ...previousSurface, activeTerminalId: surface.activeTerminalId };
       if (
@@ -182,13 +227,35 @@ export function useToolPanes() {
               (sourceSurface?.kind === "device" &&
                 !sourceSurface.target &&
                 surface.kind === "device") ||
-              ((sourceSurface?.kind === "files" || sourceSurface?.kind === "file") &&
+              (!opensAsTabsRef.current &&
+                (sourceSurface?.kind === "files" || sourceSurface?.kind === "file") &&
                 surface.kind === "file"))));
+      const tabHost =
+        !existing && !replace && opensAsTabsRef.current && canHoldTabs(surface)
+          ? source && canHoldTabs(sourceSurface)
+            ? source
+            : current.find((pane) => belongs(pane) && canHoldTabs(toolPaneSurface(pane)))
+          : undefined;
+      const host = existing ?? tabHost;
       const paneId =
-        existing?.paneId ?? (replace ? source.paneId : newToolResourceId(TOOL_PANE_PREFIX));
-      const pane: ToolPane = { ...thread, paneId, kind: "surface", surface };
+        host?.paneId ?? (replace ? source.paneId : newToolResourceId(TOOL_PANE_PREFIX));
+      const pane: ToolPane = host
+        ? withTabs(
+            host,
+            previousSurface
+              ? {
+                  tabs: paneTabs(host).tabs.map((tab) =>
+                    tab.id === previousSurface.id ? surface : tab,
+                  ),
+                  activeId: surface.id,
+                }
+              : background
+                ? { ...openPaneTab(paneTabs(host), surface), activeId: paneTabs(host).activeId }
+                : openPaneTab(paneTabs(host), surface),
+          )
+        : { ...thread, paneId, kind: "surface", surface };
       update((panes) => {
-        if (existing || replace)
+        if (host || replace)
           return panes.flatMap((entry) =>
             entry.paneId === paneId
               ? [pane]
@@ -206,12 +273,98 @@ export function useToolPanes() {
     [update],
   );
 
-  const updateSurface = useCallback(
-    (paneId: string, change: (surface: RightPanelSurface) => RightPanelSurface) => {
+  const changeTabs = useCallback(
+    (
+      paneId: string,
+      change: (tabs: PaneTabs<RightPanelSurface>) => PaneTabs<RightPanelSurface>,
+    ) => {
       update((panes) =>
         panes.map((pane) => {
+          if (pane.paneId !== paneId || !pane.tabs) return pane;
+          const next = change(paneTabs(pane));
+          return next === paneTabs(pane) ? pane : withTabs(pane, next);
+        }),
+      );
+    },
+    [update],
+  );
+  const selectTab = useCallback(
+    (paneId: string, surfaceId: string) =>
+      changeTabs(paneId, (tabs) => selectPaneTab(tabs, surfaceId)),
+    [changeTabs],
+  );
+  const stepTab = useCallback(
+    (paneId: string, delta: 1 | -1) => {
+      const pane = currentRef.current.find((entry) => entry.paneId === paneId);
+      if (!pane?.tabs || pane.tabs.length < 2) return false;
+      changeTabs(paneId, (tabs) => stepPaneTab(tabs, delta));
+      return true;
+    },
+    [changeTabs],
+  );
+  const moveTab = useCallback(
+    (paneId: string, surfaceId: string, index: number) =>
+      changeTabs(paneId, (tabs) => movePaneTab(tabs, surfaceId, index)),
+    [changeTabs],
+  );
+  const closedTabs = useRef<readonly ClosedTab[]>([]);
+  const rememberClosedChat = useCallback((paneId: string) => {
+    closedTabs.current = rememberClosed(
+      closedTabs.current,
+      { kind: "chat", paneId },
+      CLOSED_TAB_LIMIT,
+    );
+  }, []);
+  const closeTab = useCallback(
+    (paneId: string, surfaceId: string) => {
+      const pane = currentRef.current.find((entry) => entry.paneId === paneId);
+      const surface = pane && toolPaneSurfaces(pane).find((entry) => entry.id === surfaceId);
+      if (!pane || !surface) return false;
+      if (canHoldTabs(surface))
+        closedTabs.current = rememberClosed(
+          closedTabs.current,
+          {
+            kind: "surface",
+            environmentId: pane.environmentId,
+            threadId: pane.threadId,
+            surface,
+          },
+          CLOSED_TAB_LIMIT,
+        );
+      const next = closePaneTab(paneTabs(pane), surfaceId);
+      update((panes) =>
+        next === null
+          ? panes.filter((entry) => entry.paneId !== paneId)
+          : panes.map((entry) => (entry.paneId === paneId ? withTabs(entry, next) : entry)),
+      );
+      return true;
+    },
+    [update],
+  );
+  const takeClosedTab = useCallback(() => {
+    const entry = closedTabs.current.at(-1);
+    closedTabs.current = closedTabs.current.slice(0, -1);
+    return entry ?? null;
+  }, []);
+
+  const updateSurface = useCallback(
+    (
+      paneId: string,
+      change: (surface: RightPanelSurface) => RightPanelSurface,
+      surfaceId?: string,
+    ) => {
+      update((panes) =>
+        panes.map((pane) => {
+          if (pane.paneId !== paneId) return pane;
           const surface = toolPaneSurface(pane);
-          return pane.paneId === paneId && surface
+          if (pane.tabs) {
+            const tabs = pane.tabs.map((tab) =>
+              tab.id === (surfaceId ?? surface?.id) ? change(tab) : tab,
+            );
+            const active = tabs[pane.tabs.findIndex((tab) => tab.id === surface?.id)];
+            return { ...pane, tabs, surface: active ?? tabs[0]! };
+          }
+          return surface && (surfaceId === undefined || surface.id === surfaceId)
             ? { ...pane, kind: "surface", surface: change(surface) }
             : pane;
         }),
@@ -239,16 +392,21 @@ export function useToolPanes() {
   const clearSurface = useCallback(
     (paneId: string, surfaceId: string) => {
       update((panes) =>
-        panes.map((pane) =>
-          pane.paneId === paneId && toolPaneSurface(pane)?.id === surfaceId
+        panes.map((pane) => {
+          if (pane.paneId !== paneId) return pane;
+          if (pane.tabs && pane.tabs.length > 1) {
+            const next = closePaneTab(paneTabs(pane), surfaceId);
+            return next ? withTabs(pane, next) : pane;
+          }
+          return toolPaneSurface(pane)?.id === surfaceId
             ? {
                 paneId,
                 kind: "empty",
                 environmentId: pane.environmentId,
                 threadId: pane.threadId,
               }
-            : pane,
-        ),
+            : pane;
+        }),
       );
     },
     [update],
@@ -266,8 +424,22 @@ export function useToolPanes() {
       attachEmpty,
       getUserActionRevision,
       recordUserAction,
+      selectTab,
+      stepTab,
+      moveTab,
+      closeTab,
+      takeClosedTab,
+      rememberClosedChat,
+      setOpensAsTabs,
     }),
     [
+      selectTab,
+      stepTab,
+      moveTab,
+      closeTab,
+      takeClosedTab,
+      rememberClosedChat,
+      setOpensAsTabs,
       toolPanes,
       addEmpty,
       remove,
@@ -287,4 +459,23 @@ export function toolPaneSurface(pane: ToolPane): RightPanelSurface | null {
   if (pane.kind === "terminal" && pane.terminalId) return terminalSurface(pane.terminalId);
   if (pane.kind === "diff") return { id: "diff", kind: "diff" };
   return null;
+}
+
+export function toolPaneSurfaces(pane: ToolPane): readonly RightPanelSurface[] {
+  if (pane.tabs && pane.tabs.length > 0) return pane.tabs;
+  const surface = toolPaneSurface(pane);
+  return surface ? [surface] : [];
+}
+
+function paneTabs(pane: ToolPane): PaneTabs<RightPanelSurface> {
+  const tabs = toolPaneSurfaces(pane);
+  return { tabs, activeId: toolPaneSurface(pane)?.id ?? tabs[0]?.id ?? "" };
+}
+
+function withTabs(pane: ToolPane, state: PaneTabs<RightPanelSurface>): ToolPane {
+  const surface = state.tabs.find((tab) => tab.id === state.activeId) ?? state.tabs[0]!;
+  const { tabs: _tabs, terminalId: _terminalId, ...rest } = pane;
+  return state.tabs.length > 1
+    ? { ...rest, kind: "surface", surface, tabs: state.tabs }
+    : { ...rest, kind: "surface", surface };
 }

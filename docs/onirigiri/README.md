@@ -87,10 +87,31 @@ advanced controls lists every shortcut. The main ones (Option on macOS, Alt else
 | Option + Control + arrows | Move the focused pane                                      |
 | Option + O                | Overview                                                   |
 | Option + N                | New pane                                                   |
+| Shift + Option + N        | New pane below the focused one, as a split                 |
+| Option + [ / ]            | Pull a pane into the column beside it, or out of its split |
+| Option + R                | Cycle the column through a third, half, two thirds, full   |
+| Option + C                | Center the focused pane, or keep it at the left            |
+| Control + Tab             | Next tab in the pane (Shift for the previous one)          |
+| Option + W                | Close the tab, or the pane when it has one tab             |
+| Shift + Option + T        | Reopen the last closed tab or chat                         |
 | Enter                     | Leave the overview at the selection, or fill an empty cell |
 
 Click **New pane** in an empty cell to add a chat, terminal, browser, files, diff or other tool beside
 the conversation it belongs to.
+
+A column can hold several panes stacked as a split, such as a chat with its terminal below it. Option
+
+- Control + Up and Down swap panes within a split.
+
+Three options in the advanced controls change where things open:
+
+- **Open tools as tabs** (on by default). Files, diffs and pull requests open as tabs in their chat's
+  side pane instead of a pane each. Click a tab to show it, drag it to reorder, or middle-click to
+  close it. A diff the agent opens on its own is added behind the tab you are reading.
+- **Open terminals below their chat** (off by default). A new terminal opens as a split under its
+  chat.
+- **Keep recent chats loaded** (off by default). The eight chats you viewed last stay loaded wherever
+  they are, instead of the ones nearest the focused pane.
 
 ## Troubleshooting pane pictures
 

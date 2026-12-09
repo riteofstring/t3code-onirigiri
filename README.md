@@ -79,6 +79,10 @@ shortcuts below; elsewhere use Alt.
 | Option + Control + arrows | Move the focused pane                                      |
 | Option + O                | Overview                                                   |
 | Option + N                | New pane                                                   |
+| Shift + Option + N        | New pane below, as a split                                 |
+| Option + [ / ]            | Pull a pane into the column beside it, or out of its split |
+| Option + R                | Cycle column width                                         |
+| Control + Tab             | Next tab in the pane                                       |
 | Enter                     | Leave the overview at the selection, or fill an empty cell |
 
 The [Onirigiri guide](docs/onirigiri/README.md#using-the-workspace) covers the rest.

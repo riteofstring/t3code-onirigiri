@@ -22,7 +22,7 @@ import {
   selectThreadPreviewMiniPlayer,
   usePreviewMiniPlayerStore,
 } from "@t3tools/web/src/previewMiniPlayerStore";
-import { toolPaneSurface, type useToolPanes } from "./useToolPanes";
+import { toolPaneSurface, toolPaneSurfaces, type useToolPanes } from "./useToolPanes";
 
 export type ToolPaneController = ReturnType<typeof useToolPanes>;
 const isNeverClosing = () => false;
@@ -34,6 +34,7 @@ export function createSpatialSurfaceNavigation(
     | "openSurface"
     | "updateSurface"
     | "remove"
+    | "closeTab"
     | "getUserActionRevision"
     | "recordUserAction"
   >,
@@ -50,7 +51,7 @@ export function createSpatialSurfaceNavigation(
         (pane) =>
           belongs(ref, pane) &&
           !isPaneClosing(pane.paneId) &&
-          toolPaneSurface(pane)?.id === surfaceId,
+          toolPaneSurfaces(pane).some((surface) => surface.id === surfaceId),
       );
   const proactiveDiffTurns = new Map<string, string>();
   const open = (ref: ScopedThreadRef, surface: RightPanelSurface, automatic = false) => {
@@ -60,7 +61,7 @@ export function createSpatialSurfaceNavigation(
         .some(
           (pane) =>
             belongs(ref, pane) &&
-            toolPaneSurface(pane)?.id === surface.id &&
+            toolPaneSurfaces(pane).some((candidate) => candidate.id === surface.id) &&
             isPaneClosing(pane.paneId),
         )
     )
@@ -70,7 +71,7 @@ export function createSpatialSurfaceNavigation(
     if (floating && previewMiniPlayerSourceKey(floating.source) === surface.id) players.close(ref);
     if (automatic && find(ref, surface.id)) return;
     if (!automatic) controller.recordUserAction(ref);
-    const id = controller.openSurface(ref, surface, sourcePaneId);
+    const id = controller.openSurface(ref, surface, sourcePaneId, automatic);
     if (!automatic) focusPane(id);
   };
   const mutate = (
@@ -81,14 +82,14 @@ export function createSpatialSurfaceNavigation(
     const pane = find(ref, surfaceId);
     if (pane) {
       controller.recordUserAction(ref);
-      controller.updateSurface(pane.paneId, change);
+      controller.updateSurface(pane.paneId, change, surfaceId);
     }
   };
   const closeSurface = (ref: ScopedThreadRef, surfaceId: string) => {
     const pane = find(ref, surfaceId);
     if (pane) {
       controller.recordUserAction(ref);
-      controller.remove(pane.paneId);
+      controller.closeTab(pane.paneId, surfaceId);
     }
   };
   return {
@@ -144,8 +145,7 @@ export function createSpatialSurfaceNavigation(
       ),
     openFile(ref, requestedPath, line) {
       const surfaces = controller.getPanes().flatMap((pane) => {
-        const surface = belongs(ref, pane) && !isPaneClosing(pane.paneId) && toolPaneSurface(pane);
-        return surface ? [surface] : [];
+        return belongs(ref, pane) && !isPaneClosing(pane.paneId) ? toolPaneSurfaces(pane) : [];
       });
       open(ref, openFileSurface(requestedPath, line, surfaces));
     },
@@ -191,8 +191,15 @@ export function useSpatialSurfaceNavigation(
   focusPane: (paneId: string) => void,
   isPaneClosing: (paneId: string) => boolean = isNeverClosing,
 ) {
-  const { getPanes, openSurface, updateSurface, remove, getUserActionRevision, recordUserAction } =
-    controller;
+  const {
+    getPanes,
+    openSurface,
+    updateSurface,
+    remove,
+    closeTab,
+    getUserActionRevision,
+    recordUserAction,
+  } = controller;
   return useMemo(
     () =>
       createSpatialSurfaceNavigation(
@@ -201,6 +208,7 @@ export function useSpatialSurfaceNavigation(
           openSurface,
           updateSurface,
           remove,
+          closeTab,
           getUserActionRevision,
           recordUserAction,
         },
@@ -217,6 +225,7 @@ export function useSpatialSurfaceNavigation(
       sourcePaneId,
       recordUserAction,
       remove,
+      closeTab,
       updateSurface,
     ],
   );

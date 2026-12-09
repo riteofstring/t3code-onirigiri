@@ -10,7 +10,11 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import {
   createPaneLayoutPersistence,
+  cycleColumnWidth,
+  pullPane,
   placePane,
+  placePaneInSplit,
+  splitPlacementOf,
   reconcilePaneLayout,
   threadLayoutPositions,
   readPaneLayout,
@@ -399,4 +403,88 @@ it("puts a chat started in an empty pane in that pane's cell after the empty pan
       settled.columns.map((column) => [column.cells[0]!.paneId, column.slotIndex ?? column.index]),
     ),
   ).toEqual({ chat: 1, a: 2, b: 3 });
+});
+
+function stripLayout(ids: readonly string[]) {
+  const { scene, cursor } = createWorkspaceScene({
+    gridAxes: "horizontal",
+    panes: ids.map((id, index) => pane(id, 0, index)),
+  });
+  return serializeWorkspaceLayout(scene, cursor);
+}
+
+const below = (anchorPaneId: string) => ({ anchorPaneId, position: "below" as const });
+
+const columnsOf = (layout: ReturnType<typeof stripLayout>) =>
+  layout.columns.map((column) => column.cells.map((cell) => cell.paneId));
+
+it("places a new pane below another as a split of its column and focuses it", () => {
+  const layout = placePaneInSplit(stripLayout(["a", "b", "new", "c"]), "new", below("a"));
+  assertOnirigiriLayout(layout);
+  expect(columnsOf(layout)).toEqual([["a", "new"], ["b"], ["c"]]);
+  expect(layout.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1, 2]);
+  expect(layout.cursor).toEqual({ column: 0, row: 0, split: 1 });
+  expect(layout.panes.find((entry) => entry.paneId === "new")?.columnId).toBe(
+    layout.columns[0]!.columnId,
+  );
+  const engine = new OnirigiriLayoutEngine(createWorkspaceScene({ initialLayout: layout }).scene);
+  const boxes = Object.fromEntries(engine.paneWorldBoxes(viewport).map((box) => [box.paneId, box]));
+  expect(boxes.new!.x).toBe(boxes.a!.x);
+  expect(boxes.new!.y).toBeGreaterThan(boxes.a!.y);
+});
+
+it("pulls a split pane out into its own column on either side, and a lone pane into its neighbour", () => {
+  const split = placePaneInSplit(stripLayout(["a", "b", "new"]), "new", below("a"));
+  const right = pullPane(split, "new", "right");
+  assertOnirigiriLayout(right);
+  expect(columnsOf(right)).toEqual([["a"], ["new"], ["b"]]);
+  expect(right.cursor).toEqual({ column: 1, row: 0, split: 0 });
+  const left = pullPane(split, "new", "left");
+  expect(columnsOf(left)).toEqual([["new"], ["a"], ["b"]]);
+  expect(new Set(left.columns.map((column) => column.columnId)).size).toBe(3);
+
+  const joined = pullPane(right, "new", "left");
+  assertOnirigiriLayout(joined);
+  expect(columnsOf(joined)).toEqual([["a", "new"], ["b"]]);
+  expect(joined.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1]);
+  expect(joined.cursor).toEqual({ column: 0, row: 0, split: 1 });
+  expect(columnsOf(pullPane(right, "new", "right"))).toEqual([["a"], ["b", "new"]]);
+  const edge = stripLayout(["a", "b"]);
+  expect(pullPane(edge, "a", "left")).toBe(edge);
+});
+
+it("cycles a column through a third, half, two thirds and full width, then wraps", () => {
+  const bounds = { available: 1200, minimum: 300, maximum: 1200 };
+  const widths: number[] = [];
+  let layout = stripLayout(["a", "b"]);
+  expect(layout.columns[0]!.widthSpec).toEqual({ unit: "px", value: 520 });
+  for (let step = 0; step < 5; step += 1) {
+    layout = cycleColumnWidth(layout, "a", bounds);
+    widths.push(layout.columns[0]!.widthSpec.value);
+  }
+  expect(widths).toEqual([600, 800, 1200, 400, 600]);
+  expect(layout.columns[0]).toMatchObject({ widthOverride: true, widthSpec: { unit: "px" } });
+  expect(layout.columns[1]!.widthOverride).not.toBe(true);
+  const capped: number[] = [];
+  let narrow = stripLayout(["a"]);
+  for (let step = 0; step < 4; step += 1) {
+    narrow = cycleColumnWidth(narrow, "a", { ...bounds, maximum: 700 });
+    capped.push(narrow.columns[0]!.widthSpec.value);
+  }
+  expect(capped).toEqual([600, 700, 400, 600]);
+});
+
+it("remembers where a pane sits in its split so a replacement can take the same place", () => {
+  const split = placePaneInSplit(
+    placePaneInSplit(stripLayout(["a", "b", "c", "x"]), "b", below("a")),
+    "c",
+    below("b"),
+  );
+  expect(columnsOf(split)).toEqual([["a", "b", "c"], ["x"]]);
+  expect(splitPlacementOf(split, "a")).toEqual({ anchorPaneId: "b", position: "above" });
+  expect(splitPlacementOf(split, "c")).toEqual(below("b"));
+  const replaced = placePaneInSplit(split, "x", { anchorPaneId: "b", position: "above" });
+  assertOnirigiriLayout(replaced);
+  expect(columnsOf(replaced)).toEqual([["a", "x", "b", "c"]]);
+  expect(splitPlacementOf(stripLayout(["a"]), "a")).toBeNull();
 });

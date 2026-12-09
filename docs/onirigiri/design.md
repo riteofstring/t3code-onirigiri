@@ -14,7 +14,7 @@ This page records constraints that span files and are easy to break without noti
 - The engine and the adapter are vendored tarballs in `apps/spatial/vendor`, pinned by integrity in
   the lockfile: engine `0.4.0-beta.2` at tag `v0.4.0-beta.2` (commit `a8be6c6`; the tarball's file
   name carries that commit's earlier ID, `542eac0`), adapter commit
-  `02f675942c6d8021451955d9f7cb3a56773ad734`. Their tests and Code Polishy checks belong in their
+  `61a9d90f5a5db77595a97a3b38ded8cd1b4edf38` (branch `feat/pane-tabs`). Their tests and Code Polishy checks belong in their
   own repositories; workspace integration tests remain here.
 - The server package bundles `apps/spatial/dist` as its client, so the desktop app and `t3` serve
   the workspace. The desktop app turns on Chromium's `CanvasDrawElement` feature before startup,
@@ -60,10 +60,22 @@ This page records constraints that span files and are easy to break without noti
 - Focus lives in refs, not React state, so moving between panes does not re-render the workspace.
   Callbacks given to `renderPane` resolve pane ownership when they run, so live thread updates do not
   change pane renderers.
-- Closing a tool pane goes through the tool pane controller: `onPaneClose` removes it and returns
-  `false`, the rebuilt arrangement drops it, and focus returns to its thread.
+- Closing a tool pane goes through the tool pane controller: `onPaneClose` closes each of its tabs,
+  the last of which removes it, and returns `false`; the rebuilt arrangement drops it, and focus
+  returns to its thread. Closed tabs and closed chats go on one bounded, session-only list that
+  Shift+Option+T reopens from.
 - Automatic surface additions (`openProactive`) never move focus, so a pull request the user is
-  reading keeps it.
+  reading keeps it. With tabs on, an automatic addition joins its side pane behind the active tab.
+- Splits, pulling panes into and out of columns, and column width presets are layout transforms in
+  `workspaceLayout.ts`, applied with `restoreLayout`. The engine's own split shortcuts stay off: its
+  `splitPane` creates panes the app does not know, which the next reconciliation would drop. A pane
+  added as a split is first reconciled as a column of its own and then moved under its anchor, and
+  a draft or empty pane that is replaced in a split keeps its place in that split.
+- Tabs belong to tool panes, in `useToolPanes`. A pane's `surface` is its active tab and `tabs` lists
+  all of them once there are two; the bridge's pane tab model does the list changes. Only files,
+  diffs, pull requests and lineage take tabs. Terminals, browsers and devices stay one per pane,
+  because closing them ends a session and needs confirmation. Surface lookups search every tab, so
+  opening a surface that is already open in a background tab shows that tab instead of a copy.
 - Each layout mode keeps its own saved layout and switching remounts the workspace. A stored mode wins
   over `?layout=`. Persisted state uses the `onirigiri-t3:*` local storage keys and the
   `onirigiri-t3-pane-pictures` database; renaming either drops users' saved state.
@@ -103,7 +115,9 @@ This page records constraints that span files and are easy to break without noti
 `paneLifecycle.ts` decides which thread panes mount a live ChatView; mounting is the expensive step.
 
 - The focused pane and every visible pane are retained; in full screen the four adjacent panes are
-  retained too. Retention is capped at ten trees, but the retained set itself is never evicted, so
+  retained too. With **Keep recent chats loaded** on, the eight chats focused last are retained
+  beyond those, wherever they are, and eviction takes the chat focused longest ago first.
+  Otherwise retention is capped at ten trees, but the retained set itself is never evicted, so
   a large visible set can exceed the cap. After a 500 ms quiet tail, the trees
   farthest from the focused pane are evicted first, and only when they have a current picture and
   no state that removal would lose.

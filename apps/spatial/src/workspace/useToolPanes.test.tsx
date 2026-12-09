@@ -614,3 +614,76 @@ it.each([false, true])(
     ).toEqual({ kind: "browser", tabId: "shared-tab" });
   },
 );
+
+it("opens files, diffs and pull requests as tabs in the chat's side pane when tabs are on", async () => {
+  await mount();
+  await act(() => hook.setOpensAsTabs(true));
+  const ref = thread("t1");
+  const focused = vi.fn();
+  const navigation = createSpatialSurfaceNavigation(hook, "thread-source", focused);
+  await act(() =>
+    navigation.openPullRequest(ref, { projectId: "p", repository: "owner/repo", number: 12 }),
+  );
+  const side = hook.toolPanes[0]!.paneId;
+  await act(() => navigation.open(ref, "diff"));
+  await act(() => navigation.openFile(ref, "src/app.ts", 3));
+  await act(() => navigation.openTerminal(ref, "one"));
+  expect(hook.toolPanes).toHaveLength(2);
+  const tabbed = hook.toolPanes.find((pane) => pane.paneId === side)!;
+  expect(tabbed.tabs?.map((tab) => tab.kind)).toEqual(["pull-request", "diff", "file"]);
+  expect(tabbed.surface?.kind).toBe("file");
+  expect(hook.toolPanes.find((pane) => pane.paneId !== side)?.surface?.kind).toBe("terminal");
+  expect(focused.mock.calls.slice(0, 3)).toEqual([[side], [side], [side]]);
+
+  await act(() => navigation.open(ref, "diff"));
+  expect(hook.toolPanes.find((pane) => pane.paneId === side)?.surface?.kind).toBe("diff");
+  await act(() => {
+    hook.stepTab(side, 1);
+  });
+  expect(hook.toolPanes.find((pane) => pane.paneId === side)?.surface?.kind).toBe("file");
+  await act(() => hook.moveTab(side, "diff", 0));
+  await act(() => navigation.closeSurface(ref, "diff"));
+  const afterClose = hook.toolPanes.find((pane) => pane.paneId === side)!;
+  expect(afterClose.tabs?.map((tab) => tab.kind)).toEqual(["pull-request", "file"]);
+  expect(afterClose.surface?.kind).toBe("file");
+  expect(hook.takeClosedTab()).toMatchObject({ kind: "surface", surface: { id: "diff" } });
+
+  await act(() => renderer!.unmount());
+  renderer = undefined;
+  await mount();
+  const restored = hook.toolPanes.find((pane) => pane.paneId === side)!;
+  expect(restored.tabs?.map((tab) => tab.kind)).toEqual(["pull-request", "file"]);
+  expect(restored.surface?.kind).toBe("file");
+});
+
+it("adds an automatic diff as a background tab, and closes a pane with its last tab", async () => {
+  await mount();
+  await act(() => hook.setOpensAsTabs(true));
+  const ref = thread("t1");
+  const navigation = createSpatialSurfaceNavigation(hook, "thread-source", vi.fn());
+  await act(() =>
+    navigation.openPullRequest(ref, { projectId: "p", repository: "owner/repo", number: 12 }),
+  );
+  const side = hook.toolPanes[0]!.paneId;
+  await act(() => {
+    navigation.openProactive(
+      ref,
+      { kind: "diff", turnId: RunId.make("turn-1") },
+      navigation.getUserActionRevision(ref),
+    );
+  });
+  expect(hook.toolPanes).toHaveLength(1);
+  expect(hook.toolPanes[0]!.tabs?.map((tab) => tab.kind)).toEqual(["pull-request", "diff"]);
+  expect(hook.toolPanes[0]!.surface?.kind).toBe("pull-request");
+  await act(() => {
+    hook.closeTab(side, "diff");
+  });
+  expect(hook.toolPanes[0]!.tabs).toBeUndefined();
+  await act(() => {
+    hook.closeTab(side, hook.toolPanes[0]!.surface!.id);
+  });
+  expect(hook.toolPanes).toHaveLength(0);
+  expect(hook.takeClosedTab()).toMatchObject({ surface: { kind: "pull-request" } });
+  expect(hook.takeClosedTab()).toMatchObject({ surface: { kind: "diff" } });
+  expect(hook.takeClosedTab()).toBeNull();
+});

@@ -49,6 +49,7 @@ import { MAX_TERMINALS_PER_GROUP } from "@t3tools/web/src/types";
 import { PaneProjectPicker } from "./PaneProjectPicker";
 import { usePaneActivity } from "./paneActivity";
 import { newToolResourceId, toolPaneSurface, type ToolPane } from "./useToolPanes";
+import { PaneTabStrip } from "./PaneTabStrip";
 import { useToolPaneContext } from "./useToolPaneContext";
 
 const directions: Readonly<
@@ -88,6 +89,7 @@ export function ToolPaneView({
   onStartChat,
   onSelectProject,
   isPresent,
+  tabs,
 }: {
   pane: ToolPane;
   title: string;
@@ -101,6 +103,11 @@ export function ToolPaneView({
   onStartChat: () => void;
   onSelectProject: (project: ReturnType<typeof useProjects>[number]) => void;
   isPresent: () => boolean;
+  tabs?: {
+    select: (surfaceId: string) => void;
+    close: (surfaceId: string) => void;
+    move: (surfaceId: string, index: number) => void;
+  };
 }) {
   const interactive = useOnirigiriPaneInteractive();
   const active = focused && interactive;
@@ -491,6 +498,15 @@ export function ToolPaneView({
           </WorkspaceBreadcrumb>
           <PaneWindowControls controls={controls} />
         </header>
+        {pane.tabs && pane.tabs.length > 1 && tabs ? (
+          <PaneTabStrip
+            tabs={pane.tabs}
+            activeId={surface?.id}
+            onSelect={(surfaceId) => tabs.select(surfaceId)}
+            onClose={(surfaceId) => tabs.close(surfaceId)}
+            onMove={(surfaceId, index) => tabs.move(surfaceId, index)}
+          />
+        ) : null}
         {error ? (
           <div role="alert" className="flex items-center gap-2 px-3 py-2 text-sm text-destructive">
             <span className="min-w-0 flex-1">{error}</span>

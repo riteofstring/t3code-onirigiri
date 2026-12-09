@@ -3,6 +3,8 @@ import { createContext, startTransition, use, useEffect, useState } from "react"
 import { PICTURE_IDLE_BUDGET_MS, PICTURE_REST_MS } from "./panePictureIdle";
 
 const MAX_MOUNTED = 10;
+// With "keep recent chats", the chats viewed last stay loaded wherever they are, as many as this.
+const RECENT_CHATS = 8;
 const DATA_READY = 6;
 // Offscreen chats kept loaded under their pictures, nearest first, so walking to one finds it live.
 const NEIGHBOURS_LOADED = 4;
@@ -62,6 +64,7 @@ export function createPaneLifecycleStore(
   let revealStep = 0;
   let moving = false;
   let keepNeighbours = false;
+  let keepRecent = false;
   let overview = false;
   let overviewFocus: string | null = null;
   let backgroundPictures = false;
@@ -153,11 +156,34 @@ export function createPaneLifecycleStore(
     if (focused && keep.has(focused)) mount(focused);
     if (admitArrivals(keep)) return;
     if (performance.now() - quietSince < QUIET_MS) return;
-    for (const id of [...mounted].sort((a, b) => distance(b) - distance(a))) {
-      if (mounted.size <= Math.max(maxMounted, keep.size)) break;
-      if (!keep.has(id) && id !== capturing?.paneId && hasPicture(id) && releasable(id)) evict(id);
+    const recent = recentlyViewed();
+    for (const id of [...mounted].sort(evictionOrder)) {
+      if (mounted.size <= capacity(keep)) break;
+      if (
+        !keep.has(id) &&
+        !recent.has(id) &&
+        id !== capturing?.paneId &&
+        hasPicture(id) &&
+        releasable(id)
+      )
+        evict(id);
     }
   };
+  const recentlyViewed = () =>
+    keepRecent
+      ? new Set(
+          [...focusedAt]
+            .filter(([id]) => panes.has(id))
+            .sort(([, a], [, b]) => b - a)
+            .slice(0, RECENT_CHATS)
+            .map(([id]) => id),
+        )
+      : new Set<string>();
+  const capacity = (keep: Set<string>) =>
+    keepRecent ? keep.size + RECENT_CHATS : Math.max(maxMounted, keep.size);
+  const evictionOrder = (a: string, b: string) =>
+    (keepRecent ? (focusedAt.get(a) ?? 0) - (focusedAt.get(b) ?? 0) : 0) ||
+    distance(b) - distance(a);
   const release = (retry: boolean) => {
     if (!capturing) return;
     const { paneId } = capturing;
@@ -354,13 +380,18 @@ export function createPaneLifecycleStore(
         timer = setTimeout(schedule, 100);
         return;
       }
-      if (mounted.size >= maxMounted) {
-        const keep = retained();
+      const keep = retained();
+      if (mounted.size >= capacity(keep)) {
+        const recent = recentlyViewed();
         const farthest = [...mounted]
-          .filter((id) => !keep.has(id) && hasPicture(id))
-          .sort((a, b) => distance(b) - distance(a))
+          .filter((id) => !keep.has(id) && !recent.has(id) && hasPicture(id))
+          .sort(evictionOrder)
           .find(releasable);
-        if (!farthest || (hasPicture(paneId) && distance(farthest) <= distance(paneId))) return;
+        if (
+          !farthest ||
+          (!keepRecent && hasPicture(paneId) && distance(farthest) <= distance(paneId))
+        )
+          return;
         evict(farthest);
       }
       const since = performance.now();
@@ -514,6 +545,11 @@ export function createPaneLifecycleStore(
       if (overviewFocus === paneId) return;
       overviewFocus = paneId;
       if (overview) schedule();
+    },
+    setKeepRecent: (next: boolean) => {
+      if (keepRecent === next) return;
+      keepRecent = next;
+      schedule();
     },
     setKeepNeighbours: (next: boolean) => {
       if (keepNeighbours === next) return;

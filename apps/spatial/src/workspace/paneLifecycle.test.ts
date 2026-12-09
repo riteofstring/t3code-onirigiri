@@ -688,3 +688,21 @@ it("drops a chat still loading for its picture a frame after input arrives, and 
   window.dispatchEvent(new Event("keydown"));
   expect(mounted(store)).toEqual(["p0", "p1"]);
 });
+
+it("keeps the eight chats viewed last loaded, wherever they are, when recent chats are kept", () => {
+  const store = make();
+  store.setPictures(() => true);
+  store.setKeepRecent(true);
+  const tour = [5, 30, 12, 38, 2, 25, 17, 33, 8, 21, 36, 14];
+  for (const slot of tour) {
+    vi.advanceTimersByTime(1);
+    store.setFocus(`p${slot}`);
+  }
+  vi.advanceTimersByTime(501);
+  const recent = tour.slice(-9).map((slot) => `p${slot}`);
+  expect(mounted(store).toSorted()).toEqual(recent.toSorted());
+
+  store.setKeepRecent(false);
+  vi.advanceTimersByTime(501);
+  expect(mounted(store)).toHaveLength(9);
+});
