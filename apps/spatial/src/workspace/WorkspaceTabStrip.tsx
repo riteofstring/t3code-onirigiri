@@ -18,7 +18,8 @@ export interface WorkspaceTabStripProps {
 }
 
 const JOIN_MOTION_MS = 150;
-export const TAB_BAR_FILL = "bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))]";
+export const TAB_BAR_FILL =
+  "bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] dark:bg-[color-mix(in_oklab,var(--foreground)_14%,var(--background))]";
 
 export function WorkspaceTabStrip({
   tabs,
