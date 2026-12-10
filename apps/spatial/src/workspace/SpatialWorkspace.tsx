@@ -344,10 +344,18 @@ function SpatialWorkspaceView({
       enabled: (editor) =>
         editor.closest('[data-onirigiri-workspace-id="onirigiri-t3"]') !== null &&
         !editor.closest("[inert]") &&
-        editor.closest<HTMLElement>('[data-onirigiri-slot="pane"]')?.dataset.onirigiriPaneId ===
-          workspaceRef.current?.getSnapshot().focusedPaneId &&
+        editor.closest<HTMLElement>('[data-onirigiri-slot="pane"]')?.dataset.onirigiriPaneId !==
+          undefined &&
         !document.querySelector("dialog[open], [role='dialog'][aria-modal='true']"),
-      navigate: (direction) => workspaceRef.current?.focus(direction),
+      navigate: (direction) => {
+        const workspace = workspaceRef.current;
+        if (!workspace) return;
+        const typingIn = document.activeElement?.closest<HTMLElement>('[data-onirigiri-slot="pane"]')
+          ?.dataset.onirigiriPaneId;
+        if (typingIn && typingIn !== workspace.getSnapshot().focusedPaneId)
+          workspace.focusPane(typingIn);
+        workspace.focus(direction);
+      },
     });
   }, [active]);
   const changePreferences = useCallback(
