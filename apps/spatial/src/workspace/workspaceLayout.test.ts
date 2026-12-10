@@ -11,6 +11,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
   createPaneLayoutPersistence,
   cycleColumnWidth,
+  divideSplitColumns,
   pullPane,
   placePane,
   placePaneInSplit,
@@ -525,4 +526,37 @@ it("docks a pane beside, above or below another, leaving any split it was in", (
   assertOnirigiriLayout(out);
   expect(columnsOf(out)).toEqual([["d"], ["a"], ["b"], ["c"]]);
   expect(out.cursor).toEqual({ column: 0, row: 0, split: 0 });
+});
+
+it("divides a row's height among a split's cells, keeps heights that fit and shrinks ones that do not", () => {
+  const split = placePaneInSplit(stripLayout(["a", "b", "c"]), "b", below("a"));
+  const fitted = divideSplitColumns(split, 1000, 10);
+  assertOnirigiriLayout(fitted);
+  expect(fitted.columns[0]!.cells.map((cell) => cell.heightPx)).toEqual([495, 495]);
+  expect(fitted.columns[1]!.cells[0]!.heightPx).toBeUndefined();
+  expect(divideSplitColumns(fitted, 1000, 10)).toBe(fitted);
+
+  const resized = {
+    ...split,
+    columns: split.columns.map((column, index) =>
+      index === 0
+        ? { ...column, cells: [{ ...column.cells[0]!, heightPx: 690 }, column.cells[1]!] }
+        : column,
+    ),
+  };
+  expect(
+    divideSplitColumns(resized, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx),
+  ).toEqual([690, 300]);
+
+  const stale = {
+    ...split,
+    columns: split.columns.map((column, index) =>
+      index === 0
+        ? { ...column, cells: column.cells.map((cell) => ({ ...cell, heightPx: 990 })) }
+        : column,
+    ),
+  };
+  expect(
+    divideSplitColumns(stale, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx),
+  ).toEqual([495, 495]);
 });

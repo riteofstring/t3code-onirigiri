@@ -505,3 +505,34 @@ export function dockPane(
     { focusPaneId: paneId, inserted: true },
   );
 }
+
+export function divideSplitColumns(
+  layout: OnirigiriLayout,
+  rowHeight: number,
+  rowGap: number,
+): OnirigiriLayout {
+  let divided = false;
+  const columns = layout.columns.map((column) => {
+    if (column.cells.length < 2) return column;
+    const available = Math.max(0, rowHeight - rowGap * (column.cells.length - 1));
+    const fixed = column.cells.reduce((sum, cell) => sum + (cell.heightPx ?? 0), 0);
+    const open = column.cells.filter((cell) => cell.heightPx === undefined);
+    const weights = open.reduce((sum, cell) => sum + (cell.weight ?? 1), 0);
+    const remainder = available - fixed;
+    const share =
+      open.length === 0 ? 0 : remainder > 0 ? remainder : available / column.cells.length;
+    const wanted = column.cells.map(
+      (cell) => cell.heightPx ?? (share * (cell.weight ?? 1)) / weights,
+    );
+    const total = wanted.reduce((sum, height) => sum + height, 0);
+    const scale = total > available ? available / total : 1;
+    const heights = wanted.map((height) => Math.floor(height * scale));
+    if (column.cells.every((cell, index) => cell.heightPx === heights[index])) return column;
+    divided = true;
+    return {
+      ...column,
+      cells: column.cells.map((cell, index) => ({ ...cell, heightPx: heights[index]! })),
+    };
+  });
+  return divided ? { ...layout, columns } : layout;
+}

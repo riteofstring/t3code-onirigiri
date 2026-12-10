@@ -3,6 +3,7 @@ import {
   createWorkspaceScene,
   defaultOnirigiriShortcuts,
   getOnirigiriShortcutBindings,
+  type OnirigiriLayout,
   type OnirigiriShortcutAction,
   type OnirigiriShortcutBinding,
   type OnirigiriShortcutBindings,
@@ -77,6 +78,7 @@ import {
   splitPlacementOf,
   pullPane,
   cycleColumnWidth,
+  divideSplitColumns,
   dockPane,
   replacePane,
   type DockSide,
@@ -538,6 +540,19 @@ function SpatialWorkspaceView({
   const rowHeightLimit = paneViewport
     ? Math.min(paneViewport.height, maxRowHeight ?? paneViewport.height)
     : null;
+  const splitRowHeight =
+    rowHeightLimit === null || fullScreen
+      ? null
+      : preferences.rowHeight === "viewport"
+        ? rowHeightLimit
+        : Math.min(preferences.rowHeight, rowHeightLimit);
+  const fitSplits = useCallback(
+    (layout: OnirigiriLayout) =>
+      splitRowHeight === null
+        ? layout
+        : divideSplitColumns(layout, splitRowHeight, workspaceRef.current?.getScene().rowGap ?? 0),
+    [splitRowHeight],
+  );
   const lastLayoutRevisionRef = useRef<number | null>(null);
   const layoutPersistence = useMemo(() => createPaneLayoutPersistence(layoutMode), [layoutMode]);
   useEffect(() => {
@@ -548,6 +563,14 @@ function SpatialWorkspaceView({
     };
   }, [layoutPersistence]);
   const [layoutRevision, setLayoutRevision] = useState(0);
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const layout = workspace.getLayout();
+    const next = fitSplits(layout);
+    if (next !== layout) workspace.restoreLayout(next, { keepPresentation: true });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Every settled layout is checked for splits that a path outside the app left unsized.
+  }, [fitSplits, layoutRevision]);
   const layoutSettleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -766,7 +789,7 @@ function SpatialWorkspaceView({
         pendingDockRef.current.delete(paneId);
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side);
       }
-      workspace.restoreLayout(next, { keepPresentation: true });
+      workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
       if (added && workspace.getSnapshot().presentationMode === "overview") {
         workspace.focusPane(added, { exitOverview: true });
       }
@@ -791,6 +814,7 @@ function SpatialWorkspaceView({
     }
   }, [
     applyChatTabs,
+    fitSplits,
     gridAxes,
     lifecycle,
     workspacePaneDefaults,
@@ -1169,14 +1193,17 @@ function SpatialWorkspaceView({
     },
     [addEmpty, resolvePaneOwner],
   );
-  const pullFocusedPane = useCallback((side: "left" | "right") => {
-    const workspace = workspaceRef.current;
-    const paneId = workspace?.getSnapshot().focusedPaneId;
-    if (!workspace || !paneId) return;
-    const layout = workspace.getLayout();
-    const next = pullPane(layout, paneId, side);
-    if (next !== layout) workspace.restoreLayout(next, { keepPresentation: true });
-  }, []);
+  const pullFocusedPane = useCallback(
+    (side: "left" | "right") => {
+      const workspace = workspaceRef.current;
+      const paneId = workspace?.getSnapshot().focusedPaneId;
+      if (!workspace || !paneId) return;
+      const layout = workspace.getLayout();
+      const next = pullPane(layout, paneId, side);
+      if (next !== layout) workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
+    },
+    [fitSplits],
+  );
   const cycleFocusedColumnWidth = useCallback(() => {
     const workspace = workspaceRef.current;
     const paneId = workspace?.getSnapshot().focusedPaneId;
