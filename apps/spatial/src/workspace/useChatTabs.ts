@@ -30,16 +30,18 @@ export function useChatTabs() {
   const [groups, setGroups] = useState(readStored);
   const groupsRef = useRef(groups);
   const swapsRef = useRef<ChatTabSwap[]>([]);
+  const [arrivals, setArrivals] = useState<ReadonlySet<string>>(() => new Set());
   const apply = useCallback((change: (groups: ChatTabGroups) => ChatTabChange) => {
     const next = change(groupsRef.current);
     if (next.groups === groupsRef.current && next.swaps.length === 0) return next;
     groupsRef.current = next.groups;
     swapsRef.current.push(...next.swaps);
+    if (next.swaps.length > 0) setArrivals(new Set(next.swaps.map((swap) => swap.to)));
     writeStored(next.groups);
     setGroups(next.groups);
     return next;
   }, []);
   const takeSwaps = useCallback(() => swapsRef.current.splice(0), []);
   const parked = useMemo(() => parkedChatIds(groups), [groups]);
-  return { groups, groupsRef, parked, apply, takeSwaps };
+  return { groups, groupsRef, parked, arrivals, apply, takeSwaps };
 }

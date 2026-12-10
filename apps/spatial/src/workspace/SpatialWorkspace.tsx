@@ -586,6 +586,7 @@ function SpatialWorkspaceView({
 
   const focusedPaneIdRef = useRef<string | null>(null);
   const pendingFocusPaneIdRef = useRef<string | null>(null);
+  const newTabHostRef = useRef<string | null>(null);
 
   const paneData = useMemo(() => {
     const byPaneId = new Map<string, ThreadPaneData>();
@@ -651,9 +652,22 @@ function SpatialWorkspaceView({
     const workspace = workspaceRef.current;
     if (!panes || !workspace) return;
     const previous = panesRef.current;
-    panesRef.current = panes;
-    if (!previous || previous === panes) return;
+    if (!previous || previous === panes) {
+      panesRef.current = panes;
+      return;
+    }
     const previousById = new Map(previous.map((pane) => [pane.paneId, pane]));
+    const tabHost = newTabHostRef.current;
+    const newTab =
+      tabHost === null
+        ? undefined
+        : panes.find((pane) => pane.surfaceKind === "draft" && !previousById.has(pane.paneId));
+    if (tabHost !== null && newTab) {
+      newTabHostRef.current = null;
+      applyChatTabs((groups) => joinChat(groups, tabHost, newTab.paneId));
+      return;
+    }
+    panesRef.current = panes;
     if (panes.length !== previous.length || panes.some((pane) => !previousById.has(pane.paneId))) {
       const { scene } = createWorkspaceScene({
         gridAxes,
@@ -664,6 +678,7 @@ function SpatialWorkspaceView({
       const selectedId = workspace.getSnapshot().focusedPaneId;
       let current = workspace.getLayout();
       for (const { from, to } of takeChatSwaps()) {
+        lifecycle?.admit(to);
         const column = current.columns.find((candidate) =>
           candidate.cells.some((cell) => cell.paneId === from),
         );
@@ -774,7 +789,15 @@ function SpatialWorkspaceView({
         workspace.renamePane(pane.paneId, pane.title);
       }
     }
-  }, [gridAxes, workspacePaneDefaults, panes, preferences.terminalBelow, takeChatSwaps]);
+  }, [
+    applyChatTabs,
+    gridAxes,
+    lifecycle,
+    workspacePaneDefaults,
+    panes,
+    preferences.terminalBelow,
+    takeChatSwaps,
+  ]);
 
   useLayoutEffect(() => {
     if (lifecycleSeed === null) return;
@@ -1343,10 +1366,13 @@ function SpatialWorkspaceView({
         data.projectId ??
         readThreadShell(scopeThreadRef(data.environmentId, data.threadId))?.projectId;
       if (!projectId) return;
+      const host = chatTabGroupOf(chatTabs.groupsRef.current, paneId)?.activeId ?? paneId;
+      newTabHostRef.current = host;
       const draft = await newThread(scopeProjectRef(data.environmentId, projectId));
+      if (newTabHostRef.current !== host) return;
+      newTabHostRef.current = null;
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: data.environmentId, ...draft });
-      const host = chatTabGroupOf(chatTabs.groupsRef.current, paneId)?.activeId ?? paneId;
       applyChatTabs((groups) => joinChat(groups, host, draftId));
     },
     [applyChatTabs, chatPane, chatTabs.groupsRef, newThread],
@@ -1677,7 +1703,7 @@ function SpatialWorkspaceView({
                 onAddPane={addPaneBeside}
                 onClosePane={closeChatPane}
                 onToggleMaximized={togglePaneMaximized}
-                fromDraft={sentDraftPaneIds.has(pane.paneId)}
+                fromDraft={sentDraftPaneIds.has(pane.paneId) || chatTabs.arrivals.has(pane.paneId)}
               />,
             )
           )}
@@ -1687,6 +1713,7 @@ function SpatialWorkspaceView({
     [
       active,
       addPaneBeside,
+      chatTabs.arrivals,
       chatTabs.groups,
       closeChatPane,
       closeChatTab,

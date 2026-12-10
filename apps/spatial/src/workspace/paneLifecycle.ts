@@ -458,6 +458,12 @@ export function createPaneLifecycleStore(
       schedule();
     },
     isMounted: (paneId: string) => mounted.has(paneId),
+    /** Mounts a chat that takes another's place, such as a tab, before its first frame. */
+    admit: (paneId: string) => {
+      mounted.add(paneId);
+      deferred.delete(paneId);
+      seenAt.set(paneId, performance.now());
+    },
     status: () => ({
       "chats loaded": mounted.size,
       "background pictures": backgroundPictures && picturesReady,

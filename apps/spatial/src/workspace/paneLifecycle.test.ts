@@ -724,3 +724,15 @@ it("counts chats scrolled past without focus as recent and keeps eight beyond th
   const kept = ["p30", "p38", "p27", "p24", "p21", "p18", "p15", "p12", "p9"];
   expect(mounted(store).toSorted()).toEqual(kept.toSorted());
 });
+
+it("mounts a chat taking another's place at once, with its timeline shown", () => {
+  const store = make();
+  store.registerChat("p30", releasable());
+  store.admit("tab");
+  store.setPanes([...panes.filter((p) => p.paneId !== "p0"), { paneId: "tab", plane: 0, slot: 0 }]);
+  store.registerChat("tab", releasable());
+  expect(store.isMounted("tab")).toBe(true);
+  expect(store.pictureMount("tab")).toBe("ordinary");
+  expect(store.timelineDeferred("tab")).toBe(false);
+  expect(store.isMounted("p30")).toBe(false);
+});
