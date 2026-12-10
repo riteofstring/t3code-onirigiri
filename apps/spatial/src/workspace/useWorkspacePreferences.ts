@@ -16,6 +16,7 @@ const DEFAULT_MINIMAP_PLACEMENT: OnirigiriMinimapPlacement = {
 export const MIN_COLUMN_WIDTH = 442;
 export const DEFAULT_COLUMN_WIDTH = 840;
 export const MIN_ROW_HEIGHT = 300;
+export const MIN_PANE_HEIGHT = MIN_ROW_HEIGHT / 2;
 export const DEFAULT_MAX_ROW_HEIGHT = 1200;
 export const DEFAULT_MAX_COLUMN_WIDTH = 1100;
 

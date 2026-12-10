@@ -72,7 +72,8 @@ This page records constraints that span files and are easy to break without noti
   added as a split is first reconciled as a column of its own and then moved under its anchor, and
   a draft or empty pane that is replaced in a split keeps its place in that split. The cells of a
   split share their row's height: every pane asks the engine for a whole row, so the app sets the
-  split's heights itself and shrinks heights kept from a taller layout.
+  split's heights itself and shrinks heights kept from a taller layout. A pane's minimum height
+  is half the smallest row height, so two panes split a minimum-height row without overflowing it.
 - A chat that replaces another in its cell, such as a tab, mounts whole in that step instead of
   being staged like a distant chat, so the cell never shows a cover between the two.
 - Tabs belong to tool panes, in `useToolPanes`. A pane's `surface` is its active tab and `tabs` lists
