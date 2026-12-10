@@ -64,7 +64,6 @@ import {
   useLayoutModePreference,
   useMinimapPlacement,
   MIN_COLUMN_WIDTH,
-  MIN_PANE_HEIGHT,
   useWorkspacePreferences,
   type WorkspacePreferences,
 } from "./useWorkspacePreferences";
@@ -531,7 +530,6 @@ function SpatialWorkspaceView({
     () => ({
       height: preferences.rowHeight,
       width: columnWidth,
-      minHeight: MIN_PANE_HEIGHT,
       ...(fullScreen || columnWidthCap === undefined ? {} : { maxWidth: columnWidthCap }),
       ...(fullScreen || maxRowHeight === undefined ? {} : { maxHeight: maxRowHeight }),
     }),
