@@ -10,7 +10,7 @@ export interface TabDragSource {
   readonly tabCount: number;
 }
 
-export type TabDropSide = "left" | "right" | "above" | "below";
+export type TabDropSide = "above" | "below";
 
 export type TabDropTarget =
   | { readonly kind: "into"; readonly paneId: string; readonly index: number }
@@ -66,8 +66,6 @@ export function useTabDrag(): TabDragState | null {
 }
 
 const SIDE_LABEL: Record<TabDropSide, string> = {
-  left: "Side by side",
-  right: "Side by side",
   above: "Above",
   below: "Below",
 };
@@ -125,18 +123,8 @@ export function resolveTabDropZone(
     };
   }
   if (paneId === source.paneId && source.tabCount < 2) return null;
-  const fx = (x - box.left) / box.width;
-  const fy = (y - box.top) / box.height;
-  const distances: [TabDropSide, number][] = [
-    ["left", fx],
-    ["right", 1 - fx],
-    ["above", fy],
-    ["below", 1 - fy],
-  ];
-  const side = distances.reduce((best, entry) => (entry[1] < best[1] ? entry : best))[0];
+  const side: TabDropSide = y - box.top < box.height / 2 ? "above" : "below";
   const half = {
-    left: { x: box.left, y: box.top, width: box.width / 2, height: box.height },
-    right: { x: box.left + box.width / 2, y: box.top, width: box.width / 2, height: box.height },
     above: { x: box.left, y: box.top, width: box.width, height: box.height / 2 },
     below: { x: box.left, y: box.top + box.height / 2, width: box.width, height: box.height / 2 },
   }[side];

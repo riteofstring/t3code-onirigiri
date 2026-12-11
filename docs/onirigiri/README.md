@@ -111,8 +111,7 @@ swaps it into the same place, and opening a tabbed chat from the sidebar shows i
 
 Tabs of either kind can be dragged. Click a tab to show it, or middle-click to close it. Drop a tab
 on the top bar of another pane to add it there (tool tabs join side panes of the same chat), or on
-a pane's left, right, top or bottom half to give it its own pane on that side. Escape cancels a
-drag.
+a pane's top or bottom half to split that pane's column with it. Escape cancels a drag.
 
 Three options in the advanced controls change where things open:
 

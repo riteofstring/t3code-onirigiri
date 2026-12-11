@@ -482,7 +482,7 @@ function cursorPaneId(layout: OnirigiriLayout): string | null {
   return column?.cells[layout.cursor.split]?.paneId ?? null;
 }
 
-export type DockSide = "left" | "right" | "above" | "below";
+export type DockSide = "above" | "below";
 
 export function dockPane(
   layout: OnirigiriLayout,
@@ -491,27 +491,11 @@ export function dockPane(
   side: DockSide,
 ): OnirigiriLayout {
   if (paneId === anchorPaneId) return layout;
-  const owner = (current: OnirigiriLayout, id: string) =>
-    current.columns.find((column) => column.cells.some((cell) => cell.paneId === id));
-  if (!owner(layout, paneId) || !owner(layout, anchorPaneId)) return layout;
-  const lone =
-    owner(layout, paneId)!.cells.length > 1 ? expelPane(layout, paneId, "right") : layout;
-  if (side === "above" || side === "below")
-    return placePaneInSplit(lone, paneId, { anchorPaneId, position: side });
-  const moving = owner(lone, paneId)!;
-  const anchor = owner(lone, anchorPaneId)!;
-  const anchorSlot =
-    slot(anchor) - (moving.planeIndex === anchor.planeIndex && slot(moving) < slot(anchor) ? 1 : 0);
-  return placePane(
-    lone,
-    paneId,
-    {
-      plane: anchor.planeIndex,
-      slot: side === "left" ? anchorSlot : anchorSlot + 1,
-      heightPx: null,
-    },
-    { focusPaneId: paneId, inserted: true },
-  );
+  const owner = (id: string) =>
+    layout.columns.find((column) => column.cells.some((cell) => cell.paneId === id));
+  if (!owner(paneId) || !owner(anchorPaneId)) return layout;
+  const lone = owner(paneId)!.cells.length > 1 ? expelPane(layout, paneId, "right") : layout;
+  return placePaneInSplit(lone, paneId, { anchorPaneId, position: side });
 }
 
 export function divideSplitColumns(

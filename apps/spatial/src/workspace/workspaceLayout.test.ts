@@ -512,20 +512,15 @@ it("puts a pane in another pane's cell, closing the column it leaves and keeping
   expect(replacePane(fresh, "missing", "b")).toBe(fresh);
 });
 
-it("docks a pane beside, above or below another, leaving any split it was in", () => {
+it("docks a pane above or below another, leaving any split it was in", () => {
   const layout = stripLayout(["a", "b", "c", "d"]);
-  expect(columnsOf(dockPane(layout, "d", "a", "right"))).toEqual([["a"], ["d"], ["b"], ["c"]]);
-  expect(columnsOf(dockPane(layout, "a", "c", "right"))).toEqual([["b"], ["c"], ["a"], ["d"]]);
-  expect(columnsOf(dockPane(layout, "a", "c", "left"))).toEqual([["b"], ["a"], ["c"], ["d"]]);
   const below = dockPane(layout, "d", "b", "below");
   assertOnirigiriLayout(below);
   expect(columnsOf(below)).toEqual([["a"], ["b", "d"], ["c"]]);
   const above = dockPane(below, "d", "c", "above");
+  assertOnirigiriLayout(above);
   expect(columnsOf(above)).toEqual([["a"], ["b"], ["d", "c"]]);
-  const out = dockPane(below, "d", "a", "left");
-  assertOnirigiriLayout(out);
-  expect(columnsOf(out)).toEqual([["d"], ["a"], ["b"], ["c"]]);
-  expect(out.cursor).toEqual({ column: 0, row: 0, split: 0 });
+  expect(dockPane(layout, "a", "a", "below")).toBe(layout);
 });
 
 it("divides a row's height among a split's cells, keeps heights that fit and shrinks ones that do not", () => {
