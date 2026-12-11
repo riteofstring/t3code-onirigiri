@@ -179,6 +179,13 @@ const BROWSER_SHORTCUTS = (
   ),
 );
 const ROUTE_SETTLE_MS = 450;
+const COMMANDS_WHILE_TYPING: ReadonlySet<WorkspaceCommand> = new Set([
+  "newPane",
+  "newPaneBelow",
+  "newChatTab",
+  "nextTab",
+  "previousTab",
+]);
 
 function withoutPane(paneIds: ReadonlySet<string>, paneId: string) {
   if (!paneIds.has(paneId)) return paneIds;
@@ -1112,7 +1119,6 @@ function SpatialWorkspaceView({
     },
     [addEmpty, resolvePaneOwner],
   );
-  const addPane = useCallback(() => addPaneBeside(focusedPaneIdRef.current), [addPaneBeside]);
   const pendingPlacementRef = useRef(new Map<string, PanePlacement>());
   const pendingSplitRef = useRef(new Map<string, SplitPlacement>());
   const pendingDockRef = useRef(new Map<string, { anchorPaneId: string; side: DockSide }>());
@@ -1564,8 +1570,7 @@ function SpatialWorkspaceView({
       const editing =
         target instanceof HTMLElement &&
         (target.isContentEditable || target.closest("input, textarea, select") !== null);
-      if (editing && command !== "nextTab" && command !== "previousTab" && command !== "newChatTab")
-        return;
+      if (editing && !COMMANDS_WHILE_TYPING.has(command)) return;
       if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       const focused =
         (target instanceof Element
@@ -1577,7 +1582,7 @@ function SpatialWorkspaceView({
         null;
       switch (command) {
         case "newPane":
-          addPane();
+          addPaneBeside(focused);
           break;
         case "newPaneBelow":
           addPaneBelow(focused);
@@ -1609,7 +1614,7 @@ function SpatialWorkspaceView({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     active,
-    addPane,
+    addPaneBeside,
     addPaneBelow,
     chatPane,
     cycleFocusedColumnWidth,
