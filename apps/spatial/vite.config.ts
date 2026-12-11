@@ -52,6 +52,10 @@ export default defineConfig(async (env) => {
       hookTimeout: 60_000,
       testTimeout: 60_000,
     },
+    build: {
+      ...web.build,
+      rolldownOptions: { ...web.build?.rolldownOptions, input: ["index.html", "epub-preview.html"] },
+    },
     publicDir: NodeURL.fileURLToPath(new URL("../web/public", import.meta.url)),
     server: {
       ...web.server,

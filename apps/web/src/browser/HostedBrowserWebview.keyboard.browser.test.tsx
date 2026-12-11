@@ -15,7 +15,7 @@ import type { BrowserSurfaceProjection } from "./browserSurfaceProjection";
 
 vi.mock("~/hooks/useSettings", () => ({ useClientSettingsHydrated: () => true }));
 vi.mock("~/components/preview/previewBridge", () => ({
-  previewBridge: { registerWebview: async () => undefined },
+  previewBridge: { registerWebview: async () => undefined, onStateChange: () => () => {} },
 }));
 vi.mock("~/components/preview/usePreviewBridge", () => ({ usePreviewBridge: () => undefined }));
 vi.mock("./previewWebviewConfigState", () => ({
