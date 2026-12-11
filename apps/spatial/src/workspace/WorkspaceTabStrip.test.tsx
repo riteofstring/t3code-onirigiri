@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { WorkspaceTabStrip } from "./WorkspaceTabStrip";
+import { stripScrollTarget, WorkspaceTabStrip } from "./WorkspaceTabStrip";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -90,4 +90,58 @@ it("uses Command on macOS and drops the selection when the pane loses focus or t
   expect(picked()).toEqual(["c"]);
   await render("c", true);
   expect(picked()).toEqual([]);
+});
+
+it("shows Previous and Next tabs arrows only toward hidden tabs and scrolls a page at a time", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const sizes = { scrollLeft: 0, scrollWidth: 1000, clientWidth: 400 };
+  const scrollTo = vi.fn((options: ScrollToOptions) => {
+    sizes.scrollLeft = options.left!;
+  });
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.role === "tablist" ? sizes.scrollWidth : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.role === "tablist" ? sizes.clientWidth : 0;
+  });
+  await render();
+  const strip = host.querySelector<HTMLElement>("[role=tablist]")!;
+  Object.defineProperty(strip, "scrollLeft", {
+    get: () => sizes.scrollLeft,
+    set: (value: number) => {
+      sizes.scrollLeft = value;
+    },
+  });
+  strip.scrollTo = scrollTo as never;
+  const arrow = (name: string) => host.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+  await act(() => {
+    strip.dispatchEvent(new Event("scroll"));
+  });
+  expect(arrow("Previous tabs")).toBeNull();
+  await act(() => arrow("Next tabs")!.click());
+  expect(scrollTo).toHaveBeenLastCalledWith({ left: 328, behavior: "instant" });
+  await act(() => {
+    strip.dispatchEvent(new Event("scroll"));
+  });
+  expect(arrow("Previous tabs")).not.toBeNull();
+  await act(() => arrow("Next tabs")!.click());
+  expect(sizes.scrollLeft).toBe(600);
+  await act(() => {
+    strip.dispatchEvent(new Event("scroll"));
+  });
+  expect(arrow("Next tabs")).toBeNull();
+  await act(() => arrow("Previous tabs")!.click());
+  expect(sizes.scrollLeft).toBe(272);
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+it("snaps the last partial step to either end", () => {
+  const strip = { scrollWidth: 1000, clientWidth: 400 };
+  expect(stripScrollTarget({ ...strip, scrollLeft: 340 }, "start")).toBe(0);
+  expect(stripScrollTarget({ ...strip, scrollLeft: 260 }, "end")).toBe(600);
+  expect(stripScrollTarget({ scrollLeft: 0, scrollWidth: 400, clientWidth: 400 }, "end")).toBe(0);
 });
