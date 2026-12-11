@@ -54,6 +54,7 @@ import {
 
 import { usePaneActivity } from "./paneActivity";
 import { ThreadDataReady } from "./ThreadDataReady";
+import { ChatPaneStandIn } from "./ChatPaneStandIn";
 import { type ChatRemoval, PaneLifecycleContext, usePaneMounted } from "./paneLifecycle";
 import { hasLivePaneProducer, livePaneProducer } from "./panePictureSnapshot";
 import { describeElement, pictureLog, pictureStatusRequested } from "./PictureStatusPanel";
@@ -788,6 +789,12 @@ const PaneBody = memo(function PaneBody({
                 ) : dataReady ? (
                   <ThreadDataReady thread={thread} />
                 ) : null}
+                {mounted || storedPicture ? null : (
+                  <ChatPaneStandIn
+                    environmentId={thread.environmentId}
+                    threadId={thread.threadId}
+                  />
+                )}
               </ChatViewContentReadyProvider>
             </ChatViewHostContext>
           </div>

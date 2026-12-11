@@ -79,6 +79,7 @@ vi.mock("./ThreadDataReady", () => ({
 vi.mock("@t3tools/web/src/state/entities", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
+    useProject: () => null,
     useThreadShell: () => {
       useSyncExternalStore(
         (listener) => {
@@ -1027,6 +1028,36 @@ it("shows the stored picture until the chat mounts instead of an empty pane", as
       image.parentElement?.parentElement?.classList.contains("spatial-thread-pane"),
     ),
   ).toHaveLength(0);
+});
+
+it("shows a header stand-in until a chat without a picture mounts, and not over a stored picture", async () => {
+  const { createPaneLifecycleStore } =
+    await vi.importActual<typeof import("./paneLifecycle")>("./paneLifecycle");
+  lifecycle = createPaneLifecycleStore([{ paneId, plane: 0, slot: 0 }], paneId);
+  live();
+  vi.stubGlobal("requestIdleCallback", () => 99);
+  lifecycle.setMoving(true);
+  await render(false, false, true);
+  const standIn = () => container.querySelector("[data-spatial-chat-stand-in]");
+  expect(container.querySelector("textarea")).toBeNull();
+  expect(standIn()?.hasAttribute("inert")).toBe(true);
+  expect(standIn()?.querySelector("header")?.textContent).toContain("New thread");
+  await act(() => lifecycle!.setMoving(false));
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  expect(container.querySelector("textarea")).not.toBeNull();
+  expect(standIn()).toBeNull();
+});
+
+it("shows no header stand-in over a stored picture", async () => {
+  const { createPaneLifecycleStore } =
+    await vi.importActual<typeof import("./paneLifecycle")>("./paneLifecycle");
+  lifecycle = createPaneLifecycleStore([{ paneId, plane: 0, slot: 0 }], paneId);
+  live();
+  snapshots.timelinePicture = () => ({ url: "blob:stored", width: 800, height: 600 });
+  vi.stubGlobal("requestIdleCallback", () => 99);
+  lifecycle.setMoving(true);
+  await render(false, false, true);
+  expect(container.querySelector("[data-spatial-chat-stand-in]")).toBeNull();
 });
 
 it("cancels an offscreen content mount if motion starts before its idle callback", async () => {

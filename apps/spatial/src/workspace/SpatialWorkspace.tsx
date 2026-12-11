@@ -105,7 +105,8 @@ import {
 import { PaneLifecycleContext, createPaneLifecycleStore } from "./paneLifecycle";
 import { SavedPanePicture } from "./SavedPanePicture";
 import { spatialBrowserOccluders } from "./spatialBrowserOccluders";
-import { PaneLoading, ThreadCard } from "./ThreadCard";
+import { ThreadCard } from "./ThreadCard";
+import { ChatPaneStandIn } from "./ChatPaneStandIn";
 import { SpatialWorkspaceActiveContext, ThreadPane } from "./ThreadPane";
 import { canTakeTab, toolPaneSurface, toolPaneSurfaces, type ToolPane } from "./useToolPanes";
 import { beginFullScreenGrow, FullScreenBorder, useFullScreenBorder } from "./FullScreenBorder";
@@ -1884,10 +1885,10 @@ function SpatialWorkspaceView({
             threadId={data.threadId}
             variant={titleOnly ? "title" : picture ? "summary" : "loading"}
           />
+        ) : picture ? (
+          <div className="relative h-full w-full bg-background" />
         ) : (
-          <div className="relative h-full w-full bg-background">
-            {picture ? null : <PaneLoading />}
-          </div>
+          <ChatPaneStandIn environmentId={data.environmentId} threadId={data.threadId} />
         );
       if (!picture) {
         if (overview) cardsAwaitingPicture.current.add(pane.paneId);
