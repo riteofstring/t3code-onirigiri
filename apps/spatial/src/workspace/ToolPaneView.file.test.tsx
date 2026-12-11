@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   confirmFile: vi.fn(),
   addReviewComment: vi.fn(),
   removeReviewComment: vi.fn(),
+  getComposerDraft: () => null,
   refresh: vi.fn(),
   editor: undefined as
     | Pick<Editor<"file">, "getText" | "canUndo" | "applyEdits" | "undo">
@@ -27,7 +28,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@riteofstring/onirigiri", () => ({ useOnirigiriPaneInteractive: () => true }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null, useAtomMount: () => {} }));
-vi.mock("@t3tools/web/src/state/revisionedQuery", () => ({
+vi.mock("@t3tools/client-runtime/state/revisionedQuery", () => ({
   revisionedQuery: (query: unknown) => query,
 }));
 vi.mock("@t3tools/web/src/components/RightPanelTabs", () => ({ RightPanelEmptyState: () => null }));
@@ -221,11 +222,18 @@ function render(focused = true, visible = true) {
 
 beforeAll(async () => {
   await import("@t3tools/web/src/components/files/FilePreviewPanel");
-  await getSharedHighlighter({
-    themes: ["pierre-dark"],
-    langs: ["text"],
-    preferredHighlighter: "shiki-wasm",
-  });
+  // Shiki inflates its inlined WASM through Blob.stream, which jsdom's Blob lacks.
+  const jsdomBlob = globalThis.Blob;
+  globalThis.Blob = (await import("node:buffer")).Blob as typeof Blob;
+  try {
+    await getSharedHighlighter({
+      themes: ["pierre-dark"],
+      langs: ["text"],
+      preferredHighlighter: "shiki-wasm",
+    });
+  } finally {
+    globalThis.Blob = jsdomBlob;
+  }
 });
 
 beforeEach(() => {

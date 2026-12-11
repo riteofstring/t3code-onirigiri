@@ -81,7 +81,7 @@ const atoms = await vi.hoisted(async () => {
     snapshots,
     detail,
     shells: createEnvironmentThreadShellAtoms({
-      catalogValueAtom: Atom.make({ isReady: true, entries: new Map() }),
+      catalogValueAtom: Atom.make({ isReady: false, entries: new Map() }),
       connectionPhaseAtom: () => Atom.make("connected" as const),
       snapshotAtom: snapshots,
       hiddenThreadTagsAtom: () => Atom.make<ReadonlyArray<string> | null>(null),

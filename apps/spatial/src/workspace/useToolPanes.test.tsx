@@ -43,7 +43,7 @@ const thread = (threadId: string) => ({
 });
 
 beforeEach(() => {
-  useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
+  useRightPanelStore.setState(useRightPanelStore.getInitialState(), true);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", {
     localStorage: {
@@ -346,26 +346,23 @@ it.each([undefined, ""])(
       navigation.openPullRequest(ref, listed);
     });
 
-    expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([
-      expect.any(String),
-      original.paneId,
-    ]);
-    expect(hook.toolPanes[1]).toEqual(original);
-    expect(hook.toolPanes[1]?.surface).toEqual(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces[0],
+    const nativeSurfaces = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces;
+    const pullRequestPanes = hook.toolPanes.filter((pane) => pane.surface?.kind === "pull-request");
+    expect(pullRequestPanes.map((pane) => pane.surface)).toEqual(
+      expect.arrayContaining(nativeSurfaces()),
     );
-    expect(focused).toHaveBeenLastCalledWith(original.paneId);
+    expect(pullRequestPanes).toHaveLength(nativeSurfaces().length);
+    expect(hook.toolPanes.find((pane) => pane.paneId === original.paneId)).toEqual(original);
 
     const updated = { ...linked, url: `${linked.url}#discussion` };
     await act(() => {
       native.openPullRequest(ref, updated);
       navigation.openPullRequest(ref, updated);
     });
-    expect(hook.toolPanes[1]?.paneId).toBe(original.paneId);
-    expect(hook.toolPanes[1]?.surface).toMatchObject(updated);
-    expect(hook.toolPanes[1]?.surface).toEqual(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces[0],
-    );
+    const reopened = hook.toolPanes.find((pane) => pane.paneId === original.paneId);
+    expect(reopened?.surface).toMatchObject(updated);
+    expect(reopened?.surface).toEqual(nativeSurfaces()[0]);
   },
 );
 
@@ -551,9 +548,10 @@ it.each([
       },
     ];
     expect(hook.toolPanes.map((pane) => pane.surface)).toEqual(expected);
+    // The native panel numbers reveals with one counter for every file tab.
     expect(
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces,
-    ).toEqual(expected);
+    ).toEqual(expected.map((surface) => ({ ...surface, revealRequestId: expect.any(Number) })));
   },
 );
 

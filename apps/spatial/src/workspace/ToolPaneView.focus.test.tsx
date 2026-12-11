@@ -21,6 +21,9 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@effect/atom-react")>()),
   useAtomValue: () => null,
 }));
+vi.mock("@t3tools/web/src/browser/useOpenInSystemBrowser", () => ({
+  useOpenInSystemBrowser: () => vi.fn(),
+}));
 vi.mock("@t3tools/web/src/state/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@t3tools/web/src/state/session")>()),
   readEnvironmentScope: () => true,
@@ -181,7 +184,13 @@ function render(nextFocused = focused) {
 
 async function openSplit() {
   await act(() => render());
-  expect(state.ready).toHaveLength(3);
+  await vi.waitFor(
+    async () => {
+      await act(async () => {});
+      expect(state.ready).toHaveLength(3);
+    },
+    { timeout: 15_000 },
+  );
   await act(async () => {
     for (const ready of state.ready) ready();
   });

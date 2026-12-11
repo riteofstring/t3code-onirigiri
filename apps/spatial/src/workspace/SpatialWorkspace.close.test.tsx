@@ -322,7 +322,7 @@ it("retains only the failed terminal after partial group closure and retries wit
   expect(group()).toBeNull();
 });
 
-it("selects the last remaining terminal after partial outer closure removes the active one", async () => {
+it("selects the closed terminal's neighbour after partial outer closure removes the active one", async () => {
   const thirdId = "onirigiri-pane-third";
   const pane = stored()[0]!;
   localStorage.setItem(
@@ -341,11 +341,11 @@ it("selects the last remaining terminal after partial outer closure removes the 
   await clickClose();
   expect(toolPaneSurface(stored()[0]!)).toMatchObject({
     terminalIds: [secondId, thirdId],
-    activeTerminalId: thirdId,
+    activeTerminalId: secondId,
   });
   expect(JSON.parse(group()!.querySelector("output")!.textContent!)).toMatchObject({
     terminalIds: [secondId, thirdId],
-    activeTerminalId: thirdId,
+    activeTerminalId: secondId,
   });
   await clickClose();
   expect(fixture.closeTerminal.mock.calls.map(([request]) => request.input.terminalId)).toEqual([

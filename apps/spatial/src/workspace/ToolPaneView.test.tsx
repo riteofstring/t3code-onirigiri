@@ -22,6 +22,7 @@ import { ToolPaneView } from "./ToolPaneView";
 import type { ToolPane } from "./useToolPanes";
 
 const state = vi.hoisted(() => ({
+  paletteOpen: false,
   terminalKeys: [] as string[],
   preventedKeys: [] as string[],
   openTerminal: vi.fn(),
@@ -52,6 +53,10 @@ const bindings = compileResolvedKeybindingsConfig([
   { key: "ctrl+shift+g", command: "diff.toggle" },
 ]);
 vi.mock("@riteofstring/onirigiri", () => ({ useOnirigiriPaneInteractive: () => true }));
+vi.mock("@t3tools/web/src/commandPaletteBus", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/web/src/commandPaletteBus")>()),
+  isCommandPaletteOpen: () => state.paletteOpen,
+}));
 vi.mock("@t3tools/web/src/components/RightPanelTabs", () => ({
   RightPanelEmptyState: (props: { onAddBrowser: () => void; onAddTerminal: () => void }) => (
     <>
@@ -497,9 +502,9 @@ it("leaves terminal commands to an active modal or palette and ignores inactive,
   });
   handled.preventDefault();
   terminal().dispatchEvent(handled);
-  host.setAttribute("data-command-palette", "");
+  state.paletteOpen = true;
   key(terminal(), "d", { ctrlKey: true });
-  host.removeAttribute("data-command-palette");
+  state.paletteOpen = false;
   host.setAttribute("role", "dialog");
   host.setAttribute("aria-modal", "true");
   key(terminal(), "d", { ctrlKey: true });

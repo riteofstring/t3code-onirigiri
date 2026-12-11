@@ -101,7 +101,10 @@ vi.mock(import("../../state/shell"), async (original) => ({
 }));
 vi.mock(import("../../state/server"), async (original) => ({
   ...(await original()),
-  serverEnvironment: { configValueAtom: atoms.configs } as never,
+  serverEnvironment: {
+    configValueAtom: atoms.configs,
+    settingsValueAtom: () => atoms.unusedBoolean,
+  } as never,
   environmentServerConfigsAtom: atoms.unusedConfigs as never,
   primaryServerKeybindingsAtom: atoms.keybindings as never,
 }));
