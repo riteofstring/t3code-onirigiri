@@ -6,25 +6,27 @@ import type {
   WorkspacePane,
 } from "@riteofstring/onirigiri";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { terminalSurface } from "@t3tools/web/src/rightPanelStore";
 import { SpatialWorkspace } from "./SpatialWorkspace";
-import type { SurfaceToggles, ToolPaneController } from "./SpatialSurfaceHost";
+import type { SurfaceNavigation } from "@t3tools/web/src/surfaceNavigation";
 import { toolPaneSurfaces, type ToolPane } from "./useToolPanes";
 import { stubWorkspaceFrames } from "./workspaceTestMocks";
 
 const fixture = vi.hoisted(() => ({
   panes: [] as OnirigiriPaneDefinition[],
-  controller: null as ToolPaneController | null,
   isPaneClosing: (_id: string): boolean => false,
   closeTerminal: vi.fn(),
   confirm: vi.fn(),
   menu: vi.fn(),
   layouts: [] as unknown[],
   selected: [] as string[],
-  toggles: null as SurfaceToggles | null,
+  navigation: null as SurfaceNavigation | null,
+  draftNavigation: null as SurfaceNavigation | null,
+  chatRenders: 0,
+  draft: false,
 }));
 
 vi.mock("@tanstack/react-router", () => {
@@ -56,6 +58,18 @@ vi.mock("./useWorkspacePanes", async () => {
             slotIndex: 0,
             data: { environmentId: "e", threadId: "owner" },
           },
+          ...(fixture.draft
+            ? [
+                {
+                  paneId: "draft:e:d1",
+                  surfaceKind: "draft",
+                  title: "New thread",
+                  planeIndex: 0,
+                  slotIndex: 9,
+                  data: { environmentId: "e", threadId: "fresh", draftId: "d1", projectId: "p" },
+                },
+              ]
+            : []),
           ...tools.map((tool, index) => ({
             paneId: tool.paneId,
             surfaceKind: "surface",
@@ -149,22 +163,6 @@ vi.mock("./ToolPaneView", () => ({
     </section>
   ),
 }));
-vi.mock("./SpatialSurfaceHost", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./SpatialSurfaceHost")>()),
-  SpatialSurfaceHost: ({
-    children,
-    controller,
-    toggles,
-  }: {
-    children: ReactNode;
-    controller: ToolPaneController;
-    toggles?: SurfaceToggles;
-  }) => {
-    fixture.controller = controller;
-    fixture.toggles = toggles ?? null;
-    return children;
-  },
-}));
 vi.mock("@t3tools/web/src/state/preview", () => ({ previewEnvironment: { close: {} } }));
 vi.mock("@t3tools/web/src/previewStateStore", () => ({ readThreadPreviewState: vi.fn() }));
 vi.mock("@t3tools/web/src/components/preview/closePreviewSession", () => ({
@@ -184,16 +182,38 @@ vi.mock("./ThreadCard", () => ({
   PaneLoading: () => null,
   ThreadCard: () => null,
 }));
-vi.mock("./DraftPane", () => ({ DraftPane: () => null }));
+vi.mock("./DraftPane", async () => {
+  const { use } = await import("react");
+  const { SurfaceNavigationContext } = await import("@t3tools/web/src/surfaceNavigation");
+  return {
+    DraftPane: () => {
+      fixture.draftNavigation = use(SurfaceNavigationContext);
+      return null;
+    },
+  };
+});
 vi.mock("@t3tools/web/src/hooks/useHandleNewThread", () => {
   const newThread = vi.fn();
   return { useNewThreadHandler: () => newThread };
 });
 vi.mock("./ThreadPane", async () => {
-  const { createContext } = await import("react");
+  const { createContext, memo, use } = await import("react");
+  const { SurfaceNavigationContext } = await import("@t3tools/web/src/surfaceNavigation");
   return {
     SpatialWorkspaceActiveContext: createContext(true),
-    ThreadPane: () => <textarea aria-label="Thread composer" />,
+    ThreadPane: memo(
+      function ThreadPane(_props: Record<string, unknown>) {
+        fixture.chatRenders += 1;
+        fixture.navigation = use(SurfaceNavigationContext);
+        return <textarea aria-label="Thread composer" />;
+      },
+      (previous, next) =>
+        Object.keys({ ...previous, ...next }).every((key) =>
+          key === "thread"
+            ? JSON.stringify(previous.thread) === JSON.stringify(next.thread)
+            : Object.is(previous[key], next[key]),
+        ),
+    ),
   };
 });
 
@@ -215,7 +235,9 @@ function columns() {
 beforeEach(() => {
   stubWorkspaceFrames();
   fixture.layouts.length = 0;
-  fixture.toggles = null;
+  fixture.navigation = null;
+  fixture.draftNavigation = null;
+  fixture.draft = false;
   localStorage.clear();
   localStorage.setItem(
     storageKey,
@@ -255,18 +277,25 @@ async function mount() {
   );
 }
 
+const preferBelow = () =>
+  localStorage.setItem(
+    "onirigiri-t3:workspace-preferences",
+    JSON.stringify({ terminalBelow: true }),
+  );
+
 it("hides a chat's terminals without closing them and brings them back below the chat", async () => {
+  preferBelow();
   await mount();
   let handled: boolean | undefined;
   await act(() => {
-    handled = fixture.toggles!.toggleTerminal!(owner);
+    handled = fixture.navigation!.toggleTerminal!(owner);
   });
   expect(handled).toBe(true);
   expect(ids(storageKey)).toEqual(["tool-files", "tool-other"]);
   expect(ids(hiddenKey)).toEqual(["tool-term"]);
   expect(fixture.closeTerminal).not.toHaveBeenCalled();
   await act(() => {
-    handled = fixture.toggles!.toggleTerminal!(owner);
+    handled = fixture.navigation!.toggleTerminal!(owner);
   });
   expect(handled).toBe(true);
   expect(ids(storageKey)).toEqual(["tool-files", "tool-other", "tool-term"]);
@@ -276,10 +305,10 @@ it("hides a chat's terminals without closing them and brings them back below the
 
 it("hides and restores a chat's side panes to its right, leaving other chats' panes alone", async () => {
   await mount();
-  await act(() => fixture.toggles!.toggleSidePane!(owner));
+  await act(() => fixture.navigation!.toggleSidePane!(owner));
   expect(ids(storageKey)).toEqual(["tool-term", "tool-other"]);
   expect(ids(hiddenKey)).toEqual(["tool-files"]);
-  await act(() => fixture.toggles!.toggleSidePane!(owner));
+  await act(() => fixture.navigation!.toggleSidePane!(owner));
   expect(ids(hiddenKey)).toEqual([]);
   const order = columns().flat();
   expect(order.indexOf("tool-files")).toBe(order.indexOf("thread:e:owner") + 1);
@@ -290,13 +319,103 @@ it("opens a chooser beside a chat with no side panes, and leaves a missing termi
   await mount();
   let handled: boolean | undefined;
   await act(() => {
-    handled = fixture.toggles!.toggleTerminal!(owner);
+    handled = fixture.navigation!.toggleTerminal!(owner);
   });
   expect(handled).toBe(false);
   expect(ids(storageKey)).toEqual([]);
-  await act(() => fixture.toggles!.toggleSidePane!(owner));
+  await act(() => fixture.navigation!.toggleSidePane!(owner));
   const panes = JSON.parse(localStorage.getItem(storageKey)!) as ToolPane[];
   expect(panes).toHaveLength(1);
   expect(panes[0]).toMatchObject({ ...owner, kind: "empty" });
   expect(columns()).toEqual([["thread:e:owner"], [panes[0]!.paneId]]);
+});
+
+it("brings hidden terminals back beside the chat when terminals do not open below", async () => {
+  await mount();
+  await act(() => fixture.navigation!.toggleTerminal!(owner));
+  await act(() => fixture.navigation!.toggleTerminal!(owner));
+  const order = columns();
+  expect(order).toContainEqual(["tool-term"]);
+  expect(order.flat().indexOf("tool-term")).toBe(order.flat().indexOf("thread:e:owner") + 1);
+});
+
+it("closes an empty chooser on the second press instead of keeping it hidden", async () => {
+  localStorage.setItem(storageKey, "[]");
+  await mount();
+  await act(() => fixture.navigation!.toggleSidePane!(owner));
+  expect(ids(storageKey)).toHaveLength(1);
+  await act(() => fixture.navigation!.toggleSidePane!(owner));
+  expect(ids(storageKey)).toEqual([]);
+  expect(localStorage.getItem(hiddenKey)).toBeNull();
+  await act(() => fixture.navigation!.toggleSidePane!(owner));
+  expect(ids(storageKey)).toHaveLength(1);
+});
+
+it("leaves a draft's terminal and side panes alone, since a draft shows no tool panes", async () => {
+  fixture.draft = true;
+  await mount();
+  const draft = { environmentId: owner.environmentId, threadId: "fresh" as ThreadId };
+  let handled: boolean | undefined;
+  await act(() => {
+    handled = fixture.draftNavigation!.toggleTerminal!(draft);
+  });
+  expect(handled).toBe(true);
+  await act(() => fixture.draftNavigation!.toggleSidePane!(draft));
+  expect(ids(storageKey)).toEqual(["tool-term", "tool-files", "tool-other"]);
+  expect(localStorage.getItem(hiddenKey)).toBeNull();
+});
+
+it("keeps a chat's surface navigation and render when its tool panes hide, return or switch tabs", async () => {
+  await mount();
+  const navigation = fixture.navigation;
+  const renders = fixture.chatRenders;
+  const seen: boolean[] = [];
+  const stop = navigation!.terminalShown!.subscribe(() =>
+    seen.push(navigation!.terminalShown!.get(owner)),
+  );
+  expect(navigation!.terminalShown!.get(owner)).toBe(true);
+  await act(() => navigation!.toggleTerminal!(owner));
+  await act(() => navigation!.toggleSidePane!(owner));
+  await act(() => navigation!.toggleSidePane!(owner));
+  await act(() => navigation!.toggleTerminal!(owner));
+  await act(() => navigation!.openFile(owner, "src/a.ts"));
+  stop();
+  expect(seen).toEqual([false, false, false, true, true]);
+  expect(fixture.navigation).toBe(navigation);
+  expect(fixture.chatRenders).toBe(renders);
+});
+
+it("finds a hidden preview instead of opening a second one, and closes surfaces of hidden panes", async () => {
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify([
+      {
+        ...owner,
+        paneId: "tool-preview",
+        kind: "surface",
+        surface: { id: "browser:tab-1", kind: "preview", resourceId: "tab-1" },
+      },
+      {
+        ...owner,
+        paneId: "tool-term",
+        kind: "surface",
+        surface: { ...terminalSurface("onirigiri-pane-a") },
+      },
+    ]),
+  );
+  await mount();
+  await act(() => fixture.navigation!.toggleSidePane!(owner));
+  await act(() => fixture.navigation!.toggleTerminal!(owner));
+  expect(ids(hiddenKey)).toEqual(["tool-preview", "tool-term"]);
+  await act(() =>
+    fixture.navigation!.closeTerminal(
+      owner,
+      terminalSurface("onirigiri-pane-a").id,
+      "onirigiri-pane-a",
+    ),
+  );
+  expect(ids(hiddenKey)).toEqual(["tool-preview"]);
+  await act(() => fixture.navigation!.open(owner, "preview"));
+  expect(ids(storageKey)).toEqual(["tool-preview"]);
+  expect(localStorage.getItem(hiddenKey)).toBeNull();
 });

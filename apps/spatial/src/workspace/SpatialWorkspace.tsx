@@ -243,7 +243,22 @@ function SpatialWorkspaceView({
   const [alwaysLive] = useState(() => !panePicturesEnabled());
   const router = useRouter();
   const { controller: toolController, bindWorkspace } = useSpatialController();
-  const { toolPanes, addEmpty, getPanes, remove } = toolController;
+  const {
+    toolPanes,
+    addEmpty,
+    getPanes,
+    remove,
+    getHiddenPanes,
+    hidePanes,
+    restorePanes,
+    recordUserAction,
+    rememberClosedChat,
+    closeTab: closeToolTab,
+    selectTab: selectToolTab,
+    moveTab: moveToolTab,
+    transferTab,
+    subscribe: subscribeToolPanes,
+  } = toolController;
   const closingToolPanesRef = useRef(new Set<string>());
   const [closingToolPanes, setClosingToolPanes] = useState<ReadonlySet<string>>(() => new Set());
   const isPaneClosing = useCallback(
@@ -1409,11 +1424,11 @@ function SpatialWorkspaceView({
   );
   const closeChatTab = useCallback(
     (paneId: string) => {
-      toolController.rememberClosedChat(paneId);
+      rememberClosedChat(paneId);
       applyChatTabs((groups) => detachChat(groups, paneId));
       setDismissedPaneIds((current) => new Set([...current, paneId]));
     },
-    [applyChatTabs, toolController],
+    [applyChatTabs, rememberClosedChat],
   );
   const newChatTab = useCallback(
     async (paneId: string) => {
@@ -1464,50 +1479,71 @@ function SpatialWorkspaceView({
   );
   const toggleThreadToolPanes = useCallback(
     (ref: ScopedThreadRef, kind: "terminal" | "side") => {
-      const belongs = (pane: ToolPane) =>
-        pane.environmentId === ref.environmentId && pane.threadId === ref.threadId;
-      const fits = (pane: ToolPane) =>
-        belongs(pane) && (toolPaneSurface(pane)?.kind === "terminal") === (kind === "terminal");
-      const shown = toolController
-        .getPanes()
-        .filter((pane) => fits(pane) && !isPaneClosing(pane.paneId));
-      if (shown.length > 0) {
-        toolController.recordUserAction(ref);
-        toolController.hidePanes(shown.map((pane) => pane.paneId));
-        return true;
-      }
       const chat = panesRef.current?.find(
         (pane) =>
           (pane.surfaceKind === "thread" || pane.surfaceKind === "draft") &&
           (pane.data as ThreadPaneData).environmentId === ref.environmentId &&
           (pane.data as ThreadPaneData).threadId === ref.threadId,
-      )?.paneId;
-      const side = kind === "terminal" ? "below" : "right";
-      const hidden = toolController.getHiddenPanes().filter(fits);
+      );
+      if (chat?.surfaceKind === "draft") return true;
+      const fits = (pane: ToolPane) =>
+        pane.environmentId === ref.environmentId &&
+        pane.threadId === ref.threadId &&
+        (toolPaneSurface(pane)?.kind === "terminal") === (kind === "terminal");
+      const shown = getPanes().filter((pane) => fits(pane) && !isPaneClosing(pane.paneId));
+      if (shown.length > 0) {
+        recordUserAction(ref);
+        hidePanes(shown.map((pane) => pane.paneId));
+        return true;
+      }
+      const side = kind === "terminal" && preferences.terminalBelow ? "below" : "right";
+      const hidden = getHiddenPanes().filter(fits);
       const opened =
         hidden.length > 0
           ? hidden.map((pane) => pane.paneId)
           : kind === "side"
-            ? [toolController.addEmpty(ref, null)]
+            ? [addEmpty(ref, null)]
             : [];
       if (opened.length === 0) return false;
-      toolController.recordUserAction(ref);
+      recordUserAction(ref);
       if (chat)
         opened.forEach((paneId, index) =>
-          pendingDockRef.current.set(paneId, { anchorPaneId: opened[index - 1] ?? chat, side }),
+          pendingDockRef.current.set(paneId, {
+            anchorPaneId: opened[index - 1] ?? chat.paneId,
+            side,
+          }),
         );
       pendingFocusPaneIdRef.current = opened[0]!;
-      if (hidden.length > 0) toolController.restorePanes(opened);
+      if (hidden.length > 0) restorePanes(opened);
       return true;
     },
-    [isPaneClosing, toolController],
+    [
+      addEmpty,
+      getHiddenPanes,
+      getPanes,
+      hidePanes,
+      isPaneClosing,
+      recordUserAction,
+      restorePanes,
+      preferences.terminalBelow,
+    ],
   );
   const surfaceToggles = useMemo(
     () => ({
       toggleSidePane: (ref: ScopedThreadRef) => void toggleThreadToolPanes(ref, "side"),
       toggleTerminal: (ref: ScopedThreadRef) => toggleThreadToolPanes(ref, "terminal"),
+      terminalShown: {
+        subscribe: subscribeToolPanes,
+        get: (ref: ScopedThreadRef) =>
+          getPanes().some(
+            (pane) =>
+              pane.environmentId === ref.environmentId &&
+              pane.threadId === ref.threadId &&
+              toolPaneSurface(pane)?.kind === "terminal",
+          ),
+      },
     }),
-    [toggleThreadToolPanes],
+    [getPanes, subscribeToolPanes, toggleThreadToolPanes],
   );
   const dockTab = useCallback(
     (source: Pick<TabDragSource, "kind" | "tabId" | "paneId">, anchor: string, side: DockSide) => {
@@ -1518,12 +1554,12 @@ function SpatialWorkspaceView({
         pendingFocusPaneIdRef.current = source.tabId;
         return;
       }
-      const added = toolController.transferTab(source.paneId, source.tabId, null);
+      const added = transferTab(source.paneId, source.tabId, null);
       if (!added) return;
       pendingDockRef.current.set(added, { anchorPaneId: anchor, side });
       pendingFocusPaneIdRef.current = added;
     },
-    [applyChatTabs, toolController],
+    [applyChatTabs, transferTab],
   );
   const openTabMenu = useCallback(
     async (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => {
@@ -1536,7 +1572,7 @@ function SpatialWorkspaceView({
       );
       const close = (tabId: string) => {
         if (source.kind === "chat") closeChatTab(tabId);
-        else toolController.closeTab(source.paneId, tabId);
+        else closeToolTab(source.paneId, tabId);
       };
       switch (action) {
         case "split-down":
@@ -1556,12 +1592,12 @@ function SpatialWorkspaceView({
           return;
         case "close-others":
           if (source.kind === "chat") focusSurfacePane(source.tabId);
-          else toolController.selectTab(source.paneId, source.tabId);
+          else selectToolTab(source.paneId, source.tabId);
           for (const tabId of source.tabIds) if (tabId !== source.tabId) close(tabId);
           return;
       }
     },
-    [closeChatTab, dockTab, focusSurfacePane, toolController],
+    [closeChatTab, closeToolTab, dockTab, focusSurfacePane, selectToolTab],
   );
   const tabDragHandlers = useMemo<TabDragHandlers>(
     () => ({
@@ -1571,7 +1607,7 @@ function SpatialWorkspaceView({
         if (source.kind === "chat")
           return pane.surfaceKind === "thread" || pane.surfaceKind === "draft" ? "tabs" : "split";
         if (paneId === source.paneId) return "tabs";
-        const tools = toolController.getPanes();
+        const tools = getPanes();
         const from = tools.find((candidate) => candidate.paneId === source.paneId);
         const to = tools.find((candidate) => candidate.paneId === paneId);
         return from && to && canTakeTab(from, to) ? "tabs" : "split";
@@ -1598,9 +1634,9 @@ function SpatialWorkspaceView({
         }
         if (target.kind === "into") {
           if (target.paneId === source.paneId)
-            toolController.moveTab(source.paneId, source.tabId, target.index);
+            moveToolTab(source.paneId, source.tabId, target.index);
           else
-            toolController.transferTab(source.paneId, source.tabId, {
+            transferTab(source.paneId, source.tabId, {
               paneId: target.paneId,
               index: target.index,
             });
@@ -1609,7 +1645,7 @@ function SpatialWorkspaceView({
         dockTab(source, target.paneId, target.side);
       },
     }),
-    [applyChatTabs, chatTabs.groupsRef, dockTab, toolController],
+    [applyChatTabs, chatTabs.groupsRef, dockTab, getPanes, moveToolTab, transferTab],
   );
   const startTabDrag = useCallback(
     (source: TabDragSource, event: React.PointerEvent<HTMLElement>) =>

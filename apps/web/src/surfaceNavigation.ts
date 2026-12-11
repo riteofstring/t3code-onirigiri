@@ -25,6 +25,10 @@ export type SurfaceNavigation = Pick<
   hasSurface: (ref: ScopedThreadRef, surfaceId: string) => boolean;
   toggleSidePane?: (ref: ScopedThreadRef) => void;
   toggleTerminal?: (ref: ScopedThreadRef) => boolean;
+  terminalShown?: {
+    subscribe: (listener: () => void) => () => void;
+    get: (ref: ScopedThreadRef) => boolean;
+  };
 };
 
 export const SurfaceNavigationContext = createContext<SurfaceNavigation | null>(null);
@@ -43,7 +47,7 @@ export function readPageSurfaceNavigation(): SurfaceNavigation | null {
 type RightPanelStore = ReturnType<typeof useRightPanelStore.getState>;
 type RightPanelAction = Exclude<
   keyof SurfaceNavigation,
-  "hasSurface" | "toggleSidePane" | "toggleTerminal"
+  "hasSurface" | "toggleSidePane" | "toggleTerminal" | "terminalShown"
 >;
 
 // Reads the store on every call, so an action replaced with setState is the one that runs.

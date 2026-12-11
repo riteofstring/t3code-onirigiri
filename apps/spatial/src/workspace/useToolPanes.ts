@@ -8,7 +8,7 @@ import {
   stepTab as stepPaneTab,
   type PaneTabs,
 } from "@riteofstring/onirigiri-t3";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
   readRightPanelSurface,
@@ -127,7 +127,11 @@ export function newToolResourceId(prefix: string) {
 }
 
 export function useToolPanes() {
-  const [toolPanes, setToolPanes] = useState(readToolPanes);
+  const [toolPanes, setToolPanes] = useState(() => {
+    const panes = readToolPanes();
+    writeToolPanes(panes);
+    return panes;
+  });
   const currentRef = useRef(toolPanes);
   const opensAsTabsRef = useRef(false);
   const setOpensAsTabs = useCallback((enabled: boolean) => {
@@ -146,25 +150,39 @@ export function useToolPanes() {
     },
     [],
   );
-  useEffect(() => writeToolPanes(toolPanes), [toolPanes]);
+  const listeners = useRef(new Set<() => void>());
+  const subscribe = useCallback((listener: () => void) => {
+    listeners.current.add(listener);
+    return () => void listeners.current.delete(listener);
+  }, []);
   const update = useCallback((change: (panes: readonly ToolPane[]) => ToolPane[]) => {
     const next = change(currentRef.current);
     currentRef.current = next;
+    writeToolPanes(next);
     setToolPanes(next);
+    for (const listener of listeners.current) listener();
   }, []);
   const getPanes = useCallback(() => currentRef.current, []);
-  const hiddenRef = useRef<readonly ToolPane[]>(readToolPanes(HIDDEN_STORAGE_KEY));
+  const [initialHidden] = useState(() => readToolPanes(HIDDEN_STORAGE_KEY));
+  const hiddenRef = useRef<readonly ToolPane[]>(initialHidden);
   const getHiddenPanes = useCallback(() => hiddenRef.current, []);
   const setHidden = useCallback((next: readonly ToolPane[]) => {
     hiddenRef.current = next;
     writeToolPanes(next, HIDDEN_STORAGE_KEY);
   }, []);
+  const isHidden = useCallback(
+    (paneId: string) => hiddenRef.current.some((pane) => pane.paneId === paneId),
+    [],
+  );
   const hidePanes = useCallback(
     (paneIds: readonly string[]) => {
       const ids = new Set(paneIds);
       const leaving = currentRef.current.filter((pane) => ids.has(pane.paneId));
       if (leaving.length === 0) return;
-      setHidden([...hiddenRef.current.filter((pane) => !ids.has(pane.paneId)), ...leaving]);
+      setHidden([
+        ...hiddenRef.current.filter((pane) => !ids.has(pane.paneId)),
+        ...leaving.filter((pane) => pane.kind !== "empty"),
+      ]);
       update((panes) => panes.filter((pane) => !ids.has(pane.paneId)));
     },
     [setHidden, update],
@@ -392,7 +410,10 @@ export function useToolPanes() {
   }, []);
   const closeTab = useCallback(
     (paneId: string, surfaceId: string) => {
-      const pane = currentRef.current.find((entry) => entry.paneId === paneId);
+      const hidden = isHidden(paneId);
+      const pane = (hidden ? hiddenRef.current : currentRef.current).find(
+        (entry) => entry.paneId === paneId,
+      );
       const surface = pane && toolPaneSurfaces(pane).find((entry) => entry.id === surfaceId);
       if (!pane || !surface) return false;
       if (canHoldTabs(surface))
@@ -407,14 +428,15 @@ export function useToolPanes() {
           CLOSED_TAB_LIMIT,
         );
       const next = closePaneTab(paneTabs(pane), surfaceId);
-      update((panes) =>
+      const change = (panes: readonly ToolPane[]) =>
         next === null
           ? panes.filter((entry) => entry.paneId !== paneId)
-          : panes.map((entry) => (entry.paneId === paneId ? withTabs(entry, next) : entry)),
-      );
+          : panes.map((entry) => (entry.paneId === paneId ? withTabs(entry, next) : entry));
+      if (hidden) setHidden(change(hiddenRef.current));
+      else update(change);
       return true;
     },
-    [update],
+    [isHidden, setHidden, update],
   );
   const takeClosedTab = useCallback(() => {
     const entry = closedTabs.current.at(-1);
@@ -428,8 +450,8 @@ export function useToolPanes() {
       change: (surface: RightPanelSurface) => RightPanelSurface,
       surfaceId?: string,
     ) => {
-      update((panes) =>
-        panes.map((pane) => {
+      const changePanes = (panes: readonly ToolPane[]) =>
+        panes.map((pane): ToolPane => {
           if (pane.paneId !== paneId) return pane;
           const surface = toolPaneSurface(pane);
           if (pane.tabs) {
@@ -442,10 +464,11 @@ export function useToolPanes() {
           return surface && (surfaceId === undefined || surface.id === surfaceId)
             ? { ...pane, kind: "surface", surface: change(surface) }
             : pane;
-        }),
-      );
+        });
+      if (isHidden(paneId)) setHidden(changePanes(hiddenRef.current));
+      else update(changePanes);
     },
-    [update],
+    [isHidden, setHidden, update],
   );
 
   const attachEmpty = useCallback(
@@ -510,8 +533,10 @@ export function useToolPanes() {
       getHiddenPanes,
       hidePanes,
       restorePanes,
+      subscribe,
     }),
     [
+      subscribe,
       getHiddenPanes,
       hidePanes,
       restorePanes,

@@ -22,16 +22,25 @@ import {
   selectThreadPreviewMiniPlayer,
   usePreviewMiniPlayerStore,
 } from "@t3tools/web/src/previewMiniPlayerStore";
-import { toolPaneSurface, toolPaneSurfaces, type useToolPanes } from "./useToolPanes";
+import {
+  toolPaneSurface,
+  toolPaneSurfaces,
+  type ToolPane,
+  type useToolPanes,
+} from "./useToolPanes";
 
 export type ToolPaneController = ReturnType<typeof useToolPanes>;
-export type SurfaceToggles = Pick<SurfaceNavigation, "toggleSidePane" | "toggleTerminal">;
+export type SurfaceToggles = Pick<
+  SurfaceNavigation,
+  "toggleSidePane" | "toggleTerminal" | "terminalShown"
+>;
 const isNeverClosing = () => false;
 
 export function createSpatialSurfaceNavigation(
   controller: Pick<
     ToolPaneController,
     | "getPanes"
+    | "getHiddenPanes"
     | "openSurface"
     | "updateSurface"
     | "remove"
@@ -46,15 +55,14 @@ export function createSpatialSurfaceNavigation(
 ): SurfaceNavigation {
   const belongs = (ref: ScopedThreadRef, pane: { environmentId: string; threadId: string }) =>
     pane.environmentId === ref.environmentId && pane.threadId === ref.threadId;
+  const holds = (ref: ScopedThreadRef, surfaceId: string) => (pane: ToolPane) =>
+    belongs(ref, pane) &&
+    !isPaneClosing(pane.paneId) &&
+    toolPaneSurfaces(pane).some((surface) => surface.id === surfaceId);
   const find = (ref: ScopedThreadRef, surfaceId: string) =>
-    controller
-      .getPanes()
-      .find(
-        (pane) =>
-          belongs(ref, pane) &&
-          !isPaneClosing(pane.paneId) &&
-          toolPaneSurfaces(pane).some((surface) => surface.id === surfaceId),
-      );
+    controller.getPanes().find(holds(ref, surfaceId));
+  const findKept = (ref: ScopedThreadRef, surfaceId: string) =>
+    find(ref, surfaceId) ?? controller.getHiddenPanes().find(holds(ref, surfaceId));
   const proactiveDiffTurns = new Map<string, string>();
   const open = (ref: ScopedThreadRef, surface: RightPanelSurface, automatic = false) => {
     if (
@@ -81,14 +89,14 @@ export function createSpatialSurfaceNavigation(
     surfaceId: string,
     change: (surface: RightPanelSurface) => RightPanelSurface,
   ) => {
-    const pane = find(ref, surfaceId);
+    const pane = findKept(ref, surfaceId);
     if (pane) {
       controller.recordUserAction(ref);
       controller.updateSurface(pane.paneId, change, surfaceId);
     }
   };
   const closeSurface = (ref: ScopedThreadRef, surfaceId: string) => {
-    const pane = find(ref, surfaceId);
+    const pane = findKept(ref, surfaceId);
     if (pane) {
       controller.recordUserAction(ref);
       controller.closeTab(pane.paneId, surfaceId);
@@ -128,9 +136,9 @@ export function createSpatialSurfaceNavigation(
     open(ref, kind) {
       const existing =
         kind === "preview"
-          ? controller
-              .getPanes()
-              .find((pane) => belongs(ref, pane) && toolPaneSurface(pane)?.kind === "preview")
+          ? [...controller.getPanes(), ...controller.getHiddenPanes()].find(
+              (pane) => belongs(ref, pane) && toolPaneSurface(pane)?.kind === "preview",
+            )
           : null;
       open(
         ref,
@@ -169,7 +177,7 @@ export function createSpatialSurfaceNavigation(
           : surface,
       ),
     closeTerminal(ref, id, terminalId) {
-      const pane = find(ref, id);
+      const pane = findKept(ref, id);
       const surface = pane && toolPaneSurface(pane);
       if (surface?.kind !== "terminal") return;
       const remaining = closeTerminalSurface(surface, terminalId);
@@ -198,6 +206,7 @@ export function useSpatialSurfaceNavigation(
 ) {
   const {
     getPanes,
+    getHiddenPanes,
     openSurface,
     updateSurface,
     remove,
@@ -210,6 +219,7 @@ export function useSpatialSurfaceNavigation(
       createSpatialSurfaceNavigation(
         {
           getPanes,
+          getHiddenPanes,
           openSurface,
           updateSurface,
           remove,
@@ -227,6 +237,7 @@ export function useSpatialSurfaceNavigation(
       focusPane,
       isPaneClosing,
       getPanes,
+      getHiddenPanes,
       getUserActionRevision,
       openSurface,
       sourcePaneId,

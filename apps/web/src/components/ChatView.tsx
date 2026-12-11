@@ -10,7 +10,7 @@ import {
 } from "./chatViewActivity";
 import { useChatViewContentReady } from "./chatViewContentReady";
 import { ChatViewHostContext } from "./chatViewHost";
-import { useHasSurfaceNavigation } from "../surfaceNavigation";
+import { useHasSurfaceNavigation, useSurfaceNavigation } from "../surfaceNavigation";
 import { useThreadSurfaceCommandHandler } from "../threadSurfaceCommands";
 import {
   draftRuntimeModeLimitsInstance,
@@ -176,6 +176,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
@@ -594,6 +595,8 @@ function createPromptHistoryReader(input: {
     };
   };
 }
+
+const subscribeNever = () => () => {};
 
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
@@ -1272,6 +1275,10 @@ export default function ChatView(props: ChatViewProps) {
     return labels;
   })();
   const activeThreadRef = useActiveThreadRef(activeThread);
+  const terminalShown = useSurfaceNavigation().terminalShown;
+  const terminalPanesShown = useSyncExternalStore(terminalShown?.subscribe ?? subscribeNever, () =>
+    terminalShown && activeThreadRef ? terminalShown.get(activeThreadRef) : false,
+  );
   const activeThreadKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
   const activeEnvironmentServerBrowser = useEnvironmentSupportsServerBrowser(
     activeThreadRef?.environmentId ?? null,
@@ -3945,7 +3952,7 @@ export default function ChatView(props: ChatViewProps) {
   ) : null;
   const panelToggleControlProps = {
     terminalAvailable: activeProject !== null,
-    terminalOpen: terminalUiState.terminalOpen,
+    terminalOpen: terminalShown ? terminalPanesShown : terminalUiState.terminalOpen,
     terminalShortcutLabel: shortcutLabelForCommand(keybindings, "terminal.toggle"),
     threadPanelOpen,
     threadPanelPresentation,
