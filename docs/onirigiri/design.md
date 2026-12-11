@@ -68,10 +68,14 @@ This page records constraints that span files and are easy to break without noti
   Shift+Option+T reopens from.
 - Automatic surface additions (`openProactive`) never move focus, so a pull request the user is
   reading keeps it. With tabs on, an automatic addition joins its side pane behind the active tab.
-- The workspace has no splits: each column holds one pane, so every pane gets its row's height.
-  Column width presets are layout transforms in `workspaceLayout.ts`, applied with `restoreLayout`.
-  The engine's own split shortcuts stay off, and any settled layout that still has a stacked column,
-  such as one saved before splits were removed, is laid out with those panes side by side.
+- Splits, pulling panes into and out of columns, and column width presets are layout transforms in
+  `workspaceLayout.ts`, applied with `restoreLayout`. The engine's own split shortcuts stay off: its
+  `splitPane` creates panes the app does not know, which the next reconciliation would drop. A pane
+  added as a split is first reconciled as a column of its own and then moved under its anchor, and
+  a draft or empty pane that is replaced in a split keeps its place in that split. The cells of a
+  split share their row's height: every pane asks the engine for a whole row, so the app sets the
+  split's heights itself and shrinks heights kept from a taller layout. Panes set no minimum
+  height, so a split fits its row.
 - A chat that replaces another in its cell, such as a tab, mounts whole in that step instead of
   being staged like a distant chat, so the cell never shows a cover between the two.
 - Tabs belong to tool panes, in `useToolPanes`. A pane's `surface` is its active tab and `tabs` lists

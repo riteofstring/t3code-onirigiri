@@ -63,6 +63,7 @@ export interface WorkspacePreferences {
   focusOnClick: boolean;
   showMinimap: boolean;
   toolTabs: boolean;
+  terminalBelow: boolean;
   keepRecentChats: boolean;
 }
 
@@ -79,6 +80,7 @@ const defaults: WorkspacePreferences = {
   focusOnClick: false,
   showMinimap: true,
   toolTabs: true,
+  terminalBelow: false,
   keepRecentChats: false,
 };
 
@@ -98,6 +100,7 @@ function readPreferences(): WorkspacePreferences {
     const focusOnClick = "focusOnClick" in value ? value.focusOnClick : null;
     const showMinimap = "showMinimap" in value ? value.showMinimap : null;
     const toolTabs = "toolTabs" in value ? value.toolTabs : null;
+    const terminalBelow = "terminalBelow" in value ? value.terminalBelow : null;
     const keepRecentChats = "keepRecentChats" in value ? value.keepRecentChats : null;
     return {
       overviewZoom: overviewZoomChoices.find((choice) => choice.value === zoom)?.value ?? "auto",
@@ -128,6 +131,7 @@ function readPreferences(): WorkspacePreferences {
       focusOnClick: focusOnClick === true,
       showMinimap: showMinimap !== false,
       toolTabs: toolTabs !== false,
+      terminalBelow: terminalBelow === true,
       keepRecentChats: keepRecentChats === true,
     };
   } catch {

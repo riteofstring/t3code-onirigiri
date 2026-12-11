@@ -1,5 +1,8 @@
 export type WorkspaceCommand =
   | "newPane"
+  | "newPaneBelow"
+  | "pullLeft"
+  | "pullRight"
   | "cycleColumnWidth"
   | "toggleCenter"
   | "nextTab"
@@ -12,6 +15,8 @@ export type WorkspaceCommand =
 
 const OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
   KeyN: "newPane",
+  BracketLeft: "pullLeft",
+  BracketRight: "pullRight",
   KeyR: "cycleColumnWidth",
   KeyC: "toggleCenter",
   KeyW: "closeTab",
@@ -19,6 +24,7 @@ const OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
 };
 
 const SHIFT_OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
+  KeyN: "newPaneBelow",
   KeyT: "reopenTab",
   BracketLeft: "tabIntoLeft",
   BracketRight: "tabIntoRight",
@@ -50,6 +56,15 @@ const binding = (key: string, modifiers: { shift?: boolean; control?: boolean } 
 
 export const WORKSPACE_COMMAND_SHORTCUTS = [
   { label: "New pane", binding: binding("n") },
+  { label: "New pane below, as a split", binding: binding("n", { shift: true }) },
+  {
+    label: "Pull a pane into the column on the left, or out of its column",
+    binding: binding("["),
+  },
+  {
+    label: "Pull a pane into the column on the right, or out of its column",
+    binding: binding("]"),
+  },
   { label: "Cycle column width", detail: "A third, half, two thirds, full", binding: binding("r") },
   { label: "Center the focused pane, or keep it at the left", binding: binding("c") },
   { label: "Next tab in the pane", binding: binding("Tab", { control: true }) },

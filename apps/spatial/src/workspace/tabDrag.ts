@@ -10,7 +10,7 @@ export interface TabDragSource {
   readonly tabCount: number;
 }
 
-export type TabDropSide = "left" | "right";
+export type TabDropSide = "left" | "right" | "above" | "below";
 
 export type TabDropTarget =
   | { readonly kind: "into"; readonly paneId: string; readonly index: number }
@@ -64,6 +64,13 @@ export function useTabDrag(): TabDragState | null {
     () => null,
   );
 }
+
+const SIDE_LABEL: Record<TabDropSide, string> = {
+  left: "Side by side",
+  right: "Side by side",
+  above: "Above",
+  below: "Below",
+};
 
 function paneElementAt(x: number, y: number): HTMLElement | null {
   for (const element of document.elementsFromPoint(x, y)) {
@@ -119,10 +126,19 @@ export function resolveTabDropZone(
   }
   if (paneId === source.paneId && source.tabCount < 2) return null;
   const fx = (x - box.left) / box.width;
-  const side: TabDropSide = fx < 0.5 ? "left" : "right";
+  const fy = (y - box.top) / box.height;
+  const distances: [TabDropSide, number][] = [
+    ["left", fx],
+    ["right", 1 - fx],
+    ["above", fy],
+    ["below", 1 - fy],
+  ];
+  const side = distances.reduce((best, entry) => (entry[1] < best[1] ? entry : best))[0];
   const half = {
     left: { x: box.left, y: box.top, width: box.width / 2, height: box.height },
     right: { x: box.left + box.width / 2, y: box.top, width: box.width / 2, height: box.height },
+    above: { x: box.left, y: box.top, width: box.width, height: box.height / 2 },
+    below: { x: box.left, y: box.top + box.height / 2, width: box.width, height: box.height / 2 },
   }[side];
   return {
     target: { kind: "side", paneId, side },
@@ -133,7 +149,7 @@ export function resolveTabDropZone(
       height: Math.max(0, half.height - ZONE_INSET_PX * 2),
     },
     marker: null,
-    label: "Side by side",
+    label: SIDE_LABEL[side],
   };
 }
 
