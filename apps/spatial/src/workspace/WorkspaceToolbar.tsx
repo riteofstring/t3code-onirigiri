@@ -449,6 +449,30 @@ export function WorkspaceToolbar({
                     </svg>
                   </Button>
                   <Button
+                    aria-label="Maximize one pane"
+                    aria-pressed={preferences.maximizeOnePane}
+                    tooltip={
+                      preferences.maximizeOnePane
+                        ? "A pane's maximize button fills the view with that pane alone"
+                        : "A pane's maximize button turns on full screen panes"
+                    }
+                    onClick={() =>
+                      onPreferencesChange({ maximizeOnePane: !preferences.maximizeOnePane })
+                    }
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+                      <path d="M5.5 10.5l5-5M7 5.5h3.5V9" />
+                    </svg>
+                  </Button>
+                  <Button
                     aria-label="Keep recent chats loaded"
                     aria-pressed={preferences.keepRecentChats}
                     tooltip={

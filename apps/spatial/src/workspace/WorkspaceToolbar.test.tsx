@@ -148,6 +148,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maxColumnWidth: 1100,
     navigationBar: true,
     maximizeAll: false,
+    maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
     showMinimap: true,
@@ -175,6 +176,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maxColumnWidth: 1100,
     navigationBar: true,
     maximizeAll: false,
+    maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
     showMinimap: true,
@@ -194,6 +196,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maxColumnWidth: 1100,
     navigationBar: true,
     maximizeAll: false,
+    maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
     showMinimap: true,
@@ -212,6 +215,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maxColumnWidth: 1100,
     navigationBar: true,
     maximizeAll: false,
+    maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
     showMinimap: true,
@@ -394,6 +398,7 @@ it("uses safe defaults for malformed saved preferences", async () => {
     maxColumnWidth: 1100,
     navigationBar: true,
     maximizeAll: false,
+    maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
     showMinimap: true,
@@ -532,4 +537,15 @@ it("turns tabs, terminals below their chat and recent chats on and off, and reme
   expect(
     host.querySelector('[aria-label="Keep recent chats loaded"]')!.getAttribute("aria-pressed"),
   ).toBe("true");
+});
+
+it("saves whether a pane's maximize button maximizes that pane alone", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  expect(button("Maximize one pane").getAttribute("aria-pressed")).toBe("false");
+  await click("Maximize one pane");
+  expect(settings().maximizeOnePane).toBe(true);
+  expect(
+    JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!).maximizeOnePane,
+  ).toBe(true);
 });

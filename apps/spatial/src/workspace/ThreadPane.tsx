@@ -304,6 +304,7 @@ const PaneBody = memo(function PaneBody({
   settledVisible,
   onNavigateAway,
   maximized = false,
+  fullScreen = false,
   onAddPane,
   onClosePane,
   onToggleMaximized,
@@ -316,6 +317,7 @@ const PaneBody = memo(function PaneBody({
   settledVisible: boolean;
   onNavigateAway: (href: string) => void;
   maximized?: boolean;
+  fullScreen?: boolean;
   onAddPane?: (paneId: string) => void;
   onClosePane?: (paneId: string) => void;
   onToggleMaximized?: (paneId: string) => void;
@@ -325,13 +327,13 @@ const PaneBody = memo(function PaneBody({
     () =>
       onAddPane && onClosePane && onToggleMaximized
         ? {
-            maximized,
+            maximized: maximized || fullScreen,
             addPane: () => onAddPane(paneId),
             closePane: () => onClosePane(paneId),
             toggleMaximized: () => onToggleMaximized(paneId),
           }
         : null,
-    [maximized, onAddPane, onClosePane, onToggleMaximized, paneId],
+    [fullScreen, maximized, onAddPane, onClosePane, onToggleMaximized, paneId],
   );
   const lifecycle = use(PaneLifecycleContext);
   const presentedCameraMoving = useSyncExternalStore(

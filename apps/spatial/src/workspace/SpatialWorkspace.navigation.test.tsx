@@ -870,7 +870,31 @@ it("adds a pane beside a draft, owned by the latest thread of the draft's projec
   );
 });
 
+it("turns on full screen panes from a pane's maximize button, focused on that pane", async () => {
+  await render("right");
+  const fullScreen = () =>
+    host.querySelector<HTMLButtonElement>('[aria-label="Full screen panes"]')!;
+  const button = (label: string) =>
+    Array.from(host.querySelectorAll("button")).find(
+      (candidate) => candidate.textContent === label,
+    )!;
+  await act(() => button("Maximize origin").click());
+  await act(() => vi.advanceTimersByTime(400));
+  expect(fullScreen().getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector<HTMLElement>(".spatial-workspace")!.dataset.spatialMaximized).toBe(
+    "false",
+  );
+  expect(status()).toContain("origin");
+  await act(() => button("Maximize origin").click());
+  await act(() => vi.advanceTimersByTime(400));
+  expect(fullScreen().getAttribute("aria-pressed")).toBe("false");
+});
+
 it("switches a maximized pane to full screen instead of cancelling both", async () => {
+  localStorage.setItem(
+    "onirigiri-t3:workspace-preferences",
+    JSON.stringify({ maximizeOnePane: true }),
+  );
   await render("right");
   const fullScreen = () =>
     host.querySelector<HTMLButtonElement>('[aria-label="Full screen panes"]')!;

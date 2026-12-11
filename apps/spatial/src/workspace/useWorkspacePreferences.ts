@@ -58,6 +58,7 @@ export interface WorkspacePreferences {
   maxColumnWidth: number;
   navigationBar: boolean;
   maximizeAll: boolean;
+  maximizeOnePane: boolean;
   showGrid: boolean;
   focusOnClick: boolean;
   showMinimap: boolean;
@@ -74,6 +75,7 @@ const defaults: WorkspacePreferences = {
   maxColumnWidth: DEFAULT_MAX_COLUMN_WIDTH,
   navigationBar: true,
   maximizeAll: false,
+  maximizeOnePane: false,
   showGrid: false,
   focusOnClick: false,
   showMinimap: true,
@@ -93,6 +95,7 @@ function readPreferences(): WorkspacePreferences {
     const maxWidth = "maxColumnWidth" in value ? value.maxColumnWidth : null;
     const navigationBar = "navigationBar" in value ? value.navigationBar : null;
     const maximizeAll = "maximizeAll" in value ? value.maximizeAll : null;
+    const maximizeOnePane = "maximizeOnePane" in value ? value.maximizeOnePane : null;
     const showGrid = "showGrid" in value ? value.showGrid : null;
     const focusOnClick = "focusOnClick" in value ? value.focusOnClick : null;
     const showMinimap = "showMinimap" in value ? value.showMinimap : null;
@@ -123,6 +126,7 @@ function readPreferences(): WorkspacePreferences {
           : DEFAULT_MAX_COLUMN_WIDTH,
       navigationBar: navigationBar !== false,
       maximizeAll: maximizeAll === true,
+      maximizeOnePane: maximizeOnePane === true,
       showGrid: showGrid === true,
       focusOnClick: focusOnClick === true,
       showMinimap: showMinimap !== false,

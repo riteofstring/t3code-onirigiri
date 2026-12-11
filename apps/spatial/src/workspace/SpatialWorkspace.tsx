@@ -1334,6 +1334,11 @@ function SpatialWorkspaceView({
         changeWorkspacePreferences({ maximizeAll: false });
         return;
       }
+      if (!preferences.maximizeOnePane) {
+        workspaceRef.current?.focusPane(paneId);
+        changeWorkspacePreferences({ maximizeAll: true });
+        return;
+      }
       const entering = workspaceRef.current?.getSnapshot().maximizedPaneId !== paneId;
       if (!entering) {
         workspaceRef.current?.togglePaneMaximized(paneId);
@@ -1348,7 +1353,12 @@ function SpatialWorkspaceView({
       });
       reveal();
     },
-    [changeWorkspacePreferences, preferences.maximizeAll, syncMaximized],
+    [
+      changeWorkspacePreferences,
+      preferences.maximizeAll,
+      preferences.maximizeOnePane,
+      syncMaximized,
+    ],
   );
   const fullScreenBeforeMaximize = useRef(preferences.maximizeAll);
   useEffect(() => {
@@ -1671,7 +1681,7 @@ function SpatialWorkspaceView({
                 draftId={(pane.data as WorkspaceDraft).draftId}
                 paneId={pane.paneId}
                 focused={state.focused}
-                maximized={state.maximized}
+                maximized={state.maximized || fullScreenRequested}
                 onNavigateAway={navigateAway}
                 onAddPane={addPaneBeside}
                 onClosePane={closeChatPane}
@@ -1700,7 +1710,7 @@ function SpatialWorkspaceView({
                 title={pane.title}
                 subtitle={pane.subtitle}
                 controls={{
-                  maximized: state.maximized,
+                  maximized: state.maximized || fullScreenRequested,
                   addPane: () => addPaneBeside(pane.paneId),
                   closePane: () => closeChatPane(pane.paneId),
                   toggleMaximized: () => togglePaneMaximized(pane.paneId),
@@ -1750,6 +1760,7 @@ function SpatialWorkspaceView({
                 paneId={pane.paneId}
                 onNavigateAway={navigateAway}
                 maximized={state.maximized}
+                fullScreen={fullScreenRequested}
                 onAddPane={addPaneBeside}
                 onClosePane={closeChatPane}
                 onToggleMaximized={togglePaneMaximized}
@@ -1770,6 +1781,7 @@ function SpatialWorkspaceView({
       closingToolPanes,
       startTabDrag,
       focusSurfacePane,
+      fullScreenRequested,
       isPaneClosing,
       navigateAway,
       navigateFromTerminal,
