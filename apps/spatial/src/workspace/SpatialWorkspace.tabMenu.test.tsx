@@ -23,8 +23,17 @@ const fixture = vi.hoisted(() => ({
   menu: vi.fn(),
   layouts: [] as unknown[],
   selected: [] as string[],
+  chats: [] as string[],
+  focused: "thread:e:owner",
 }));
 
+vi.mock("@t3tools/web/src/state/entities", async (importOriginal) => {
+  const shells = ["owner", "a", "b", "c"].map((id) => ({ environmentId: "e", id, title: id }));
+  return {
+    ...(await importOriginal<typeof import("@t3tools/web/src/state/entities")>()),
+    useThreadShells: () => shells,
+  };
+});
 vi.mock("@tanstack/react-router", () => {
   const router = { navigate: vi.fn(), matchRoutes: () => [], subscribe: () => () => {} };
   return { useRouter: () => router };
@@ -43,7 +52,7 @@ vi.mock("./useWorkspacePanes", async () => {
   return {
     threadPaneId: (environmentId: string, threadId: string) =>
       `thread:${environmentId}:${threadId}`,
-    useWorkspacePanes: (_mode: string, tools: ToolPane[]) =>
+    useWorkspacePanes: (_mode: string, tools: ToolPane[], hidden: ReadonlySet<string>) =>
       useMemo(() => {
         fixture.panes = [
           {
@@ -54,6 +63,16 @@ vi.mock("./useWorkspacePanes", async () => {
             slotIndex: 0,
             data: { environmentId: "e", threadId: "owner" },
           },
+          ...fixture.chats
+            .filter((threadId) => !hidden.has(`thread:e:${threadId}`))
+            .map((threadId) => ({
+              paneId: `thread:e:${threadId}`,
+              surfaceKind: "thread",
+              title: threadId,
+              planeIndex: 0,
+              slotIndex: 1,
+              data: { environmentId: "e", threadId },
+            })),
           ...tools.map((tool, index) => ({
             paneId: tool.paneId,
             surfaceKind: "surface",
@@ -64,7 +83,7 @@ vi.mock("./useWorkspacePanes", async () => {
           })),
         ];
         return fixture.panes;
-      }, [tools]),
+      }, [tools, hidden]),
   };
 });
 vi.mock("@riteofstring/onirigiri", async (importOriginal) => {
@@ -79,12 +98,21 @@ vi.mock("@riteofstring/onirigiri", async (importOriginal) => {
         props.ref,
         () =>
           ({
-            getLayout: () => props.initialLayout,
+            getLayout: () => fixture.layouts.at(-1) ?? props.initialLayout,
             getScene: () => ({ padding: 0 }),
-            getSnapshot: () => ({ focusedPaneId: "thread:e:owner", presentationMode: "normal" }),
-            focusPane: () => true,
+            getSnapshot: () => ({ focusedPaneId: fixture.focused, presentationMode: "normal" }),
+            focusPane: (paneId: string) => {
+              fixture.focused = paneId;
+              return true;
+            },
             restoreLayout: (layout: unknown) => {
               fixture.layouts.push(layout);
+              props.onLayoutChange?.(
+                layout as Parameters<NonNullable<OnirigiriWorkspaceProps["onLayoutChange"]>>[0],
+                { layoutRevision: fixture.layouts.length } as Parameters<
+                  NonNullable<OnirigiriWorkspaceProps["onLayoutChange"]>
+                >[1],
+              );
               return true;
             },
             configurePane: () => true,
@@ -228,6 +256,8 @@ beforeEach(() => {
   fixture.menu.mockReset();
   fixture.layouts.length = 0;
   fixture.selected = [];
+  fixture.chats = [];
+  fixture.focused = "thread:e:owner";
   localStorage.clear();
   localStorage.setItem(
     storageKey,
@@ -307,4 +337,47 @@ it("closes every selected tab when the menu opens on one of them", async () => {
   expect(stored()).toEqual([{ ...owner, paneId: "tool-group", kind: "surface", surface: tabs[1] }]);
   await openMenu("files", null);
   expect(fixture.menu.mock.calls[2]![0].map((item: { id: string }) => item.id)).toEqual(["close"]);
+});
+
+it("closes selected chat tabs, including the shown one, and shows the tab left in their place", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  fixture.chats = ["a", "b", "c"];
+  localStorage.setItem(
+    "onirigiri-t3:chat-tabs",
+    JSON.stringify([
+      {
+        tabs: [{ id: "thread:e:a" }, { id: "thread:e:b" }, { id: "thread:e:c" }],
+        activeId: "thread:e:a",
+      },
+    ]),
+  );
+  await mount();
+  fixture.focused = "thread:e:a";
+  const tab = (id: string) =>
+    host.querySelector<HTMLElement>(`[data-spatial-tab-id="thread:e:${id}"]`)!;
+  await act(() => {
+    tab("b").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+  });
+  fixture.menu.mockResolvedValueOnce("close-selected");
+  await act(async () => {
+    tab("b").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+  });
+  const [items] = fixture.menu.mock.calls[0]!;
+  expect(items.map((item: { id: string }) => item.id)).toContain("close-selected");
+  await act(() => vi.runAllTimersAsync());
+  expect(fixture.panes.map((pane) => pane.paneId)).toEqual([
+    "thread:e:owner",
+    "thread:e:c",
+    "tool-group",
+  ]);
+  expect(columns()).toEqual([["thread:e:owner"], ["thread:e:c"], ["tool-group"]]);
+  const { cursor } = fixture.layouts.at(-1) as { cursor: { column: number } };
+  expect(columns()[cursor.column]).toEqual(["thread:e:c"]);
+  expect(localStorage.getItem("onirigiri-t3:chat-tabs")).toBeNull();
 });

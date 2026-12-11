@@ -22,6 +22,20 @@ export interface ChatTabChange {
 
 const unchanged = (groups: ChatTabGroups): ChatTabChange => ({ groups, swaps: [] });
 
+export function chainSwaps(
+  queued: readonly ChatTabSwap[],
+  added: readonly ChatTabSwap[],
+): ChatTabSwap[] {
+  const swaps = [...queued];
+  for (const swap of added) {
+    const earlier = swaps.findIndex((entry) => entry.to === swap.from);
+    if (earlier === -1) swaps.push(swap);
+    else if (swaps[earlier]!.from === swap.to) swaps.splice(earlier, 1);
+    else swaps[earlier] = { from: swaps[earlier]!.from, to: swap.to };
+  }
+  return swaps;
+}
+
 export function chatTabGroupOf(groups: ChatTabGroups, paneId: string): ChatTabGroup | null {
   return groups.find((group) => group.tabs.some((tab) => tab.id === paneId)) ?? null;
 }
@@ -107,7 +121,7 @@ export function pruneChatTabs(groups: ChatTabGroups, known: ReadonlySet<string>)
     for (const tab of group.tabs)
       if (!known.has(tab.id)) {
         const next = detachChat(change.groups, tab.id);
-        change = { groups: next.groups, swaps: [...change.swaps, ...next.swaps] };
+        change = { groups: next.groups, swaps: chainSwaps(change.swaps, next.swaps) };
       }
   return change;
 }

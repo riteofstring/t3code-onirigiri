@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import {
+  chainSwaps,
   chatTabGroupOf,
   detachChat,
   joinChat,
@@ -75,4 +76,18 @@ it("drops chats that no longer exist and reads only valid saved groups", () => {
     [["a", "b"], "a"],
     [["d", "e"], "e"],
   ]);
+});
+
+it("chains queued swaps through chats that never got shown", () => {
+  expect(chainSwaps([{ from: "a", to: "b" }], [{ from: "b", to: "c" }])).toEqual([
+    { from: "a", to: "c" },
+  ]);
+  expect(chainSwaps([{ from: "a", to: "b" }], [{ from: "b", to: "a" }])).toEqual([]);
+  expect(chainSwaps([{ from: "a", to: "b" }], [{ from: "x", to: "y" }])).toEqual([
+    { from: "a", to: "b" },
+    { from: "x", to: "y" },
+  ]);
+  const { groups } = joinChat(joinChat([], "a", "b").groups, "b", "c");
+  const shown = selectChatTab(groups, "a").groups;
+  expect(pruneChatTabs(shown, new Set(["c"])).swaps).toEqual([{ from: "a", to: "c" }]);
 });

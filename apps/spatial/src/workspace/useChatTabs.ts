@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
+  chainSwaps,
   parkedChatIds,
   readChatTabGroups,
   type ChatTabChange,
@@ -35,13 +36,17 @@ export function useChatTabs() {
     const next = change(groupsRef.current);
     if (next.groups === groupsRef.current && next.swaps.length === 0) return next;
     groupsRef.current = next.groups;
-    swapsRef.current.push(...next.swaps);
-    if (next.swaps.length > 0) setArrivals(new Set(next.swaps.map((swap) => swap.to)));
+    swapsRef.current = chainSwaps(swapsRef.current, next.swaps);
+    if (next.swaps.length > 0) setArrivals(new Set(swapsRef.current.map((swap) => swap.to)));
     writeStored(next.groups);
     setGroups(next.groups);
     return next;
   }, []);
-  const takeSwaps = useCallback(() => swapsRef.current.splice(0), []);
+  const takeSwaps = useCallback(() => {
+    const swaps = swapsRef.current;
+    swapsRef.current = [];
+    return swaps;
+  }, []);
   const parked = useMemo(() => parkedChatIds(groups), [groups]);
   return { groups, groupsRef, parked, arrivals, apply, takeSwaps };
 }
