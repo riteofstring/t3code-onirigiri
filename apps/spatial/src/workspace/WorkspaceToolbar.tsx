@@ -425,30 +425,6 @@ export function WorkspaceToolbar({
                     </svg>
                   </Button>
                   <Button
-                    aria-label="Open terminals below their chat"
-                    aria-pressed={preferences.terminalBelow}
-                    tooltip={
-                      preferences.terminalBelow
-                        ? "New terminals open below their chat, as a split"
-                        : "New terminals open in a pane beside their chat"
-                    }
-                    onClick={() =>
-                      onPreferencesChange({ terminalBelow: !preferences.terminalBelow })
-                    }
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="2" y="2" width="12" height="12" rx="1.5" />
-                      <path d="M2 9h12M4.5 11l1.5 1-1.5 1" />
-                    </svg>
-                  </Button>
-                  <Button
                     aria-label="Maximize one pane"
                     aria-pressed={preferences.maximizeOnePane}
                     tooltip={

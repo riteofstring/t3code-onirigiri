@@ -16,9 +16,6 @@ const press = (
 
 it("maps Option chords by physical key, so macOS Option characters still match", () => {
   expect(press("KeyN", { alt: true })).toBe("newPane");
-  expect(press("KeyN", { alt: true, shift: true })).toBe("newPaneBelow");
-  expect(press("BracketLeft", { alt: true })).toBe("pullLeft");
-  expect(press("BracketRight", { alt: true })).toBe("pullRight");
   expect(press("KeyR", { alt: true })).toBe("cycleColumnWidth");
   expect(press("KeyC", { alt: true })).toBe("toggleCenter");
   expect(press("KeyW", { alt: true })).toBe("closeTab");

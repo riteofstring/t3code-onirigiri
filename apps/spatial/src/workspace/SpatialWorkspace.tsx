@@ -73,16 +73,11 @@ import {
   reconcilePaneLayout,
   threadLayoutPositions,
   placePane,
-  placePaneInSplit,
-  splitPlacementOf,
-  pullPane,
   cycleColumnWidth,
-  divideSplitColumns,
+  flattenSplits,
   dockPane,
   replacePane,
-  type DockSide,
   type PanePlacement,
-  type SplitPlacement,
 } from "./workspaceLayout";
 import { workspaceCommandForKey, type WorkspaceCommand } from "./workspaceCommands";
 import { useChatTabs } from "./useChatTabs";
@@ -181,7 +176,6 @@ const BROWSER_SHORTCUTS = (
 const ROUTE_SETTLE_MS = 450;
 const COMMANDS_WHILE_TYPING: ReadonlySet<WorkspaceCommand> = new Set([
   "newPane",
-  "newPaneBelow",
   "newChatTab",
   "nextTab",
   "previousTab",
@@ -553,19 +547,6 @@ function SpatialWorkspaceView({
   const rowHeightLimit = paneViewport
     ? Math.min(paneViewport.height, maxRowHeight ?? paneViewport.height)
     : null;
-  const splitRowHeight =
-    rowHeightLimit === null || fullScreen
-      ? null
-      : preferences.rowHeight === "viewport"
-        ? rowHeightLimit
-        : Math.min(preferences.rowHeight, rowHeightLimit);
-  const fitSplits = useCallback(
-    (layout: OnirigiriLayout) =>
-      splitRowHeight === null
-        ? layout
-        : divideSplitColumns(layout, splitRowHeight, workspaceRef.current?.getScene().rowGap ?? 0),
-    [splitRowHeight],
-  );
   const lastLayoutRevisionRef = useRef<number | null>(null);
   const layoutPersistence = useMemo(() => createPaneLayoutPersistence(layoutMode), [layoutMode]);
   useEffect(() => {
@@ -580,10 +561,10 @@ function SpatialWorkspaceView({
     const workspace = workspaceRef.current;
     if (!workspace) return;
     const layout = workspace.getLayout();
-    const next = fitSplits(layout);
+    const next = flattenSplits(layout);
     if (next !== layout) workspace.restoreLayout(next, { keepPresentation: true });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Every settled layout is checked for splits that a path outside the app left unsized.
-  }, [fitSplits, layoutRevision]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Every settled layout is checked for splits, which the workspace does not support.
+  }, [layoutRevision]);
   const layoutSettleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -726,15 +707,12 @@ function SpatialWorkspaceView({
           current = replacePane(current, from, to);
           continue;
         }
-        const split = splitPlacementOf(current, from);
-        if (split) pendingSplitRef.current.set(to, split);
-        else
-          pendingPlacementRef.current.set(to, {
-            plane: column.planeIndex,
-            slot: column.slotIndex ?? column.index,
-            heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-            inserted: true,
-          });
+        pendingPlacementRef.current.set(to, {
+          plane: column.planeIndex,
+          slot: column.slotIndex ?? column.index,
+          heightPx: column.cells[0]!.heightPx ?? null,
+          inserted: true,
+        });
       }
       const focused =
         panes.find((pane) => pane.paneId === pendingFocusPaneIdRef.current) ??
@@ -757,15 +735,10 @@ function SpatialWorkspaceView({
           candidate.cells.some((cell) => cell.paneId === draft.paneId),
         );
         if (!column || !panes.some((pane) => pane.paneId === promoted)) continue;
-        const split = splitPlacementOf(current, draft.paneId);
-        if (split) {
-          pendingSplitRef.current.set(promoted, split);
-          continue;
-        }
         pendingPlacementRef.current.set(promoted, {
           plane: column.planeIndex,
           slot: column.slotIndex ?? column.index,
-          heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
+          heightPx: column.cells[0]!.heightPx ?? null,
           inserted: true,
         });
       }
@@ -778,32 +751,12 @@ function SpatialWorkspaceView({
           inserted: placement.inserted ?? !previousById.has(paneId),
         });
       }
-      if (preferences.terminalBelow)
-        for (const pane of panes) {
-          const tool = pane.surfaceKind === "thread" ? null : (pane.data as ToolPane | undefined);
-          if (
-            !tool ||
-            previousById.has(pane.paneId) ||
-            pendingSplitRef.current.has(pane.paneId) ||
-            toolPaneSurface(tool)?.kind !== "terminal"
-          )
-            continue;
-          pendingSplitRef.current.set(pane.paneId, {
-            anchorPaneId: threadPaneId(tool.environmentId, tool.threadId),
-            position: "below",
-          });
-        }
-      for (const [paneId, split] of pendingSplitRef.current) {
-        if (!panes.some((pane) => pane.paneId === paneId)) continue;
-        pendingSplitRef.current.delete(paneId);
-        next = placePaneInSplit(next, paneId, split);
-      }
       for (const [paneId, dock] of pendingDockRef.current) {
         if (!panes.some((pane) => pane.paneId === paneId)) continue;
         pendingDockRef.current.delete(paneId);
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side);
       }
-      workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
+      workspace.restoreLayout(next, { keepPresentation: true });
       if (added && workspace.getSnapshot().presentationMode === "overview") {
         workspace.focusPane(added, { exitOverview: true });
       }
@@ -828,12 +781,10 @@ function SpatialWorkspaceView({
     }
   }, [
     applyChatTabs,
-    fitSplits,
     gridAxes,
     lifecycle,
     workspacePaneDefaults,
     panes,
-    preferences.terminalBelow,
     takeChatSwaps,
   ]);
 
@@ -1120,8 +1071,9 @@ function SpatialWorkspaceView({
     [addEmpty, resolvePaneOwner],
   );
   const pendingPlacementRef = useRef(new Map<string, PanePlacement>());
-  const pendingSplitRef = useRef(new Map<string, SplitPlacement>());
-  const pendingDockRef = useRef(new Map<string, { anchorPaneId: string; side: DockSide }>());
+  const pendingDockRef = useRef(
+    new Map<string, { anchorPaneId: string; side: "left" | "right" }>(),
+  );
   const newThread = useNewThreadHandler();
   const selectPaneProject = useCallback(
     (tool: ToolPane, project: { environmentId: EnvironmentId; id: ProjectId }) => {
@@ -1159,13 +1111,11 @@ function SpatialWorkspaceView({
       );
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: tool.environmentId, ...draft });
-      const split = layout && splitPlacementOf(layout, tool.paneId);
-      if (split) pendingSplitRef.current.set(draftId, split);
-      else if (column)
+      if (column)
         pendingPlacementRef.current.set(draftId, {
           plane: column.planeIndex,
           slot: column.slotIndex ?? column.index,
-          heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
+          heightPx: column.cells[0]!.heightPx ?? null,
           inserted: true,
         });
       remove(tool.paneId);
@@ -1193,30 +1143,6 @@ function SpatialWorkspaceView({
     [addEmpty, preferences.focusOnClick, resolvePaneOwner],
   );
 
-  const addPaneBelow = useCallback(
-    (paneId: string | null) => {
-      const resolved = resolvePaneOwner(paneId);
-      if (!resolved || !paneId) return;
-      const added = addEmpty(
-        { environmentId: resolved.owner.environmentId, threadId: resolved.owner.threadId },
-        resolved.after,
-      );
-      pendingSplitRef.current.set(added, { anchorPaneId: paneId, position: "below" });
-      pendingFocusPaneIdRef.current = added;
-    },
-    [addEmpty, resolvePaneOwner],
-  );
-  const pullFocusedPane = useCallback(
-    (side: "left" | "right") => {
-      const workspace = workspaceRef.current;
-      const paneId = workspace?.getSnapshot().focusedPaneId;
-      if (!workspace || !paneId) return;
-      const layout = workspace.getLayout();
-      const next = pullPane(layout, paneId, side);
-      if (next !== layout) workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
-    },
-    [fitSplits],
-  );
   const cycleFocusedColumnWidth = useCallback(() => {
     const workspace = workspaceRef.current;
     const paneId = workspace?.getSnapshot().focusedPaneId;
@@ -1594,12 +1520,6 @@ function SpatialWorkspaceView({
         case "newPane":
           addPaneBeside(focused);
           break;
-        case "newPaneBelow":
-          addPaneBelow(focused);
-          break;
-        case "pullLeft":
-        case "pullRight":
-          pullFocusedPane(command === "pullLeft" ? "left" : "right");
           break;
         case "cycleColumnWidth":
           cycleFocusedColumnWidth();
@@ -1625,11 +1545,9 @@ function SpatialWorkspaceView({
   }, [
     active,
     addPaneBeside,
-    addPaneBelow,
     chatPane,
     cycleFocusedColumnWidth,
     newChatTab,
-    pullFocusedPane,
     runPaneTabCommand,
     tabIntoNeighbour,
     toggleFocusAnchor,

@@ -1034,36 +1034,15 @@ async function command(code: string, shiftKey = false) {
   await act(() => vi.advanceTimersByTime(300));
 }
 
-const columnsOf = () =>
-  readPaneLayout("rows")!
-    .columns.filter((column) => column.planeIndex === 0)
-    .map((column) => column.cells.map((cell) => cell.paneId?.replace("thread:e:", "")));
-
-it("splits a new pane below, pulls panes into and out of columns, and cycles a column's width", async () => {
+it("cycles a column's width", async () => {
   fixture.panes = [pane("origin", 0, 0), pane("right", 0, 1)];
   await render();
-  fixture.addEmpty.mockReturnValue("thread:e:added");
-  await command("KeyN", true);
-  expect(fixture.addEmpty).toHaveBeenCalledExactlyOnceWith(
-    { environmentId: "e", threadId: "origin" },
-    null,
-  );
-  fixture.panes = [pane("origin", 0, 0), pane("added", 0, 1), pane("right", 0, 2)];
-  await render();
-  await act(() => vi.advanceTimersByTime(300));
-  expect(columnsOf()).toEqual([["origin", "added"], ["right"]]);
-  expect(status()).toContain("added");
-
-  await command("BracketRight");
-  expect(columnsOf()).toEqual([["origin"], ["added"], ["right"]]);
-  await command("BracketLeft");
-  expect(columnsOf()).toEqual([["origin", "added"], ["right"]]);
-
   const width = () =>
     readPaneLayout("rows")!.columns.find((column) =>
       column.cells.some((cell) => cell.paneId === "thread:e:right"),
     )!.widthSpec;
   await key("ArrowRight");
+  await act(() => vi.advanceTimersByTime(1000));
   const before = width();
   await command("KeyR");
   expect(width()).not.toEqual(before);

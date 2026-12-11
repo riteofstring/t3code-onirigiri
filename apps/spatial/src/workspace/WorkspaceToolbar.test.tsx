@@ -153,7 +153,6 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     focusOnClick: false,
     showMinimap: true,
     toolTabs: true,
-    terminalBelow: false,
     keepRecentChats: false,
   });
   await click("Workspace controls");
@@ -181,7 +180,6 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     focusOnClick: false,
     showMinimap: true,
     toolTabs: true,
-    terminalBelow: false,
     keepRecentChats: false,
   });
 
@@ -201,7 +199,6 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     focusOnClick: false,
     showMinimap: true,
     toolTabs: true,
-    terminalBelow: false,
     keepRecentChats: false,
   });
   await click("Workspace controls");
@@ -220,7 +217,6 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     focusOnClick: false,
     showMinimap: true,
     toolTabs: true,
-    terminalBelow: false,
     keepRecentChats: false,
   });
 });
@@ -403,7 +399,6 @@ it("uses safe defaults for malformed saved preferences", async () => {
     focusOnClick: false,
     showMinimap: true,
     toolTabs: true,
-    terminalBelow: false,
     keepRecentChats: false,
   });
 });
@@ -516,22 +511,19 @@ it("switches pane pictures off for the next load and reloads", async () => {
   expect(button("Pane pictures").getAttribute("aria-pressed")).toBe("false");
 });
 
-it("turns tabs, terminals below their chat and recent chats on and off, and remembers them", async () => {
+it("turns tabs and recent chats on and off, and remembers them", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
   const toggle = (label: string) =>
     act(() => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click());
   await toggle("Open tools as tabs");
-  await toggle("Open terminals below their chat");
   await toggle("Keep recent chats loaded");
   expect(settings()).toMatchObject({
     toolTabs: false,
-    terminalBelow: true,
     keepRecentChats: true,
   });
   expect(JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!)).toMatchObject({
     toolTabs: false,
-    terminalBelow: true,
     keepRecentChats: true,
   });
   expect(
