@@ -145,3 +145,22 @@ it("snaps the last partial step to either end", () => {
   expect(stripScrollTarget({ ...strip, scrollLeft: 260 }, "end")).toBe(600);
   expect(stripScrollTarget({ scrollLeft: 0, scrollWidth: 400, clientWidth: 400 }, "end")).toBe(0);
 });
+
+it("keeps a selection made in an unfocused pane, and clears it with Escape", async () => {
+  vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  await render("a", false);
+  await click("c", { ctrlKey: true });
+  expect(picked()).toEqual(["c"]);
+  expect(await menuSelection("c")).toEqual(["a", "c"]);
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  await act(() => {
+    tab("c").dispatchEvent(escape);
+  });
+  expect(escape.defaultPrevented).toBe(true);
+  expect(picked()).toEqual([]);
+  const later = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  await act(() => {
+    tab("c").dispatchEvent(later);
+  });
+  expect(later.defaultPrevented).toBe(false);
+});

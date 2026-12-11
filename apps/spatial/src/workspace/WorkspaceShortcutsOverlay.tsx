@@ -24,7 +24,7 @@ export function useOptionHold(enabled: boolean): boolean {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Alt") {
-        if (held) return;
+        if (held || event.repeat) return;
         held = true;
         if (event.ctrlKey || event.metaKey) return;
         timer = setTimeout(() => {

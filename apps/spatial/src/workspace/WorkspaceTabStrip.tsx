@@ -111,8 +111,13 @@ export function WorkspaceTabStrip({
   const shownRef = useRef<string | null>(null);
   const [overflow, setOverflow] = useState({ start: false, end: false });
   const [selection, setSelection] = useState<TabSelection | null>(null);
+  const [wasFocused, setWasFocused] = useState(focused);
+  if (wasFocused !== focused) {
+    setWasFocused(focused);
+    if (!focused && selection) setSelection(null);
+  }
   const tabIds = tabs.map((tab) => tab.id);
-  const picked = focused ? liveTabSelection(selection, tabIds, activeId) : null;
+  const picked = liveTabSelection(selection, tabIds, activeId);
   if (selection && !picked) setSelection(null);
   const pickedIds = picked ? tabIds.filter((id) => picked.ids.has(id)) : [];
 
@@ -123,10 +128,11 @@ export function WorkspaceTabStrip({
       const tab = strip.querySelector<HTMLElement>(
         `[data-spatial-tab-id="${CSS.escape(activeId)}"]`,
       );
-      setOverflow({
-        start: strip.scrollLeft > 1,
-        end: strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1,
-      });
+      const start = strip.scrollLeft > 1;
+      const end = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1;
+      setOverflow((current) =>
+        current.start === start && current.end === end ? current : { start, end },
+      );
       if (!tab) return setJoin(null);
       const animate = shownRef.current !== null && shownRef.current !== activeId;
       shownRef.current = activeId;
@@ -189,6 +195,12 @@ export function WorkspaceTabStrip({
           className="relative flex h-full items-center gap-1 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
           data-spatial-pane-tabs
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented || !picked) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setSelection(null);
+          }}
           onWheel={(event) => {
             const strip = stripRef.current;
             if (!strip || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;

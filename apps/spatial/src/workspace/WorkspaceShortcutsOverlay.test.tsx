@@ -108,3 +108,25 @@ it("stays away while inactive or behind a modal dialog", async () => {
   await wait(SHORTCUT_HOLD_MS);
   expect(overlay()).toBeNull();
 });
+
+it("hides on a click or when the window loses focus, and ignores a repeating Option", async () => {
+  await render();
+  await key("keydown", { key: "Alt", altKey: true });
+  await wait(SHORTCUT_HOLD_MS);
+  expect(overlay()).not.toBeNull();
+  await act(() => {
+    window.dispatchEvent(new Event("pointerdown"));
+  });
+  expect(overlay()).toBeNull();
+  await key("keyup", { key: "Alt" });
+  await key("keydown", { key: "Alt", altKey: true });
+  await wait(SHORTCUT_HOLD_MS);
+  expect(overlay()).not.toBeNull();
+  await act(() => {
+    window.dispatchEvent(new Event("blur"));
+  });
+  expect(overlay()).toBeNull();
+  await key("keydown", { key: "Alt", altKey: true, repeat: true });
+  await wait(SHORTCUT_HOLD_MS * 2);
+  expect(overlay()).toBeNull();
+});

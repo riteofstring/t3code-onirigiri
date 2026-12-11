@@ -2100,7 +2100,7 @@ function SpatialWorkspaceView({
           controlsRef={setControlsContainer}
           shortcuts={SHORTCUTS}
         />
-        <WorkspaceShortcutsOverlay active={active} shortcuts={SHORTCUTS} />
+        <WorkspaceShortcutsOverlay active={active && !overview} shortcuts={SHORTCUTS} />
         {initialPanes && (alwaysLive || lifecycle) ? (
           <SpatialWorkspaceActiveContext value={active}>
             <PaneLifecycleContext value={lifecycle}>
