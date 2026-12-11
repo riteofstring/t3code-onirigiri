@@ -381,3 +381,41 @@ it("closes selected chat tabs, including the shown one, and shows the tab left i
   expect(columns()[cursor.column]).toEqual(["thread:e:c"]);
   expect(localStorage.getItem("onirigiri-t3:chat-tabs")).toBeNull();
 });
+
+it("closes every chat tab in a group without leaving a pending swap behind", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  fixture.chats = ["a", "b", "c"];
+  localStorage.setItem(
+    "onirigiri-t3:chat-tabs",
+    JSON.stringify([
+      {
+        tabs: [{ id: "thread:e:a" }, { id: "thread:e:b" }, { id: "thread:e:c" }],
+        activeId: "thread:e:a",
+      },
+    ]),
+  );
+  await mount();
+  fixture.focused = "thread:e:a";
+  const tab = (id: string) =>
+    host.querySelector<HTMLElement>(`[data-spatial-tab-id="thread:e:${id}"]`)!;
+  await act(() => {
+    tab("b").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+  });
+  await act(() => {
+    tab("c").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+  });
+  fixture.menu.mockResolvedValueOnce("close-selected");
+  await act(async () => {
+    tab("c").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+  });
+  await act(() => vi.runAllTimersAsync());
+  expect(fixture.panes.map((pane) => pane.paneId)).toEqual(["thread:e:owner", "tool-group"]);
+  expect(columns()).toEqual([["thread:e:owner"], ["tool-group"]]);
+  expect(host.querySelector('[data-onirigiri-pane-id^="thread:e:"]:not([data-onirigiri-pane-id="thread:e:owner"])')).toBeNull();
+});

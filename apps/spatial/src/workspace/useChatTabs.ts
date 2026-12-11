@@ -47,6 +47,9 @@ export function useChatTabs() {
     swapsRef.current = [];
     return swaps;
   }, []);
+  const dropSwapsTo = useCallback((closed: (paneId: string) => boolean) => {
+    swapsRef.current = swapsRef.current.filter((swap) => !closed(swap.to));
+  }, []);
   const parked = useMemo(() => parkedChatIds(groups), [groups]);
-  return { groups, groupsRef, parked, arrivals, apply, takeSwaps };
+  return { groups, groupsRef, parked, arrivals, apply, takeSwaps, dropSwapsTo };
 }

@@ -755,3 +755,19 @@ it("brings a hidden pane back instead of opening a second copy of its surface", 
   expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([terminal]);
   expect(hook.getHiddenPanes()).toEqual([]);
 });
+
+it("keeps a pane stored as both shown and hidden shown once", async () => {
+  await mount();
+  let files = "";
+  await act(() => {
+    files = hook.openSurface(thread("t1"), { id: "files", kind: "files" }, null);
+  });
+  storage.set("onirigiri-t3:hidden-tool-panes", storage.get("onirigiri-t3:tool-panes")!);
+
+  await act(() => renderer!.unmount());
+  await mount();
+  expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([files]);
+  expect(hook.getHiddenPanes()).toEqual([]);
+  await act(() => hook.restorePanes([files]));
+  expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([files]);
+});

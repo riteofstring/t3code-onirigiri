@@ -267,7 +267,12 @@ function SpatialWorkspaceView({
   );
   const [dismissedPaneIds, setDismissedPaneIds] = useState<ReadonlySet<string>>(() => new Set());
   const chatTabs = useChatTabs();
-  const { parked: parkedChatPaneIds, apply: applyChatTabs, takeSwaps: takeChatSwaps } = chatTabs;
+  const {
+    parked: parkedChatPaneIds,
+    apply: applyChatTabs,
+    takeSwaps: takeChatSwaps,
+    dropSwapsTo: dropChatSwapsTo,
+  } = chatTabs;
   const hiddenPaneIds = useMemo(
     () =>
       parkedChatPaneIds.size === 0
@@ -1413,7 +1418,8 @@ function SpatialWorkspaceView({
     if (!panes) return;
     const known = new Set(knownChatKey.split("\n"));
     applyChatTabs((groups) => pruneChatTabs(groups, known));
-  }, [applyChatTabs, knownChatKey, panes]);
+    dropChatSwapsTo((paneId) => !known.has(paneId));
+  }, [applyChatTabs, dropChatSwapsTo, knownChatKey, panes]);
   const chatPane = useCallback(
     (paneId: string) =>
       panesRef.current?.find(
@@ -1426,9 +1432,10 @@ function SpatialWorkspaceView({
     (paneId: string) => {
       rememberClosedChat(paneId);
       applyChatTabs((groups) => detachChat(groups, paneId));
+      dropChatSwapsTo((id) => id === paneId);
       setDismissedPaneIds((current) => new Set([...current, paneId]));
     },
-    [applyChatTabs, rememberClosedChat],
+    [applyChatTabs, dropChatSwapsTo, rememberClosedChat],
   );
   const newChatTab = useCallback(
     async (paneId: string) => {

@@ -163,7 +163,10 @@ export function useToolPanes() {
     for (const listener of listeners.current) listener();
   }, []);
   const getPanes = useCallback(() => currentRef.current, []);
-  const [initialHidden] = useState(() => readToolPanes(HIDDEN_STORAGE_KEY));
+  const [initialHidden] = useState(() => {
+    const visible = new Set(currentRef.current.map((pane) => pane.paneId));
+    return readToolPanes(HIDDEN_STORAGE_KEY).filter((pane) => !visible.has(pane.paneId));
+  });
   const hiddenRef = useRef<readonly ToolPane[]>(initialHidden);
   const getHiddenPanes = useCallback(() => hiddenRef.current, []);
   const setHidden = useCallback((next: readonly ToolPane[]) => {
@@ -193,7 +196,10 @@ export function useToolPanes() {
       const returning = hiddenRef.current.filter((pane) => ids.has(pane.paneId));
       if (returning.length === 0) return;
       setHidden(hiddenRef.current.filter((pane) => !ids.has(pane.paneId)));
-      update((panes) => [...panes, ...returning]);
+      update((panes) => [
+        ...panes,
+        ...returning.filter((pane) => !panes.some((visible) => visible.paneId === pane.paneId)),
+      ]);
     },
     [setHidden, update],
   );
