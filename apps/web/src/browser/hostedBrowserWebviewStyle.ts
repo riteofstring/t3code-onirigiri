@@ -18,9 +18,12 @@ export interface HostedBrowserWebviewWrapperStyle {
   readonly transform?: string;
   readonly transformOrigin?: string;
   readonly clipPath?: string;
+  readonly opacity?: number;
 }
 
 const HIDDEN_BROWSER_WEBVIEW_OFFSET = -100_000;
+// Translucent themes show the parked guest through the app; 0 would let the compositor skip it and stall captures.
+const PARKED_BROWSER_WEBVIEW_OPACITY = 0.01;
 
 export function resolveHostedBrowserWebviewWrapperStyle(input: {
   readonly active: boolean;
@@ -71,6 +74,7 @@ export function resolveHostedBrowserWebviewWrapperStyle(input: {
       zIndex: -1,
       pointerEvents: "none",
       visibility: "visible",
+      opacity: PARKED_BROWSER_WEBVIEW_OPACITY,
     };
   }
 
@@ -98,6 +102,7 @@ export function applyHostedBrowserWebviewWrapperStyle(
     "pointer-events": style.pointerEvents,
     "border-radius": style.borderRadius === undefined ? "" : `${style.borderRadius}px`,
     visibility: style.visibility ?? "",
+    opacity: style.opacity === undefined ? "" : String(style.opacity),
     transform: style.transform ?? "",
     "transform-origin": style.transformOrigin ?? "",
     "clip-path": style.clipPath ?? "",

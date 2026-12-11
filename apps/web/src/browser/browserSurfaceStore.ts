@@ -61,6 +61,10 @@ export interface BrowserSurfaceLease {
   readonly release: () => void;
 }
 
+/** DOM id of a tab's fixed webview layer, so a slot can claim it with aria-owns. */
+export const browserSurfaceElementId = (tabId: string): string =>
+  `browser-surface-${encodeURIComponent(tabId)}`;
+
 const rectEquals = (left: BrowserSurfaceRect | null, right: BrowserSurfaceRect): boolean =>
   left !== null &&
   left.x === right.x &&

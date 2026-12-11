@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observeResize } from "../../lib/observeResize";
 
 import { useChatViewActivity } from "../chatViewActivity";
@@ -30,6 +30,7 @@ export function useComposerMultilinePrompt(): readonly [
   (body: HTMLElement | null) => (() => void) | undefined,
 ] {
   const [isMultiline, setIsMultiline] = useState(false);
+  const measuredMultiline = useRef(false);
   const activity = useChatViewActivity();
   const observeBody = (body: HTMLElement | null) => {
     if (!body) return;
@@ -50,7 +51,9 @@ export function useComposerMultilinePrompt(): readonly [
           stopObserving = observeResize(editor ? [body, editor] : body, measure);
         }
         const next = measureComposerMultilinePrompt(body);
-        if (next !== null) setIsMultiline(next);
+        if (next === null || next === measuredMultiline.current) return;
+        measuredMultiline.current = next;
+        setIsMultiline(next);
       });
     };
     stopObserving = observeResize(observedEditor ? [body, observedEditor] : body, measure);

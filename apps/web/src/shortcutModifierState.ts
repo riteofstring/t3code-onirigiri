@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { isEditableFocused } from "./lib/editableFocus";
 
 export interface ShortcutModifierState {
@@ -27,70 +27,41 @@ function areShortcutModifierStatesEqual(
   );
 }
 
-// One listener set keeps the held modifiers for every user of the hook, so a view enabled while a
-// modifier is already down starts from it without having rendered on each key press before.
-let heldModifiers = EMPTY_SHORTCUT_MODIFIER_STATE;
-let heldModifierUsers = 0;
-const trackHeldModifiers = (event: KeyboardEvent) => {
-  heldModifiers = shortcutModifierStateAfterKeyboardEvent(heldModifiers, event);
-};
-const forgetHeldModifiers = () => {
-  heldModifiers = EMPTY_SHORTCUT_MODIFIER_STATE;
-};
-function watchHeldModifiers() {
-  if (heldModifierUsers++ === 0) {
-    window.addEventListener("keydown", trackHeldModifiers, true);
-    window.addEventListener("keyup", trackHeldModifiers, true);
-    window.addEventListener("paste", forgetHeldModifiers, true);
-    window.addEventListener("blur", forgetHeldModifiers);
-  }
-  return () => {
-    if (--heldModifierUsers > 0) return;
-    window.removeEventListener("keydown", trackHeldModifiers, true);
-    window.removeEventListener("keyup", trackHeldModifiers, true);
-    window.removeEventListener("paste", forgetHeldModifiers, true);
-    window.removeEventListener("blur", forgetHeldModifiers);
-    forgetHeldModifiers();
+function createShortcutModifierStore(ignoreEditable: boolean) {
+  let state = EMPTY_SHORTCUT_MODIFIER_STATE;
+  const listeners = new Set<() => void>();
+  let stopTracking: (() => void) | null = null;
+  const heldModifierCodes = new Map<string, keyof ShortcutModifierState>();
+
+  const updateState = (next: ShortcutModifierState) => {
+    if (areShortcutModifierStatesEqual(state, next)) return;
+    state = next;
+    for (const listener of listeners) listener();
   };
-}
-
-/** `enabled` false stops tracking, so a view that is not the active one skips every key press. */
-export function useShortcutModifierState(
-  ignoreEditable = false,
-  enabled = true,
-): ShortcutModifierState {
-  const [state, setState] = useState(EMPTY_SHORTCUT_MODIFIER_STATE);
-  const stateRef = useRef(EMPTY_SHORTCUT_MODIFIER_STATE);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the shared window listeners that record held modifiers while any user of this hook is mounted
-  useEffect(watchHeldModifiers, []);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window key, focus, paste and blur listeners that track held shortcut modifiers
-  useEffect(() => {
-    const updateState = (next: ShortcutModifierState) => {
-      if (areShortcutModifierStatesEqual(stateRef.current, next)) return;
-      stateRef.current = next;
-      setState(next);
-    };
-    const onKeyboardEvent = (event: KeyboardEvent) => {
-      updateState(
-        ignoreEditable && isEditableFocused(event.target)
-          ? EMPTY_SHORTCUT_MODIFIER_STATE
-          : shortcutModifierStateAfterKeyboardEvent(stateRef.current, event),
-      );
-    };
-    // Dictation tools can omit Meta keyup after synthetic paste, leaving jump hints stuck.
-    const onResetEvent = () => {
-      updateState(EMPTY_SHORTCUT_MODIFIER_STATE);
-    };
-
-    if (!enabled) {
-      onResetEvent();
-      return;
+  // Dictation tools can omit Meta keyup after synthetic paste, leaving jump hints stuck.
+  const onResetEvent = () => {
+    heldModifierCodes.clear();
+    updateState(EMPTY_SHORTCUT_MODIFIER_STATE);
+  };
+  const onKeyboardEvent = (event: KeyboardEvent) => {
+    if (ignoreEditable && isEditableFocused(event.target)) return onResetEvent();
+    const modifier = normalizeModifierKey(event.key);
+    if (modifier && event.type === "keydown") heldModifierCodes.set(event.code, modifier);
+    if (modifier && event.type === "keyup") heldModifierCodes.delete(event.code);
+    const next = shortcutModifierStateAfterKeyboardEvent(state, event);
+    // Chromium reports the flag as released while the other side is still down, so trust tracked keys.
+    // A lost keyup is pruned below by the next event whose flags drop the modifier.
+    const otherSideHeld = modifier !== null && [...heldModifierCodes.values()].includes(modifier);
+    const nextState = otherSideHeld ? { ...next, [modifier]: true } : next;
+    for (const [code, held] of heldModifierCodes) {
+      if (!nextState[held]) heldModifierCodes.delete(code);
     }
-    const onFocus = (event: FocusEvent) => {
-      if (ignoreEditable && isEditableFocused(event.target)) onResetEvent();
-    };
-    if (!(ignoreEditable && isEditableFocused(document.activeElement))) updateState(heldModifiers);
+    updateState(nextState);
+  };
+  const onFocus = (event: FocusEvent) => {
+    if (ignoreEditable && isEditableFocused(event.target)) onResetEvent();
+  };
+  const startTracking = () => {
     window.addEventListener("focusin", onFocus);
     window.addEventListener("keydown", onKeyboardEvent, true);
     window.addEventListener("keyup", onKeyboardEvent, true);
@@ -102,10 +73,42 @@ export function useShortcutModifierState(
       window.removeEventListener("keyup", onKeyboardEvent, true);
       window.removeEventListener("paste", onResetEvent, true);
       window.removeEventListener("blur", onResetEvent);
+      heldModifierCodes.clear();
+      state = EMPTY_SHORTCUT_MODIFIER_STATE;
     };
-  }, [enabled, ignoreEditable]);
+  };
 
-  return state;
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      stopTracking ??= startTracking();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size > 0) return;
+        stopTracking?.();
+        stopTracking = null;
+      };
+    },
+    getSnapshot: () => state,
+  };
+}
+
+/** Shared by every subscriber; read it from a snapshot to re-render only when a derived value changes. */
+export const shortcutModifierStore = createShortcutModifierStore(false);
+const editableIgnoringShortcutModifierStore = createShortcutModifierStore(true);
+
+const getEmptyShortcutModifierState = () => EMPTY_SHORTCUT_MODIFIER_STATE;
+
+/** `enabled` false keeps tracking but reads no modifiers, so an inactive view skips every key press. */
+export function useShortcutModifierState(
+  ignoreEditable = false,
+  enabled = true,
+): ShortcutModifierState {
+  const store = ignoreEditable ? editableIgnoringShortcutModifierStore : shortcutModifierStore;
+  return useSyncExternalStore(
+    store.subscribe,
+    enabled ? store.getSnapshot : getEmptyShortcutModifierState,
+  );
 }
 
 function normalizeModifierKey(key: string): keyof ShortcutModifierState | null {

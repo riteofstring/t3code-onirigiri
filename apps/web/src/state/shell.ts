@@ -68,19 +68,23 @@ export const liveShellEnvironmentIdsAtom = Atom.make((get) => {
   return next;
 }).pipe(Atom.withLabel("web-live-shell-environment-ids"));
 
-export function createAllEnvironmentShellsBootstrappedAtom<CatalogError, ConnectionError>(input: {
-  readonly catalogAtom: Atom.Atom<AsyncResult.AsyncResult<EnvironmentCatalogState, CatalogError>>;
+export function createAllEnvironmentShellsBootstrappedAtom<ConnectionError>(input: {
+  readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;
   readonly shellStateValueAtom: (environmentId: EnvironmentId) => Atom.Atom<EnvironmentShellState>;
   readonly connectionStateAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<SupervisorConnectionState, ConnectionError>>;
+  readonly requiresPrimaryEnvironment: () => boolean;
 }) {
   return Atom.make((get) => {
-    const catalog = AsyncResult.value(get(input.catalogAtom));
-    if (Option.isNone(catalog)) {
+    const catalog = get(input.catalogValueAtom);
+    if (
+      !catalog.isReady ||
+      !catalogHasExpectedPrimary(catalog, input.requiresPrimaryEnvironment())
+    ) {
       return false;
     }
-    for (const environmentId of enabledEnvironmentIds(catalog.value)) {
+    for (const environmentId of enabledEnvironmentIds(catalog)) {
       if (Option.isSome(get(input.shellStateValueAtom(environmentId)).snapshot)) {
         continue;
       }
@@ -88,7 +92,7 @@ export function createAllEnvironmentShellsBootstrappedAtom<CatalogError, Connect
       const value = AsyncResult.value(result);
       if (AsyncResult.isFailure(result) && Option.isNone(value)) continue;
       const connection = Option.getOrElse(value, () => AVAILABLE_CONNECTION_STATE);
-      // The initial supervisor value precedes its first connection request.
+      // An enabled environment only reads as available until its supervisor publishes.
       if (connection.phase === "available" && connection.generation === 0) return false;
       if (connectionProjectionPhase(connection) !== "disconnected") {
         return false;
@@ -102,9 +106,10 @@ export function createAllEnvironmentShellsBootstrappedAtom<CatalogError, Connect
 }
 
 export const allEnvironmentShellsBootstrappedAtom = createAllEnvironmentShellsBootstrappedAtom({
-  catalogAtom: environmentCatalog.catalogAtom,
+  catalogValueAtom: environmentCatalog.catalogValueAtom,
   shellStateValueAtom: environmentShell.stateValueAtom,
   connectionStateAtom: environmentCatalog.stateAtom,
+  requiresPrimaryEnvironment: expectsPrimaryEnvironment,
 });
 
 // Catalog can precede primary discovery; an empty or incomplete catalog cannot prove absence.
@@ -113,6 +118,13 @@ function catalogIsComplete(
   requiresPrimaryEnvironment: boolean,
 ): boolean {
   if (!catalog.isReady || catalog.entries.size === 0) return false;
+  return catalogHasExpectedPrimary(catalog, requiresPrimaryEnvironment);
+}
+
+function catalogHasExpectedPrimary(
+  catalog: EnvironmentCatalogState,
+  requiresPrimaryEnvironment: boolean,
+): boolean {
   return (
     !requiresPrimaryEnvironment ||
     Array.from(catalog.entries.values()).some(
