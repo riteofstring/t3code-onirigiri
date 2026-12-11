@@ -523,6 +523,22 @@ it("docks a pane above or below another, leaving any split it was in", () => {
   expect(dockPane(layout, "a", "a", "below")).toBe(layout);
 });
 
+it("docks a pane in a new column to the right of another, from either side or out of a split", () => {
+  const layout = stripLayout(["a", "b", "c", "d"]);
+  const fromRight = dockPane(layout, "d", "a", "right");
+  assertOnirigiriLayout(fromRight);
+  expect(columnsOf(fromRight)).toEqual([["a"], ["d"], ["b"], ["c"]]);
+  expect(fromRight.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1, 2, 3]);
+  const fromLeft = dockPane(layout, "a", "c", "right");
+  assertOnirigiriLayout(fromLeft);
+  expect(columnsOf(fromLeft)).toEqual([["b"], ["c"], ["a"], ["d"]]);
+  const split = dockPane(layout, "d", "b", "below");
+  const out = dockPane(split, "d", "b", "right");
+  assertOnirigiriLayout(out);
+  expect(columnsOf(out)).toEqual([["a"], ["b"], ["d"], ["c"]]);
+  expect(out.cursor).toEqual({ column: 2, row: 0, split: 0 });
+});
+
 const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({
   ...layout,
   columns: layout.columns.map((column) => ({
@@ -547,9 +563,9 @@ it("divides a row's height among a split's cells, keeps heights that fit and shr
         : column,
     ),
   };
-  expect(
-    fitRows(resized, 1000, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx),
-  ).toEqual([690, 300]);
+  expect(fitRows(resized, 1000, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx)).toEqual([
+    690, 300,
+  ]);
 
   const stale = {
     ...split,
@@ -610,7 +626,7 @@ it("gives a split's last pane the row's height when the other pane leaves", () =
   stuck.columns = stuck.columns.map((column, index) =>
     index === 0 ? { ...column, cells: [{ ...column.cells[0]!, heightPx: 416 }] } : column,
   );
-  expect(
-    fitRows(stuck, 1000, 1000, 10).columns.map((column) => column.cells[0]!.heightPx),
-  ).toEqual([undefined, undefined]);
+  expect(fitRows(stuck, 1000, 1000, 10).columns.map((column) => column.cells[0]!.heightPx)).toEqual(
+    [undefined, undefined],
+  );
 });

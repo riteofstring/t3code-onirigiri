@@ -39,6 +39,8 @@ import { closePreviewSession } from "@t3tools/web/src/components/preview/closePr
 import { agentControlledBrowserCloseConfirmation } from "@t3tools/web/src/components/ChatView.logic";
 import { LinkPullRequestDialogHost } from "@t3tools/web/src/components/pullRequest/LinkPullRequestDialog";
 import { readLocalApi } from "@t3tools/web/src/localApi";
+import { contextMenuSourceOf } from "@t3tools/web/src/contextMenuSource";
+import { writeTextToClipboard } from "@t3tools/web/src/hooks/useCopyToClipboard";
 import { confirmTerminalClose } from "@t3tools/web/src/lib/terminalCloseConfirm";
 import {
   BrowserSurfaceProjectionContext,
@@ -89,6 +91,7 @@ import { useChatTabs } from "./useChatTabs";
 import { beginTabDrag, type TabDragHandlers, type TabDragSource } from "./tabDrag";
 import { TabDragOverlay } from "./TabDragOverlay";
 import { ChatTabBar } from "./ChatTabBar";
+import { tabMenuItems, type TabMenuSource } from "./tabMenu";
 import {
   chatTabGroupOf,
   detachChat,
@@ -357,8 +360,9 @@ function SpatialWorkspaceView({
       navigate: (direction) => {
         const workspace = workspaceRef.current;
         if (!workspace) return;
-        const typingIn = document.activeElement?.closest<HTMLElement>('[data-onirigiri-slot="pane"]')
-          ?.dataset.onirigiriPaneId;
+        const typingIn = document.activeElement?.closest<HTMLElement>(
+          '[data-onirigiri-slot="pane"]',
+        )?.dataset.onirigiriPaneId;
         if (typingIn && typingIn !== workspace.getSnapshot().focusedPaneId)
           workspace.focusPane(typingIn);
         workspace.focus(direction);
@@ -1456,6 +1460,57 @@ function SpatialWorkspaceView({
     },
     [applyChatTabs, chatPane],
   );
+  const dockTab = useCallback(
+    (source: Pick<TabDragSource, "kind" | "tabId" | "paneId">, anchor: string, side: DockSide) => {
+      if (source.kind === "chat") {
+        const change = applyChatTabs((groups) => detachChat(groups, source.tabId));
+        const anchorPaneId = change.swaps.find((swap) => swap.from === source.tabId)?.to ?? anchor;
+        pendingDockRef.current.set(source.tabId, { anchorPaneId, side });
+        pendingFocusPaneIdRef.current = source.tabId;
+        return;
+      }
+      const added = toolController.transferTab(source.paneId, source.tabId, null);
+      if (!added) return;
+      pendingDockRef.current.set(added, { anchorPaneId: anchor, side });
+      pendingFocusPaneIdRef.current = added;
+    },
+    [applyChatTabs, toolController],
+  );
+  const openTabMenu = useCallback(
+    async (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => {
+      const api = readLocalApi();
+      if (!api) return;
+      const action = await api.contextMenu.show(
+        tabMenuItems(source),
+        { x: event.clientX, y: event.clientY },
+        contextMenuSourceOf(event),
+      );
+      const close = (tabId: string) => {
+        if (source.kind === "chat") closeChatTab(tabId);
+        else toolController.closeTab(source.paneId, tabId);
+      };
+      switch (action) {
+        case "split-down":
+          dockTab(source, source.paneId, "below");
+          return;
+        case "new-column":
+          dockTab(source, source.paneId, "right");
+          return;
+        case "copy-link":
+          if (source.link) void writeTextToClipboard(source.link).catch(() => undefined);
+          return;
+        case "close":
+          close(source.tabId);
+          return;
+        case "close-others":
+          if (source.kind === "chat") focusSurfacePane(source.tabId);
+          else toolController.selectTab(source.paneId, source.tabId);
+          for (const tabId of source.tabIds) if (tabId !== source.tabId) close(tabId);
+          return;
+      }
+    },
+    [closeChatTab, dockTab, focusSurfacePane, toolController],
+  );
   const tabDragHandlers = useMemo<TabDragHandlers>(
     () => ({
       accepts: (source, paneId) => {
@@ -1486,11 +1541,7 @@ function SpatialWorkspaceView({
             }
             return;
           }
-          const change = applyChatTabs((groups) => detachChat(groups, source.tabId));
-          const anchor =
-            change.swaps.find((swap) => swap.from === source.tabId)?.to ?? target.paneId;
-          pendingDockRef.current.set(source.tabId, { anchorPaneId: anchor, side: target.side });
-          pendingFocusPaneIdRef.current = source.tabId;
+          dockTab(source, target.paneId, target.side);
           return;
         }
         if (target.kind === "into") {
@@ -1503,13 +1554,10 @@ function SpatialWorkspaceView({
             });
           return;
         }
-        const added = toolController.transferTab(source.paneId, source.tabId, null);
-        if (!added) return;
-        pendingDockRef.current.set(added, { anchorPaneId: target.paneId, side: target.side });
-        pendingFocusPaneIdRef.current = added;
+        dockTab(source, target.paneId, target.side);
       },
     }),
-    [applyChatTabs, chatTabs.groupsRef, toolController],
+    [applyChatTabs, chatTabs.groupsRef, dockTab, toolController],
   );
   const startTabDrag = useCallback(
     (source: TabDragSource, event: React.PointerEvent<HTMLElement>) =>
@@ -1650,6 +1698,7 @@ function SpatialWorkspaceView({
               onSelect={focusSurfacePane}
               onClose={closeChatTab}
               onDragStart={startTabDrag}
+              onMenu={openTabMenu}
             />
           ) : null}
           <div key="content" className="min-h-0 flex-1">
@@ -1736,6 +1785,17 @@ function SpatialWorkspaceView({
                 tabs={{
                   select: (surfaceId) => toolController.selectTab(tool.paneId, surfaceId),
                   close: (surfaceId) => toolController.closeTab(tool.paneId, surfaceId),
+                  menu: (surfaceId, event) =>
+                    void openTabMenu(
+                      {
+                        kind: "tool",
+                        tabId: surfaceId,
+                        paneId: tool.paneId,
+                        tabIds: toolPaneSurfaces(tool).map((surface) => surface.id),
+                        link: null,
+                      },
+                      event,
+                    ),
                   dragStart: (surfaceId, event) => {
                     const surface = toolPaneSurfaces(tool).find((entry) => entry.id === surfaceId);
                     startTabDrag(
@@ -1781,6 +1841,7 @@ function SpatialWorkspaceView({
       closeChatPane,
       closeChatTab,
       closingToolPanes,
+      openTabMenu,
       startTabDrag,
       focusSurfacePane,
       fullScreenRequested,

@@ -108,6 +108,7 @@ export function ToolPaneView({
     select: (surfaceId: string) => void;
     close: (surfaceId: string) => void;
     dragStart?: (surfaceId: string, event: React.PointerEvent<HTMLElement>) => void;
+    menu?: (surfaceId: string, event: React.MouseEvent<HTMLElement>) => void;
   };
 }) {
   const interactive = useOnirigiriPaneInteractive();
@@ -492,6 +493,7 @@ export function ToolPaneView({
               onSelect={(surfaceId) => tabs!.select(surfaceId)}
               onClose={(surfaceId) => tabs!.close(surfaceId)}
               onDragStart={tabs!.dragStart}
+              onMenu={tabs!.menu}
             />
           ) : (
             <WorkspaceBreadcrumb ariaLabel="Pane breadcrumb" className="flex-1 overflow-clip">

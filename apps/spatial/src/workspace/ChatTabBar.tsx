@@ -1,7 +1,10 @@
 import { useThreadShells } from "@t3tools/web/src/state/entities";
 import { memo, useMemo } from "react";
 
+import { isElectron } from "@t3tools/web/src/env";
+
 import type { ChatTabGroup } from "./chatTabs";
+import { threadLink, type TabMenuSource } from "./tabMenu";
 import type { TabDragSource } from "./tabDrag";
 import { threadPaneId } from "./useWorkspacePanes";
 import { WorkspaceTabStrip } from "./WorkspaceTabStrip";
@@ -12,19 +15,24 @@ export const ChatTabBar = memo(function ChatTabBar({
   onSelect,
   onClose,
   onDragStart,
+  onMenu,
 }: {
   group: ChatTabGroup;
   paneId: string;
   onSelect: (paneId: string) => void;
   onClose: (paneId: string) => void;
   onDragStart: (source: TabDragSource, event: React.PointerEvent<HTMLElement>) => void;
+  onMenu: (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => void;
 }) {
   const threads = useThreadShells();
   const tabs = useMemo(() => {
-    const titles = new Map(
-      threads.map((thread) => [threadPaneId(thread.environmentId, thread.id), thread.title]),
+    const byPane = new Map<string, (typeof threads)[number]>(
+      threads.map((thread) => [threadPaneId(thread.environmentId, thread.id), thread]),
     );
-    return group.tabs.map((tab) => ({ id: tab.id, title: titles.get(tab.id) ?? "New thread" }));
+    return group.tabs.map((tab) => {
+      const thread = byPane.get(tab.id);
+      return { id: tab.id, title: thread?.title ?? "New thread", thread };
+    });
   }, [group, threads]);
   return (
     <WorkspaceTabStrip
@@ -33,6 +41,19 @@ export const ChatTabBar = memo(function ChatTabBar({
       activeId={paneId}
       onSelect={onSelect}
       onClose={onClose}
+      onMenu={(id, event) => {
+        const thread = tabs.find((tab) => tab.id === id)?.thread;
+        onMenu(
+          {
+            kind: "chat",
+            tabId: id,
+            paneId,
+            tabIds: tabs.map((tab) => tab.id),
+            link: thread ? threadLink(thread.environmentId, thread.id, isElectron) : null,
+          },
+          event,
+        );
+      }}
       onDragStart={(id, event) =>
         onDragStart(
           {

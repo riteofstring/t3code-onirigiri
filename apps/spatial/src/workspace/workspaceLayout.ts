@@ -382,7 +382,11 @@ function expelPane(
   columns.push({
     ...source,
     columnId,
-    cells: [height === undefined ? { ...expelled, weight: 1 } : { ...expelled, weight: 1, heightPx: height }],
+    cells: [
+      height === undefined
+        ? { ...expelled, weight: 1 }
+        : { ...expelled, weight: 1, heightPx: height },
+    ],
     slotIndex: at,
   });
   return withColumns(layout, columns, paneId);
@@ -494,7 +498,13 @@ export function replacePane(
     if (column === source)
       return emptied
         ? []
-        : [withCells(column, column.cells.filter((cell) => cell.paneId !== toPaneId), rowGap)];
+        : [
+            withCells(
+              column,
+              column.cells.filter((cell) => cell.paneId !== toPaneId),
+              rowGap,
+            ),
+          ];
     return [shift(column)];
   });
   const cursorId = cursorPaneId(layout);
@@ -514,7 +524,7 @@ function cursorPaneId(layout: OnirigiriLayout): string | null {
   return column?.cells[layout.cursor.split]?.paneId ?? null;
 }
 
-export type DockSide = "above" | "below";
+export type DockSide = "above" | "below" | "right";
 
 export function dockPane(
   layout: OnirigiriLayout,
@@ -527,8 +537,22 @@ export function dockPane(
   const owner = (id: string) =>
     layout.columns.find((column) => column.cells.some((cell) => cell.paneId === id));
   if (!owner(paneId) || !owner(anchorPaneId)) return layout;
-  const lone = owner(paneId)!.cells.length > 1 ? expelPane(layout, paneId, "right", rowGap) : layout;
-  return placePaneInSplit(lone, paneId, { anchorPaneId, position: side }, rowGap);
+  const lone =
+    owner(paneId)!.cells.length > 1 ? expelPane(layout, paneId, "right", rowGap) : layout;
+  if (side !== "right")
+    return placePaneInSplit(lone, paneId, { anchorPaneId, position: side }, rowGap);
+  const anchor = lone.columns.find((column) =>
+    column.cells.some((cell) => cell.paneId === anchorPaneId),
+  )!;
+  const moving = lone.columns.find((column) =>
+    column.cells.some((cell) => cell.paneId === paneId),
+  )!;
+  const before = moving.planeIndex === anchor.planeIndex && slot(moving) < slot(anchor);
+  return placePane(lone, paneId, {
+    plane: anchor.planeIndex,
+    slot: slot(anchor) + (before ? 0 : 1),
+    matchPaneId: anchorPaneId,
+  });
 }
 
 export function fitRows(

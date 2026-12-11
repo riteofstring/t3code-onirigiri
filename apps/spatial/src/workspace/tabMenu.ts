@@ -1,0 +1,43 @@
+import type { ContextMenuItem } from "@t3tools/contracts";
+
+export type TabMenuAction = "split-down" | "new-column" | "copy-link" | "close" | "close-others";
+
+export interface TabMenuSource {
+  readonly kind: "chat" | "tool";
+  readonly tabId: string;
+  readonly paneId: string;
+  readonly tabIds: readonly string[];
+  readonly link: string | null;
+}
+
+export function tabMenuItems(source: TabMenuSource): ContextMenuItem<TabMenuAction>[] {
+  const items: ContextMenuItem<TabMenuAction>[] = [];
+  const siblings = source.tabIds.length > 1;
+  if (siblings)
+    items.push(
+      { id: "split-down", label: "Split down", icon: "panel-bottom" },
+      { id: "new-column", label: "Move to a new column", icon: "columns-2" },
+    );
+  if (source.link)
+    items.push({
+      id: "copy-link",
+      label: "Copy link",
+      icon: "link",
+      separatorBefore: items.length > 0,
+    });
+  items.push({
+    id: "close",
+    label: "Close",
+    icon: "x",
+    separatorBefore: items.length > 0 && !source.link,
+  });
+  if (siblings) items.push({ id: "close-others", label: "Close others", icon: "copy-x" });
+  return items;
+}
+
+export function threadLink(environmentId: string, threadId: string, desktop: boolean): string {
+  const path = `/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
+  return desktop
+    ? `${window.location.origin}${window.location.pathname}#${path}`
+    : `${window.location.origin}${path}`;
+}

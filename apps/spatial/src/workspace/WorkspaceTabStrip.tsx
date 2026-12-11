@@ -1,3 +1,4 @@
+import { openContextMenuFromKeyboard } from "@t3tools/web/src/contextMenuSource";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 export interface WorkspaceTab {
@@ -15,6 +16,7 @@ export interface WorkspaceTabStripProps {
   readonly onSelect: (id: string) => void;
   readonly onClose: (id: string) => void;
   readonly onDragStart?: ((id: string, event: React.PointerEvent<HTMLElement>) => void) | undefined;
+  readonly onMenu?: ((id: string, event: React.MouseEvent<HTMLElement>) => void) | undefined;
 }
 
 const JOIN_MOTION_MS = 150;
@@ -29,6 +31,7 @@ export function WorkspaceTabStrip({
   onSelect,
   onClose,
   onDragStart,
+  onMenu,
 }: WorkspaceTabStripProps) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const [join, setJoin] = useState<{ x: number; width: number; animate: boolean } | null>(null);
@@ -152,7 +155,16 @@ export function WorkspaceTabStrip({
                 event.preventDefault();
                 onClose(tab.id);
               }}
+              onContextMenu={
+                onMenu
+                  ? (event) => {
+                      event.preventDefault();
+                      onMenu(tab.id, event);
+                    }
+                  : undefined
+              }
               onKeyDown={(event) => {
+                if (onMenu) openContextMenuFromKeyboard(event);
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   onSelect(tab.id);
