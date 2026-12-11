@@ -1,13 +1,15 @@
 import { VirtualizedFile, type File, type PostRenderPhase } from "@pierre/diffs";
 import { useEffect, useState } from "react";
 
-export type FilePostRender = <LAnnotation>(
+export type FilePostRender<LAnnotation = unknown> = (
   container: HTMLElement,
   instance: File<LAnnotation, undefined>,
   phase: PostRenderPhase,
-) => void;
+) => unknown;
 
-export function useFileViewport(onPostRender?: FilePostRender): FilePostRender {
+export function useFileViewport<LAnnotation>(
+  onPostRender?: FilePostRender<LAnnotation> | undefined,
+): FilePostRender<LAnnotation> {
   const [file, setFile] = useState<{
     container: HTMLElement;
     instance: Pick<VirtualizedFile, "rerender" | "getEditorViewport">;
@@ -27,7 +29,7 @@ export function useFileViewport(onPostRender?: FilePostRender): FilePostRender {
     return () => observer.disconnect();
   }, [file]);
 
-  const postRender: FilePostRender = (container, instance, phase) => {
+  const postRender: FilePostRender<LAnnotation> = (container, instance, phase) => {
     if (phase !== "unmount" && instance instanceof VirtualizedFile) {
       setFile((current) => (current?.instance === instance ? current : { container, instance }));
     }

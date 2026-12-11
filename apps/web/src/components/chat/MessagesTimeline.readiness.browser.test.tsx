@@ -27,11 +27,9 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { act, render, stubGlobal } from "../../../test/render";
 import { useThreadProjection } from "../../state/entities";
-import { useUiStateStore } from "../../uiStateStore";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 const fixture = vi.hoisted(() => ({
-  cardRenders: 0,
   onListLoad: undefined as (() => void) | undefined,
   timelineRender: vi.fn(),
   menu: vi.fn().mockResolvedValue("editor:vscode"),
@@ -58,7 +56,9 @@ const atoms = await vi.hoisted(async () => {
   const input = {
     snapshotAtom: snapshots,
     catalogValueAtom: Atom.make({ isReady: true, entries: new Map() }),
+    connectionPhaseAtom: () => Atom.make("connected" as const),
     hiddenThreadTagsAtom: () => Atom.make(null),
+    threadGroupsEnabledAtom: () => Atom.make(false),
   };
   return {
     registry: AtomRegistry.make(),
@@ -78,7 +78,6 @@ const atoms = await vi.hoisted(async () => {
       }).pipe(Atom.keepAlive),
     ),
     keybindings: Atom.make(mergeWithDefaultKeybindings([])),
-    editors: Atom.make(["vscode"]),
     unusedBoolean: Atom.make(false),
     unusedConfigs: Atom.make(new Map()),
   };
@@ -105,7 +104,6 @@ vi.mock(import("../../state/server"), async (original) => ({
   serverEnvironment: { configValueAtom: atoms.configs } as never,
   environmentServerConfigsAtom: atoms.unusedConfigs as never,
   primaryServerKeybindingsAtom: atoms.keybindings as never,
-  primaryServerAvailableEditorsAtom: atoms.editors as never,
 }));
 vi.mock("../../rpc/atomRegistry", () => ({
   get appAtomRegistry() {
@@ -154,28 +152,6 @@ vi.mock("@legendapp/list/react", () => ({
     );
   },
 }));
-vi.mock("./ChangedFilesTree", () => ({
-  ChangedFilesCard: (
-    props: ComponentProps<typeof import("./ChangedFilesTree").ChangedFilesCard>,
-  ) => {
-    fixture.cardRenders++;
-    return (
-      <section data-testid="changed-files">
-        <span>{props.files.length} changed files</span>
-        {props.files.map((file) => (
-          <button
-            key={file.path}
-            data-file={file.path}
-            onContextMenu={(event) => props.onFileContextMenu?.(file.path, event)}
-          >
-            {file.path}
-          </button>
-        ))}
-      </section>
-    );
-  },
-}));
-
 const LOCAL = EnvironmentId.make("local");
 const REMOTE = EnvironmentId.make("remote");
 const THREAD = ThreadId.make("thread");
@@ -301,7 +277,6 @@ function props(environmentId = LOCAL): ComponentProps<typeof MessagesTimeline> {
       },
     ],
     routeThreadKey: `${environmentId}:${THREAD}`,
-    onOpenTurnDiff: () => {},
     supportsConversationRollback: false,
     onRevertToTurnCount: () => {},
     isRevertingCheckpoint: false,
@@ -328,29 +303,14 @@ const timeline = (value: ComponentProps<typeof MessagesTimeline>) => (
     <DetailWitness environmentId={value.activeThreadEnvironmentId} />
   </RegistryContext>
 );
-const card = () => document.querySelector('[data-testid="changed-files"]')!;
-const fileButton = () => document.querySelector<HTMLButtonElement>("[data-file]")!;
-const openMenu = async () => {
-  const menus = fixture.menu.mock.calls.length;
-  const actions = fixture.openInEditor.mock.calls.length;
-  await act(async () => {
-    fileButton().dispatchEvent(
-      new MouseEvent("contextmenu", { bubbles: true, clientX: 17, clientY: 23 }),
-    );
-  });
-  expect(fixture.menu).toHaveBeenCalledTimes(menus + 1);
-  expect(fixture.openInEditor).toHaveBeenCalledTimes(actions + 1);
-};
 
 function prepare(): Disposable {
   atoms.registry.dispose();
   registry = AtomRegistry.make();
   atoms.registry = registry;
-  fixture.cardRenders = 0;
   fixture.timelineRender.mockClear();
   fixture.menu.mockClear();
   fixture.openInEditor.mockClear();
-  useUiStateStore.setState({ threadChangedFilesExpandedById: {} });
   const stubs = [
     stubGlobal("requestAnimationFrame", () => 0),
     stubGlobal("cancelAnimationFrame", () => {}),
@@ -379,98 +339,6 @@ function prepare(): Disposable {
     },
   };
 }
-
-it.each(["messages", "metadata"] as const)(
-  "keeps changed files untouched by unrelated same-thread %s",
-  async (kind) => {
-    using _fixture = prepare();
-    await using _screen = await render(timeline(props()));
-    const before = fixture.cardRenders;
-    const commits = fixture.timelineRender.mock.calls.length;
-    const content = card().textContent;
-    const value =
-      kind === "messages"
-        ? {
-            ...thread(),
-            messages: [
-              {
-                id: MessageId.make("new-message"),
-                threadId: THREAD,
-                runId: TURN,
-                nodeId: null,
-                role: "assistant" as const,
-                text: "Live detail advanced",
-                attachments: [],
-                streaming: true,
-                createdAt: v2Now,
-                updatedAt: v2Now,
-                createdBy: "agent" as const,
-                creationSource: "provider" as const,
-              },
-            ],
-          }
-        : thread({ title: "Live detail advanced" });
-    await act(() => publishDetail(value));
-    expect(document.querySelector("output")?.textContent).toBe("Live detail advanced");
-    expect(card().textContent).toBe(content);
-    expect(fixture.cardRenders).toBe(before);
-    expect(fixture.timelineRender).toHaveBeenCalledTimes(commits);
-  },
-);
-
-it("uses available shell/project metadata before detail arrives", async () => {
-  using _fixture = prepare();
-  publishDetail(null);
-  await using _screen = await render(timeline(props()));
-  await openMenu();
-  expect(fixture.openInEditor).toHaveBeenLastCalledWith({
-    environmentId: LOCAL,
-    input: { cwd: "/workspace/local/packages/app/src/index.ts", editor: "vscode" },
-  });
-});
-
-it("recovers file context when shell metadata returns without subscribing to live detail", async () => {
-  using _fixture = prepare();
-  publishShells([]);
-  publishDetail(thread());
-  await using _screen = await render(timeline(props()));
-  await openMenu();
-  expect(fixture.openInEditor.mock.lastCall?.[0].input.cwd).toBe(
-    "/workspace/local/packages/app/packages/app/src/index.ts",
-  );
-  await act(() => publishShells([shell()]));
-  await openMenu();
-  expect(fixture.openInEditor.mock.lastCall?.[0].input.cwd).toBe(
-    "/workspace/local/packages/app/src/index.ts",
-  );
-  const before = fixture.cardRenders;
-  const commits = fixture.timelineRender.mock.calls.length;
-  await act(() =>
-    publishDetail(thread({ worktreePath: "/stale-worktree", title: "Stale detail title" })),
-  );
-  expect(fixture.cardRenders).toBe(before);
-  expect(fixture.timelineRender).toHaveBeenCalledTimes(commits);
-  await openMenu();
-  expect(fixture.openInEditor.mock.lastCall?.[0].input.cwd).toBe(
-    "/workspace/local/packages/app/src/index.ts",
-  );
-});
-
-it("isolates colliding thread/project IDs across environments and switches the file menu target", async () => {
-  using _fixture = prepare();
-  await using screen = await render(timeline(props()));
-  const before = fixture.cardRenders;
-  await act(() => publishDetail(thread({ title: "Remote update" }), REMOTE));
-  expect(fixture.cardRenders).toBe(before);
-  await openMenu();
-  expect(fixture.openInEditor.mock.lastCall?.[0].environmentId).toBe(LOCAL);
-  await screen.rerender(timeline(props(REMOTE)));
-  await openMenu();
-  expect(fixture.openInEditor).toHaveBeenLastCalledWith({
-    environmentId: REMOTE,
-    input: { cwd: "/workspace/remote/packages/app/src/index.ts", editor: "vscode" },
-  });
-});
 
 it("holds a populated timeline until the native list is ready and releases readiness when unmounted", async () => {
   using _fixture = prepare();

@@ -7,6 +7,7 @@ import { TooltipProvider } from "./ui/tooltip";
 
 function chooserProps(): ComponentProps<typeof RightPanelEmptyState> {
   return {
+    open: true,
     browserProfiles: [{ id: "default", name: "Default" }],
     onAddBrowser: vi.fn(),
     onAddBrowserInProfile: vi.fn(),
@@ -25,6 +26,7 @@ function chooserProps(): ComponentProps<typeof RightPanelEmptyState> {
     pullRequestsAvailable: false,
     lineageAvailable: true,
     deviceAvailable: true,
+    subagentsAvailable: false,
     sideChatAvailable: false,
     sideChatDisabledReason: null,
   };

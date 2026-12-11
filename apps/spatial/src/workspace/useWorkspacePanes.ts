@@ -284,8 +284,16 @@ export function toolSurfaceTitle(surface: NonNullable<ToolPane["surface"]>): str
       return "Linked pull requests";
     case "lineage":
       return "Lineage";
-    case "side-chat":
+    case "thread":
       return "Side chat";
+    case "linked-thread":
+      return "Linked chat";
+    case "subagents":
+      return "Subagents";
+    case "issue":
+      return `Issue ${surface.key}`;
+    case "workflow-run":
+      return surface.title;
     case "device":
       return surface.title ?? surface.target?.name ?? "Device";
   }

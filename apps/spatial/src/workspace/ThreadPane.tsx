@@ -48,6 +48,7 @@ import {
 import { resolveThreadRouteTarget } from "@t3tools/web/src/threadRoutes";
 import {
   PanelAnimationSuppressionProvider,
+  usePanelAnimationSettings,
   usePanelNavigationSuppression,
 } from "@t3tools/web/src/panelAnimations";
 
@@ -90,7 +91,8 @@ const PaneRouter = memo(function PaneRouter({
   router: ReturnType<typeof createPaneRouter>;
   threadPath: string;
 }) {
-  const suppressed = usePanelNavigationSuppression(threadPath);
+  const { active: panelAnimationsActive } = usePanelAnimationSettings();
+  const suppressed = usePanelNavigationSuppression(threadPath, panelAnimationsActive);
   return (
     <PanelAnimationSuppressionProvider value={suppressed}>
       <RouterProvider router={router} />

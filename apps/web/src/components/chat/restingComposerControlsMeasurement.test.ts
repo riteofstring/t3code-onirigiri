@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  resolveRestingComposerControlsLayout,
-  resolveRestingComposerControlsNaturalWidth,
-} from "../composerFooterLayout";
+import { resolveRestingComposerControlsLayout } from "../composerFooterLayout";
 import { measureRestingComposerControls } from "./restingComposerControlsMeasurement";
 
 function measurePicker(input: {
@@ -56,7 +53,8 @@ describe("measureRestingComposerControls", () => {
     });
 
     expect(measurement.naturalFixedWidth).toBe(52.375);
-    expect(resolveRestingComposerControlsNaturalWidth(measurement)).toBe(196.375);
+    expect(measurement.blockWidths).toEqual([140]);
+    expect(measurement.gap).toBe(4);
   });
 
   it.each([0.125, 0.5, 1, 2])("keeps overflow choices unchanged at camera scale %s", (scale) => {

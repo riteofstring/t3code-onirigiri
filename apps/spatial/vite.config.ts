@@ -46,7 +46,12 @@ export default defineConfig(async (env) => {
       webBootPage(),
     ],
     // The repository root's limits, which these tests ran under before they became their own project.
-    test: { exclude: ["**/node_modules/**", "dist/**"], hookTimeout: 60_000, testTimeout: 60_000 },
+    test: {
+      exclude: ["**/node_modules/**", "dist/**"],
+      setupFiles: ["./src/testSetup.ts"],
+      hookTimeout: 60_000,
+      testTimeout: 60_000,
+    },
     publicDir: NodeURL.fileURLToPath(new URL("../web/public", import.meta.url)),
     server: {
       ...web.server,

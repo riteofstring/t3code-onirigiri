@@ -3,7 +3,6 @@ import { msg, plural, part } from "gt-react";
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { m } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
-export { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabels";
 
 let pendingConfirmations = 0;
 

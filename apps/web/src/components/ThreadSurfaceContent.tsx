@@ -177,7 +177,7 @@ export function ThreadSurfaceContent(props: ThreadSurfaceContentProps) {
       );
     case "pull-requests":
       return <ThreadPullRequestsPanel threadRef={threadRef} />;
-    case "side-chat":
+    case "thread":
       return null;
     case "lineage":
       return (

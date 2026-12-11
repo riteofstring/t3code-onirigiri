@@ -4,31 +4,22 @@ import { startAppServices } from "@t3tools/web/src/appInit";
 import { AppRoot } from "@t3tools/web/src/AppRoot";
 import { ChatSurfaceContext } from "@t3tools/web/src/components/chatSurface";
 import { SidebarPresentationContext } from "@t3tools/web/src/components/sidebar/sidebarPresentation";
-import {
-  clearChunkReloadGuard,
-  reloadOnceForChunkLoadError,
-} from "@t3tools/web/src/lib/chunkReloadGuard";
+import { whenLocaleReady } from "@t3tools/web/src/i18n/runtime";
+import { trackKeyboardLayout } from "@t3tools/web/src/keyboardLayout";
+import { chunkLoadState } from "@t3tools/web/src/lib/chunkReloadGuard";
 
 import "./index.css";
 
 import { renderSpatialChatSurface } from "./workspace/SpatialChatSurface";
 import { SpatialSurfaceProvider } from "./workspace/SpatialSurfaceProvider";
 
+const stopTrackingKeyboardLayout = trackKeyboardLayout();
+import.meta.hot?.dispose(stopTrackingKeyboardLayout);
+
 const router = startAppServices();
 
-let chunkLoadFailed = false;
-let reloadScheduled = false;
-window.addEventListener("vite:preloadError", (event) => {
-  chunkLoadFailed = true;
-  if (reloadOnceForChunkLoadError()) {
-    reloadScheduled = true;
-    event.preventDefault();
-  }
-});
-
-export const startup = router.load().then(() => {
-  if (reloadScheduled) return;
-  if (!chunkLoadFailed) clearChunkReloadGuard();
+export const startup = router.load().then(whenLocaleReady).then(() => {
+  if (chunkLoadState.reloadScheduled) return;
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <ChatSurfaceContext value={renderSpatialChatSurface}>

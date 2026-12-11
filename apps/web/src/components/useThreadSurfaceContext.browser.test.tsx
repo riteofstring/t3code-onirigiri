@@ -82,14 +82,15 @@ const atoms = await vi.hoisted(async () => {
     detail,
     shells: createEnvironmentThreadShellAtoms({
       catalogValueAtom: Atom.make({ isReady: true, entries: new Map() }),
+      connectionPhaseAtom: () => Atom.make("connected" as const),
       snapshotAtom: snapshots,
       hiddenThreadTagsAtom: () => Atom.make<ReadonlyArray<string> | null>(null),
+      threadGroupsEnabledAtom: () => Atom.make(false),
     }),
     details: createEnvironmentThreadDetailAtoms((environmentId, threadId) =>
       detailSource(`${environmentId}:${threadId}`),
     ),
     keybindings: Atom.make(mergeWithDefaultKeybindings([])),
-    editors: Atom.make(["vscode"]),
     unusedBoolean: Atom.make(false),
     unusedConfigs: Atom.make(new Map()),
   };
@@ -108,7 +109,6 @@ vi.mock("../state/projects", () => ({ environmentProjects: {} }));
 vi.mock("../state/server", () => ({
   environmentServerConfigsAtom: atoms.unusedConfigs,
   primaryServerKeybindingsAtom: atoms.keybindings,
-  primaryServerAvailableEditorsAtom: atoms.editors,
 }));
 vi.mock("../rpc/atomRegistry", () => ({
   get appAtomRegistry() {

@@ -28,8 +28,8 @@ import { resolveShortcutCommand } from "@t3tools/web/src/keybindings";
 import {
   confirmTerminalClose,
   isTerminalCloseConfirmPending,
-  resolveTerminalSessionLabel,
 } from "@t3tools/web/src/lib/terminalCloseConfirm";
+import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import {
   preventRepeatedTerminalCloseShortcut,
   preventTerminalCloseShortcut,
@@ -548,8 +548,10 @@ export function ToolPaneView({
             <RightPanelEmptyState
               {...(pane.projectId ? NO_THREAD_AVAILABILITY : data.availability)}
               browserProfiles={data.browserProfiles}
+              subagentsAvailable={false}
               sideChatAvailable={false}
               sideChatDisabledReason={null}
+              open={active}
               active={active}
               onAddBrowser={() => void browser()}
               onAddBrowserInProfile={(profileId) => void browser(profileId)}

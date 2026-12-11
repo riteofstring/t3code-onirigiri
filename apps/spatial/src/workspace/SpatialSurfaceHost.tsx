@@ -111,6 +111,7 @@ export function createSpatialSurfaceNavigation(
     getUserActionRevision: controller.getUserActionRevision,
     openProactive(ref, request, expectedRevision) {
       if (controller.getUserActionRevision(ref) !== expectedRevision) return false;
+      if (request.kind === "subagents") return false;
       if (request.kind !== "diff") {
         open(ref, request, true);
         return true;

@@ -8,6 +8,7 @@
     "vite.config.ts",
     "scopeAncestorSelectors.ts",
     "scopeAncestorSelectors.test.ts",
-    "../web/src/vite-env.d.ts"
+    "../web/src/vite-env.d.ts",
+    "../web/src/markdown/wordsWasm.d.ts"
   ]
 }

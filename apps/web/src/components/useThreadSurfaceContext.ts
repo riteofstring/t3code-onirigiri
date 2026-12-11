@@ -37,11 +37,12 @@ import {
 import { environmentThreadDetails } from "../state/threads";
 import { useFilesystemReadAccess } from "../state/filesystem";
 import { useEnvironmentScope } from "../state/session";
-import { primaryServerAvailableEditorsAtom, primaryServerKeybindingsAtom } from "../state/server";
+import { primaryServerKeybindingsAtom } from "../state/server";
 import { vcsEnvironment } from "../state/vcs";
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
 
 const TERMINAL_SHORTCUT_CONTEXT = { context: { terminalFocus: true, terminalOpen: true } };
+const EMPTY_EDITORS: never[] = [];
 const EMPTY_DETAIL_ATOM = Atom.make<EnvironmentThread | null>(null);
 const threadMetadata = (thread: EnvironmentThread | null) => thread?.projection.thread ?? null;
 const threadWorkspaceMutationId = (thread: EnvironmentThread | null) => {
@@ -70,7 +71,7 @@ export function useThreadSurfaceContext(
   const settings = useEnvironmentSettings(threadRef.environmentId);
   const serverConfig = useServerConfigs().get(threadRef.environmentId) ?? null;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const availableEditors = useAtomValue(primaryServerAvailableEditorsAtom);
+  const availableEditors = serverConfig?.availableEditors ?? EMPTY_EDITORS;
   const browserProfiles = useBrowserDefaults().profiles;
   const worktreePath = thread?.worktreePath ?? null;
   const cwd = project
