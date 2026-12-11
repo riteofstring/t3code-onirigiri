@@ -176,7 +176,7 @@ function emptyCells(
       if (column.start + column.size < topLeft.x || column.start > bottomRight.x) continue;
       if (occupied.has(`${plane}|${slot}`)) continue;
       const match = panes ? nearest(panes, slot) : undefined;
-      const height = panes ? (match?.height ?? emptyHeight) : emptyHeight;
+      const height = panes ? row.size : emptyHeight;
       if (row.start + height < topLeft.y || row.start > bottomRight.y || height <= 0) continue;
       const owner = panes
         ? (nearest(
