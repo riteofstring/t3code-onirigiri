@@ -45,6 +45,12 @@ export function createPaneLayoutPersistence(mode: WorkspaceLayoutMode) {
 
 const slot = (column: WorkspaceColumn) => column.slotIndex ?? column.index;
 
+function withCells(column: WorkspaceColumn, cells: WorkspaceColumn["cells"]): WorkspaceColumn {
+  if (cells.length !== 1 || column.cells.length < 2) return { ...column, cells };
+  const { heightPx: _heightPx, ...cell } = cells[0]!;
+  return { ...column, cells: [cell] };
+}
+
 export function reconcilePaneLayout(
   fresh: OnirigiriLayout,
   current: OnirigiriLayout,
@@ -52,10 +58,12 @@ export function reconcilePaneLayout(
 ): OnirigiriLayout {
   const liveIds = new Set(fresh.panes.map((pane) => pane.paneId));
   const columns = current.columns
-    .map((column) => ({
-      ...column,
-      cells: column.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
-    }))
+    .map((column) =>
+      withCells(
+        column,
+        column.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
+      ),
+    )
     .filter((column) => column.cells.length > 0);
   const ownerByPane = new Map(
     columns.flatMap((column) => column.cells.map((cell) => [cell.paneId, column] as const)),
@@ -454,7 +462,7 @@ export function replacePane(
     if (column === source)
       return emptied
         ? []
-        : [{ ...column, cells: column.cells.filter((cell) => cell.paneId !== toPaneId) }];
+        : [withCells(column, column.cells.filter((cell) => cell.paneId !== toPaneId))];
     return [shift(column)];
   });
   const cursorId = cursorPaneId(layout);

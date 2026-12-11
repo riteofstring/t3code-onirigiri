@@ -560,3 +560,26 @@ it("divides a row's height among a split's cells, keeps heights that fit and shr
     divideSplitColumns(stale, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx),
   ).toEqual([495, 495]);
 });
+
+it("gives a split's last pane back the full row when the other pane leaves", () => {
+  const split = divideSplitColumns(
+    placePaneInSplit(stripLayout(["a", "b", "c"]), "b", below("a")),
+    1000,
+    10,
+  );
+  const closed = reconcilePaneLayout(layoutFor([pane("a", 0, 0), pane("c", 0, 1)]), split);
+  expect(columnsOf(closed)).toEqual([["a"], ["c"]]);
+  expect(closed.columns.map((column) => column.cells[0]!.heightPx)).toEqual([
+    undefined,
+    undefined,
+  ]);
+  const added = reconcilePaneLayout(
+    layoutFor([pane("a", 0, 0), pane("new", 0, 1), pane("c", 0, 2)]),
+    closed,
+  );
+  expect(added.columns.every((column) => column.cells[0]!.heightPx === undefined)).toBe(true);
+
+  const moved = replacePane(split, "c", "b");
+  expect(columnsOf(moved)).toEqual([["a"], ["b"]]);
+  expect(moved.columns[0]!.cells[0]!.heightPx).toBeUndefined();
+});
