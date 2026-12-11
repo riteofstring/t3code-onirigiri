@@ -20,6 +20,7 @@ import {
 import { isPaneTerminalId } from "@t3tools/web/src/terminalOwnership";
 
 const STORAGE_KEY = "onirigiri-t3:tool-panes";
+const HIDDEN_STORAGE_KEY = "onirigiri-t3:hidden-tool-panes";
 const TOOL_PANE_PREFIX = "tool-";
 
 export type ToolPaneKind = "empty" | "terminal" | "diff" | "surface";
@@ -78,9 +79,9 @@ function isToolPane(value: unknown): value is ToolPane {
   );
 }
 
-function readToolPanes(): ToolPane[] {
+function readToolPanes(key = STORAGE_KEY): ToolPane[] {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
     if (!Array.isArray(stored)) return [];
     const seen = new Set<string>();
     const pullRequests = new Map<string, PullRequestSurface>();
@@ -114,9 +115,10 @@ function readToolPanes(): ToolPane[] {
   }
 }
 
-function writeToolPanes(panes: readonly ToolPane[]) {
+function writeToolPanes(panes: readonly ToolPane[], key = STORAGE_KEY) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(panes));
+    if (key !== STORAGE_KEY && panes.length === 0) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(panes));
   } catch {}
 }
 
@@ -151,6 +153,32 @@ export function useToolPanes() {
     setToolPanes(next);
   }, []);
   const getPanes = useCallback(() => currentRef.current, []);
+  const hiddenRef = useRef<readonly ToolPane[]>(readToolPanes(HIDDEN_STORAGE_KEY));
+  const getHiddenPanes = useCallback(() => hiddenRef.current, []);
+  const setHidden = useCallback((next: readonly ToolPane[]) => {
+    hiddenRef.current = next;
+    writeToolPanes(next, HIDDEN_STORAGE_KEY);
+  }, []);
+  const hidePanes = useCallback(
+    (paneIds: readonly string[]) => {
+      const ids = new Set(paneIds);
+      const leaving = currentRef.current.filter((pane) => ids.has(pane.paneId));
+      if (leaving.length === 0) return;
+      setHidden([...hiddenRef.current.filter((pane) => !ids.has(pane.paneId)), ...leaving]);
+      update((panes) => panes.filter((pane) => !ids.has(pane.paneId)));
+    },
+    [setHidden, update],
+  );
+  const restorePanes = useCallback(
+    (paneIds: readonly string[]) => {
+      const ids = new Set(paneIds);
+      const returning = hiddenRef.current.filter((pane) => ids.has(pane.paneId));
+      if (returning.length === 0) return;
+      setHidden(hiddenRef.current.filter((pane) => !ids.has(pane.paneId)));
+      update((panes) => [...panes, ...returning]);
+    },
+    [setHidden, update],
+  );
 
   const addEmpty = useCallback(
     (thread: { environmentId: EnvironmentId; threadId: ThreadId }, afterPaneId: string | null) => {
@@ -188,7 +216,6 @@ export function useToolPanes() {
       afterPaneId: string | null,
       background = false,
     ) => {
-      const current = currentRef.current;
       const belongs = (pane: ToolPane) =>
         pane.environmentId === thread.environmentId && pane.threadId === thread.threadId;
       const matches = (candidate: RightPanelSurface) =>
@@ -196,6 +223,11 @@ export function useToolPanes() {
         (surface.kind === "terminal" &&
           candidate.kind === "terminal" &&
           candidate.terminalIds.includes(surface.resourceId));
+      const hidden = hiddenRef.current.find(
+        (pane) => belongs(pane) && toolPaneSurfaces(pane).some(matches),
+      );
+      if (hidden) restorePanes([hidden.paneId]);
+      const current = currentRef.current;
       const existing = current.find(
         (pane) => belongs(pane) && toolPaneSurfaces(pane).some(matches),
       );
@@ -270,7 +302,7 @@ export function useToolPanes() {
       });
       return paneId;
     },
-    [update],
+    [restorePanes, update],
   );
 
   const changeTabs = useCallback(
@@ -475,8 +507,14 @@ export function useToolPanes() {
       takeClosedTab,
       rememberClosedChat,
       setOpensAsTabs,
+      getHiddenPanes,
+      hidePanes,
+      restorePanes,
     }),
     [
+      getHiddenPanes,
+      hidePanes,
+      restorePanes,
       transferTab,
       selectTab,
       stepTab,

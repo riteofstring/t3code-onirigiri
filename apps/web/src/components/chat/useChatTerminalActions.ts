@@ -147,8 +147,21 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     focusActiveDrawerTerminal(activeThreadRef);
   };
   const setTerminalOpenStable = useStableCallback(setTerminalOpen);
+  const addTerminalSurface = () => {
+    if (!activeThreadRef) return;
+    const launched = terminalActions.launchTerminal({
+      place: (terminalId) => surfaceNavigation.openTerminal(activeThreadRef, terminalId),
+    });
+    if (!launched) return;
+    focusTerminal(activeThreadRef, launched.terminalId);
+    void launched.result;
+  };
   const toggleTerminalVisibility = () => {
     if (!activeThreadRef) return;
+    if (surfaceNavigation.toggleTerminal) {
+      if (!surfaceNavigation.toggleTerminal(activeThreadRef)) addTerminalSurface();
+      return;
+    }
     const nextOpen = !terminalUiState.terminalOpen;
     if (
       nextOpen &&
@@ -337,15 +350,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     );
   };
   const runShellCommandStable = useStableCallback(runShellCommand);
-  const addTerminalSurface = () => {
-    if (!activeThreadRef) return;
-    const launched = terminalActions.launchTerminal({
-      place: (terminalId) => surfaceNavigation.openTerminal(activeThreadRef, terminalId),
-    });
-    if (!launched) return;
-    focusTerminal(activeThreadRef, launched.terminalId);
-    void launched.result;
-  };
   const addTerminalSurfaceStable = useStableCallback(addTerminalSurface);
   const splitPanelTerminal = (direction: "horizontal" | "vertical" = "horizontal") => {
     if (

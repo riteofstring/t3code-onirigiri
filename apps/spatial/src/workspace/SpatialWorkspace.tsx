@@ -15,7 +15,7 @@ import {
   type WorkspacePane,
 } from "@riteofstring/onirigiri";
 import "@riteofstring/onirigiri/styles.css";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import {
   useCallback,
@@ -1462,6 +1462,53 @@ function SpatialWorkspaceView({
     },
     [applyChatTabs, chatPane],
   );
+  const toggleThreadToolPanes = useCallback(
+    (ref: ScopedThreadRef, kind: "terminal" | "side") => {
+      const belongs = (pane: ToolPane) =>
+        pane.environmentId === ref.environmentId && pane.threadId === ref.threadId;
+      const fits = (pane: ToolPane) =>
+        belongs(pane) && (toolPaneSurface(pane)?.kind === "terminal") === (kind === "terminal");
+      const shown = toolController
+        .getPanes()
+        .filter((pane) => fits(pane) && !isPaneClosing(pane.paneId));
+      if (shown.length > 0) {
+        toolController.recordUserAction(ref);
+        toolController.hidePanes(shown.map((pane) => pane.paneId));
+        return true;
+      }
+      const chat = panesRef.current?.find(
+        (pane) =>
+          (pane.surfaceKind === "thread" || pane.surfaceKind === "draft") &&
+          (pane.data as ThreadPaneData).environmentId === ref.environmentId &&
+          (pane.data as ThreadPaneData).threadId === ref.threadId,
+      )?.paneId;
+      const side = kind === "terminal" ? "below" : "right";
+      const hidden = toolController.getHiddenPanes().filter(fits);
+      const opened =
+        hidden.length > 0
+          ? hidden.map((pane) => pane.paneId)
+          : kind === "side"
+            ? [toolController.addEmpty(ref, null)]
+            : [];
+      if (opened.length === 0) return false;
+      toolController.recordUserAction(ref);
+      if (chat)
+        opened.forEach((paneId, index) =>
+          pendingDockRef.current.set(paneId, { anchorPaneId: opened[index - 1] ?? chat, side }),
+        );
+      pendingFocusPaneIdRef.current = opened[0]!;
+      if (hidden.length > 0) toolController.restorePanes(opened);
+      return true;
+    },
+    [isPaneClosing, toolController],
+  );
+  const surfaceToggles = useMemo(
+    () => ({
+      toggleSidePane: (ref: ScopedThreadRef) => void toggleThreadToolPanes(ref, "side"),
+      toggleTerminal: (ref: ScopedThreadRef) => toggleThreadToolPanes(ref, "terminal"),
+    }),
+    [toggleThreadToolPanes],
+  );
   const dockTab = useCallback(
     (source: Pick<TabDragSource, "kind" | "tabId" | "paneId">, anchor: string, side: DockSide) => {
       if (source.kind === "chat") {
@@ -1726,6 +1773,7 @@ function SpatialWorkspaceView({
             paneId={pane.paneId}
             focusPane={focusSurfacePane}
             isPaneClosing={isPaneClosing}
+            toggles={surfaceToggles}
           >
             {sentHeldDraftPaneIds.has(pane.paneId) ? (
               <ReleaseWhenHidden
@@ -1759,6 +1807,7 @@ function SpatialWorkspaceView({
           paneId={pane.paneId}
           focusPane={focusSurfacePane}
           isPaneClosing={isPaneClosing}
+          toggles={surfaceToggles}
         >
           {tool ? (
             <div className="h-full min-h-0" inert={closingToolPanes.has(pane.paneId)}>
@@ -1850,6 +1899,7 @@ function SpatialWorkspaceView({
       closingToolPanes,
       openTabMenu,
       startTabDrag,
+      surfaceToggles,
       focusSurfacePane,
       fullScreenRequested,
       isPaneClosing,

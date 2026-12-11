@@ -281,6 +281,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   };
   const activateRightPanelSurfaceStable = useStableCallback(activateRightPanelSurface);
   const toggleRightPanel = () => {
+    if (activeThreadRef && surfaceNavigation.toggleSidePane) {
+      surfaceNavigation.toggleSidePane(activeThreadRef);
+      return;
+    }
     if (!activeThreadRef || hasSurfaceNavigation) return;
     if (rightPanelOpen) {
       closePreviewPanel();

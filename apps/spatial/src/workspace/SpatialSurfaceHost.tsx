@@ -25,6 +25,7 @@ import {
 import { toolPaneSurface, toolPaneSurfaces, type useToolPanes } from "./useToolPanes";
 
 export type ToolPaneController = ReturnType<typeof useToolPanes>;
+export type SurfaceToggles = Pick<SurfaceNavigation, "toggleSidePane" | "toggleTerminal">;
 const isNeverClosing = () => false;
 
 export function createSpatialSurfaceNavigation(
@@ -41,6 +42,7 @@ export function createSpatialSurfaceNavigation(
   sourcePaneId: string,
   focusPane: (paneId: string) => void,
   isPaneClosing: (paneId: string) => boolean = isNeverClosing,
+  toggles: SurfaceToggles = {},
 ): SurfaceNavigation {
   const belongs = (ref: ScopedThreadRef, pane: { environmentId: string; threadId: string }) =>
     pane.environmentId === ref.environmentId && pane.threadId === ref.threadId;
@@ -93,6 +95,7 @@ export function createSpatialSurfaceNavigation(
     }
   };
   return {
+    ...toggles,
     hasSurface: (ref, id) => find(ref, id) !== undefined,
     reconcileBrowserSurfaces(ref, tabIds) {
       const present = new Set(tabIds);
@@ -191,6 +194,7 @@ export function useSpatialSurfaceNavigation(
   sourcePaneId: string,
   focusPane: (paneId: string) => void,
   isPaneClosing: (paneId: string) => boolean = isNeverClosing,
+  toggles?: SurfaceToggles,
 ) {
   const {
     getPanes,
@@ -216,8 +220,10 @@ export function useSpatialSurfaceNavigation(
         sourcePaneId,
         focusPane,
         isPaneClosing,
+        toggles,
       ),
     [
+      toggles,
       focusPane,
       isPaneClosing,
       getPanes,
@@ -237,14 +243,22 @@ export function SpatialSurfaceHost({
   paneId,
   focusPane,
   isPaneClosing,
+  toggles,
   children,
 }: {
   controller: ToolPaneController;
   paneId: string;
   focusPane: (paneId: string) => void;
   isPaneClosing?: (paneId: string) => boolean;
+  toggles?: SurfaceToggles;
   children: ReactNode;
 }) {
-  const navigation = useSpatialSurfaceNavigation(controller, paneId, focusPane, isPaneClosing);
+  const navigation = useSpatialSurfaceNavigation(
+    controller,
+    paneId,
+    focusPane,
+    isPaneClosing,
+    toggles,
+  );
   return <SurfaceNavigationContext value={navigation}>{children}</SurfaceNavigationContext>;
 }

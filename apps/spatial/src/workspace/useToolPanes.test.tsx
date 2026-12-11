@@ -49,6 +49,7 @@ beforeEach(() => {
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
     },
   });
 });
@@ -714,4 +715,43 @@ it("moves a tab into another side pane of the same chat, or out into a new pane"
   });
   expect(refused).toBeNull();
   expect(hook.toolPanes.find((pane) => pane.paneId === side)?.tabs).toHaveLength(2);
+});
+
+it("hides panes without closing them, keeps them hidden across reloads, and brings them back", async () => {
+  await mount();
+  let terminal = "";
+  let files = "";
+  await act(() => {
+    terminal = hook.openSurface(thread("t1"), terminalSurface("onirigiri-pane-a"), null);
+    files = hook.openSurface(thread("t1"), { id: "files", kind: "files" }, null);
+  });
+  await act(() => hook.hidePanes([terminal]));
+  expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([files]);
+  expect(hook.getHiddenPanes().map((pane) => pane.paneId)).toEqual([terminal]);
+
+  await act(() => renderer!.unmount());
+  await mount();
+  expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([files]);
+  expect(hook.getHiddenPanes().map((pane) => pane.paneId)).toEqual([terminal]);
+
+  await act(() => hook.restorePanes([terminal]));
+  expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([files, terminal]);
+  expect(hook.getHiddenPanes()).toEqual([]);
+  expect(storage.has("onirigiri-t3:hidden-tool-panes")).toBe(false);
+});
+
+it("brings a hidden pane back instead of opening a second copy of its surface", async () => {
+  await mount();
+  let terminal = "";
+  await act(() => {
+    terminal = hook.openSurface(thread("t1"), terminalSurface("onirigiri-pane-a"), null);
+  });
+  await act(() => hook.hidePanes([terminal]));
+  let reopened = "";
+  await act(() => {
+    reopened = hook.openSurface(thread("t1"), terminalSurface("onirigiri-pane-a"), null);
+  });
+  expect(reopened).toBe(terminal);
+  expect(hook.toolPanes.map((pane) => pane.paneId)).toEqual([terminal]);
+  expect(hook.getHiddenPanes()).toEqual([]);
 });
