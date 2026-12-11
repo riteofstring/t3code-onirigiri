@@ -1,10 +1,4 @@
-import {
-  formatOnirigiriShortcut,
-  getOnirigiriShortcutBindings,
-  type OnirigiriShortcutBinding,
-  type OnirigiriShortcutBindings,
-  type WorkspaceFocusAnchor,
-} from "@riteofstring/onirigiri";
+import { type OnirigiriShortcutBindings, type WorkspaceFocusAnchor } from "@riteofstring/onirigiri";
 import {
   useCallback,
   useEffect,
@@ -29,8 +23,7 @@ import {
   type WorkspacePreferences,
 } from "./useWorkspacePreferences";
 import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
-import { type WorkspaceShortcut, WorkspaceShortcutsDialog } from "./WorkspaceShortcutsDialog";
-import { WORKSPACE_COMMAND_SHORTCUTS } from "./workspaceCommands";
+import { WorkspaceShortcutsDialog, workspaceShortcutList } from "./WorkspaceShortcutsDialog";
 
 export function WorkspaceToolbar({
   focusAnchor,
@@ -71,50 +64,7 @@ export function WorkspaceToolbar({
   const advancedRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const advancedId = useId();
-  const focusBinding = getOnirigiriShortcutBindings("focusLeft", shortcuts).find(
-    (binding) => binding.key === "ArrowLeft",
-  );
-  const moveBinding = getOnirigiriShortcutBindings("movePaneLeft", shortcuts).find(
-    (binding) => binding.key === "ArrowLeft",
-  );
-  const editingFocusBinding = getOnirigiriShortcutBindings("focusLeft", shortcuts).find(
-    (binding) => binding.key === "ArrowLeft" && binding.shiftKey,
-  );
-  const overviewBinding = getOnirigiriShortcutBindings("toggleOverview", shortcuts).find(
-    (binding) => binding.whileEditing && !binding.ctrlKey,
-  );
-  const arrows = (binding: OnirigiriShortcutBinding) => [
-    ...formatOnirigiriShortcut(binding).keys.slice(0, -1),
-    "Arrows",
-  ];
-  const shortcutList: WorkspaceShortcut[] = [
-    ...(focusBinding
-      ? [
-          {
-            label: "Move between panes",
-            detail: "In the composer, at the edge of the text",
-            keys: arrows(focusBinding),
-          },
-        ]
-      : []),
-    ...(editingFocusBinding
-      ? [
-          {
-            label: "Move between panes while typing",
-            detail: "With no text selected",
-            keys: arrows(editingFocusBinding),
-          },
-        ]
-      : []),
-    ...(moveBinding ? [{ label: "Move the focused pane", keys: arrows(moveBinding) }] : []),
-    ...(overviewBinding
-      ? [{ label: "Overview", keys: formatOnirigiriShortcut(overviewBinding).keys }]
-      : []),
-    ...WORKSPACE_COMMAND_SHORTCUTS.map(({ binding, ...shortcut }) => ({
-      ...shortcut,
-      keys: formatOnirigiriShortcut(binding).keys,
-    })),
-  ];
+  const shortcutList = workspaceShortcutList(shortcuts);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const rowHeight = preferences.maximizeAll
     ? "viewport"

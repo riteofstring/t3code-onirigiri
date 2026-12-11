@@ -59,6 +59,7 @@ import { SpatialSurfaceHost } from "./SpatialSurfaceHost";
 import { useSpatialController } from "./SpatialSurfaceProvider";
 import { WorkspaceTooltips, WorkspaceControlButton } from "./WorkspaceTooltips";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
+import { WorkspaceShortcutsOverlay } from "./WorkspaceShortcutsOverlay";
 import {
   overviewZoomChoices,
   panePicturesEnabled,
@@ -2012,6 +2013,7 @@ function SpatialWorkspaceView({
           controlsRef={setControlsContainer}
           shortcuts={SHORTCUTS}
         />
+        <WorkspaceShortcutsOverlay active={active} shortcuts={SHORTCUTS} />
         {initialPanes && (alwaysLive || lifecycle) ? (
           <SpatialWorkspaceActiveContext value={active}>
             <PaneLifecycleContext value={lifecycle}>
