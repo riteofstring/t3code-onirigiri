@@ -41,6 +41,7 @@ it("opens a tab's menu with its thread link, the pane's tabs, and no browser men
         onClose={vi.fn()}
         onDragStart={vi.fn()}
         onMenu={onMenu}
+        focused
       />,
     ),
   );
@@ -56,6 +57,7 @@ it("opens a tab's menu with its thread link, the pane's tabs, and no browser men
     paneId: "draft:x",
     tabIds: ["thread:env 1:t/1", "draft:x"],
     link: `${window.location.origin}/env%201/t%2F1`,
+    selectedIds: [],
   });
   menu("draft:x");
   expect(onMenu.mock.calls[1]![0]).toMatchObject({ tabId: "draft:x", link: null });

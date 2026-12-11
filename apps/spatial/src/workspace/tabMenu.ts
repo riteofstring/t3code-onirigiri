@@ -1,6 +1,12 @@
 import type { ContextMenuItem } from "@t3tools/contracts";
 
-export type TabMenuAction = "split-down" | "new-column" | "copy-link" | "close" | "close-others";
+export type TabMenuAction =
+  | "split-down"
+  | "new-column"
+  | "copy-link"
+  | "close"
+  | "close-selected"
+  | "close-others";
 
 export interface TabMenuSource {
   readonly kind: "chat" | "tool";
@@ -8,6 +14,7 @@ export interface TabMenuSource {
   readonly paneId: string;
   readonly tabIds: readonly string[];
   readonly link: string | null;
+  readonly selectedIds: readonly string[];
 }
 
 export function tabMenuItems(source: TabMenuSource): ContextMenuItem<TabMenuAction>[] {
@@ -25,9 +32,11 @@ export function tabMenuItems(source: TabMenuSource): ContextMenuItem<TabMenuActi
       icon: "link",
       separatorBefore: items.length > 0,
     });
+  const closesSelection =
+    source.selectedIds.length > 1 && source.selectedIds.includes(source.tabId);
   items.push({
-    id: "close",
-    label: "Close",
+    id: closesSelection ? "close-selected" : "close",
+    label: closesSelection ? "Close selected tabs" : "Close",
     icon: "x",
     separatorBefore: items.length > 0 && !source.link,
   });

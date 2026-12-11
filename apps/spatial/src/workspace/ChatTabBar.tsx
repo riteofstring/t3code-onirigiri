@@ -16,6 +16,7 @@ export const ChatTabBar = memo(function ChatTabBar({
   onClose,
   onDragStart,
   onMenu,
+  focused,
 }: {
   group: ChatTabGroup;
   paneId: string;
@@ -23,6 +24,7 @@ export const ChatTabBar = memo(function ChatTabBar({
   onClose: (paneId: string) => void;
   onDragStart: (source: TabDragSource, event: React.PointerEvent<HTMLElement>) => void;
   onMenu: (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => void;
+  focused: boolean;
 }) {
   const threads = useThreadShells();
   const tabs = useMemo(() => {
@@ -41,7 +43,8 @@ export const ChatTabBar = memo(function ChatTabBar({
       activeId={paneId}
       onSelect={onSelect}
       onClose={onClose}
-      onMenu={(id, event) => {
+      focused={focused}
+      onMenu={(id, event, selectedIds) => {
         const thread = tabs.find((tab) => tab.id === id)?.thread;
         onMenu(
           {
@@ -50,6 +53,7 @@ export const ChatTabBar = memo(function ChatTabBar({
             paneId,
             tabIds: tabs.map((tab) => tab.id),
             link: thread ? threadLink(thread.environmentId, thread.id, isElectron) : null,
+            selectedIds,
           },
           event,
         );

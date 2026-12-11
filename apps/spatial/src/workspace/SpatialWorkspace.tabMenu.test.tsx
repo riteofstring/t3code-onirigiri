@@ -22,6 +22,7 @@ const fixture = vi.hoisted(() => ({
   confirm: vi.fn(),
   menu: vi.fn(),
   layouts: [] as unknown[],
+  selected: [] as string[],
 }));
 
 vi.mock("@tanstack/react-router", () => {
@@ -125,14 +126,20 @@ vi.mock("./ToolPaneView", () => ({
     tabs,
   }: {
     pane: ToolPane;
-    tabs?: { menu?: (surfaceId: string, event: React.MouseEvent<HTMLElement>) => void };
+    tabs?: {
+      menu?: (
+        surfaceId: string,
+        event: React.MouseEvent<HTMLElement>,
+        selectedIds: readonly string[],
+      ) => void;
+    };
   }) => (
     <section aria-label="Tool pane" data-pane={pane.paneId}>
       {toolPaneSurfaces(pane).map((surface) => (
         <span
           key={surface.id}
           data-tab={surface.id}
-          onContextMenu={(event) => tabs?.menu?.(surface.id, event)}
+          onContextMenu={(event) => tabs?.menu?.(surface.id, event, fixture.selected)}
         >
           {surface.id}
         </span>
@@ -220,6 +227,7 @@ beforeEach(() => {
   stubWorkspaceFrames();
   fixture.menu.mockReset();
   fixture.layouts.length = 0;
+  fixture.selected = [];
   localStorage.clear();
   localStorage.setItem(
     storageKey,
@@ -286,4 +294,17 @@ it("moves a tab to a new column right after its pane", async () => {
   const panes = stored();
   expect(panes[1]!.surface).toEqual(tabs[0]);
   expect(columns()).toEqual([["thread:e:owner"], ["tool-group"], [panes[1]!.paneId]]);
+});
+
+it("closes every selected tab when the menu opens on one of them", async () => {
+  fixture.selected = ["diff", "lineage"];
+  await mount();
+  await openMenu("lineage", null);
+  expect(fixture.menu.mock.calls[0]![0].map((item: { id: string }) => item.id)).toContain(
+    "close-selected",
+  );
+  await openMenu("lineage", "close-selected");
+  expect(stored()).toEqual([{ ...owner, paneId: "tool-group", kind: "surface", surface: tabs[1] }]);
+  await openMenu("files", null);
+  expect(fixture.menu.mock.calls[2]![0].map((item: { id: string }) => item.id)).toEqual(["close"]);
 });

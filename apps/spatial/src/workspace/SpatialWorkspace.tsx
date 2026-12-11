@@ -1502,6 +1502,9 @@ function SpatialWorkspaceView({
         case "close":
           close(source.tabId);
           return;
+        case "close-selected":
+          for (const tabId of source.selectedIds) close(tabId);
+          return;
         case "close-others":
           if (source.kind === "chat") focusSurfacePane(source.tabId);
           else toolController.selectTab(source.paneId, source.tabId);
@@ -1699,6 +1702,7 @@ function SpatialWorkspaceView({
               onClose={closeChatTab}
               onDragStart={startTabDrag}
               onMenu={openTabMenu}
+              focused={state.focused}
             />
           ) : null}
           <div key="content" className="min-h-0 flex-1">
@@ -1785,7 +1789,7 @@ function SpatialWorkspaceView({
                 tabs={{
                   select: (surfaceId) => toolController.selectTab(tool.paneId, surfaceId),
                   close: (surfaceId) => toolController.closeTab(tool.paneId, surfaceId),
-                  menu: (surfaceId, event) =>
+                  menu: (surfaceId, event, selectedIds) =>
                     void openTabMenu(
                       {
                         kind: "tool",
@@ -1793,6 +1797,7 @@ function SpatialWorkspaceView({
                         paneId: tool.paneId,
                         tabIds: toolPaneSurfaces(tool).map((surface) => surface.id),
                         link: null,
+                        selectedIds,
                       },
                       event,
                     ),

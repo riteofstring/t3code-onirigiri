@@ -1,6 +1,14 @@
 import { openContextMenuFromKeyboard } from "@t3tools/web/src/contextMenuSource";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import {
+  extendTabs,
+  isTabToggleClick,
+  liveTabSelection,
+  toggleTab,
+  type TabSelection,
+} from "./tabSelection";
+
 export interface WorkspaceTab {
   readonly id: string;
   readonly title: string;
@@ -16,7 +24,10 @@ export interface WorkspaceTabStripProps {
   readonly onSelect: (id: string) => void;
   readonly onClose: (id: string) => void;
   readonly onDragStart?: ((id: string, event: React.PointerEvent<HTMLElement>) => void) | undefined;
-  readonly onMenu?: ((id: string, event: React.MouseEvent<HTMLElement>) => void) | undefined;
+  readonly onMenu?:
+    | ((id: string, event: React.MouseEvent<HTMLElement>, selectedIds: readonly string[]) => void)
+    | undefined;
+  readonly focused?: boolean | undefined;
 }
 
 const JOIN_MOTION_MS = 150;
@@ -32,11 +43,17 @@ export function WorkspaceTabStrip({
   onClose,
   onDragStart,
   onMenu,
+  focused = true,
 }: WorkspaceTabStripProps) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const [join, setJoin] = useState<{ x: number; width: number; animate: boolean } | null>(null);
   const shownRef = useRef<string | null>(null);
   const [overflow, setOverflow] = useState({ start: false, end: false });
+  const [selection, setSelection] = useState<TabSelection | null>(null);
+  const tabIds = tabs.map((tab) => tab.id);
+  const picked = focused ? liveTabSelection(selection, tabIds, activeId) : null;
+  if (selection && !picked) setSelection(null);
+  const pickedIds = picked ? tabIds.filter((id) => picked.ids.has(id)) : [];
 
   useLayoutEffect(() => {
     const strip = stripRef.current;
@@ -132,6 +149,7 @@ export function WorkspaceTabStrip({
         ) : null}
         {tabs.map((tab) => {
           const selected = tab.id === activeId;
+          const isPicked = picked?.ids.has(tab.id) === true;
           return (
             <div
               key={tab.id}
@@ -140,11 +158,21 @@ export function WorkspaceTabStrip({
               tabIndex={selected ? 0 : -1}
               title={tab.tooltip ?? tab.title}
               data-spatial-tab-id={tab.id}
-              className="group/tab relative inline-flex h-7 max-w-80 min-w-0 shrink-0 cursor-default items-center gap-1.5 rounded-lg pr-1 pl-2.5 text-[13px] text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:text-foreground"
+              data-picked={isPicked && !selected ? "" : undefined}
+              className="group/tab relative inline-flex h-7 max-w-80 min-w-0 shrink-0 cursor-default items-center gap-1.5 rounded-lg pr-1 pl-2.5 text-[13px] text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:text-foreground data-picked:text-foreground"
               onPointerDown={(event) => {
                 if (event.button === 0) onDragStart?.(tab.id, event);
               }}
-              onClick={() => {
+              onClick={(event) => {
+                if (event.shiftKey) {
+                  setSelection(extendTabs(picked, tabIds, activeId, tab.id));
+                  return;
+                }
+                if (isTabToggleClick(event)) {
+                  setSelection(toggleTab(picked, tabIds, activeId, tab.id));
+                  return;
+                }
+                if (selection) setSelection(null);
                 if (!selected) onSelect(tab.id);
               }}
               onMouseDown={(event) => {
@@ -159,7 +187,7 @@ export function WorkspaceTabStrip({
                 onMenu
                   ? (event) => {
                       event.preventDefault();
-                      onMenu(tab.id, event);
+                      onMenu(tab.id, event, pickedIds);
                     }
                   : undefined
               }
@@ -173,7 +201,7 @@ export function WorkspaceTabStrip({
             >
               <span
                 aria-hidden="true"
-                className="absolute inset-x-0 top-0 bottom-0 -z-0 rounded-lg opacity-0 group-hover/tab:opacity-100 group-aria-selected/tab:opacity-0 bg-foreground/[0.05]"
+                className="absolute inset-x-0 top-0 bottom-0 -z-0 rounded-lg opacity-0 group-hover/tab:opacity-100 group-aria-selected/tab:opacity-0 bg-foreground/[0.05] group-data-picked/tab:bg-foreground/[0.1] group-data-picked/tab:opacity-100"
               />
               {tab.icon ? (
                 <span className="relative flex size-3.5 shrink-0">{tab.icon}</span>
