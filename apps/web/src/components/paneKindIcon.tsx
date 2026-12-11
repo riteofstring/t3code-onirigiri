@@ -24,7 +24,7 @@ const PANE_KIND_ICONS: Readonly<Record<string, LucideIcon>> = {
   "pull-requests": PullRequestGlyph.link,
   lineage: GitFork,
   device: Smartphone,
-  "side-chat": MessagesSquare,
+  thread: MessagesSquare,
 };
 
 /** The icon the "Open a surface" list gives a pane kind; an unknown kind gets the empty-pane icon. */

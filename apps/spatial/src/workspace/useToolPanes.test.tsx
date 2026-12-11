@@ -335,11 +335,7 @@ it.each([undefined, ""])(
       navigation.openPullRequest(ref, linked);
     });
     const original = hook.toolPanes[0]!;
-    const listed = {
-      ...target,
-      host: "github.fixture.invalid",
-      ...(url === undefined ? {} : { url }),
-    };
+    const listed = { ...target, ...(url === undefined ? {} : { url }) };
     await act(() => {
       navigation.open(ref, "files");
       native.openPullRequest(ref, listed);
@@ -348,12 +344,10 @@ it.each([undefined, ""])(
 
     const nativeSurfaces = () =>
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces;
-    const pullRequestPanes = hook.toolPanes.filter((pane) => pane.surface?.kind === "pull-request");
-    expect(pullRequestPanes.map((pane) => pane.surface)).toEqual(
-      expect.arrayContaining(nativeSurfaces()),
-    );
-    expect(pullRequestPanes).toHaveLength(nativeSurfaces().length);
+    expect(hook.toolPanes.filter((pane) => pane.surface?.kind === "pull-request")).toHaveLength(1);
+    expect(focused).toHaveBeenLastCalledWith(original.paneId);
     expect(hook.toolPanes.find((pane) => pane.paneId === original.paneId)).toEqual(original);
+    expect(original.surface).toEqual(nativeSurfaces().find((s) => s.kind === "pull-request"));
 
     const updated = { ...linked, url: `${linked.url}#discussion` };
     await act(() => {

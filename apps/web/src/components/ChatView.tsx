@@ -176,7 +176,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
@@ -602,11 +601,6 @@ export default function ChatView(props: ChatViewProps) {
   const spatialHost = use(ChatViewHostContext);
   const hasSurfaceNavigation = useHasSurfaceNavigation();
   const chatViewActivity = useChatViewActivity();
-  const isActiveChatView = useSyncExternalStore(
-    chatViewActivity.subscribe,
-    chatViewActivity.isActive,
-    chatViewActivity.isActive,
-  );
   const {
     environmentId,
     threadId,
@@ -2602,7 +2596,7 @@ export default function ChatView(props: ChatViewProps) {
   useFocusComposerOnThreadOpen(
     activeThreadRef,
     workspaceLayoutElement,
-    !embedded && isActiveChatView && chatViewActivity.autofocusComposer !== false,
+    !embedded && chatViewActivity.autofocusComposer !== false,
     terminalUiState.terminalOpen,
     isCoarsePointer ? ignoreComposerFocus : focusComposerStable,
   );
