@@ -72,10 +72,11 @@ This page records constraints that span files and are easy to break without noti
   `workspaceLayout.ts`, applied with `restoreLayout`. The engine's own split shortcuts stay off: its
   `splitPane` creates panes the app does not know, which the next reconciliation would drop. A pane
   added as a split is first reconciled as a column of its own and then moved under its anchor, and
-  a draft or empty pane that is replaced in a split keeps its place in that split. The cells of a
-  split share their row's height: every pane asks the engine for a whole row, so the app sets the
-  split's heights itself and shrinks heights kept from a taller layout. Panes set no minimum
-  height, so a split fits its row.
+  a draft or empty pane that is replaced in a split keeps its place in that split. A row's height
+  is stored on its cells, because the engine's edge drag resizes a whole row. Each settled layout
+  gives every column in a row the same height, the tallest single pane's (or the default), and
+  divides it among a split's cells. A pane joining or leaving a split keeps the column's total
+  height. Panes set no minimum height, so a split fits its row.
 - A chat that replaces another in its cell, such as a tab, mounts whole in that step instead of
   being staged like a distant chat, so the cell never shows a cover between the two.
 - Tabs belong to tool panes, in `useToolPanes`. A pane's `surface` is its active tab and `tabs` lists

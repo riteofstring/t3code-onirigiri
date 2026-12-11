@@ -11,7 +11,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
   createPaneLayoutPersistence,
   cycleColumnWidth,
-  divideSplitColumns,
+  fitRows,
   pullPane,
   placePane,
   placePaneInSplit,
@@ -523,13 +523,21 @@ it("docks a pane above or below another, leaving any split it was in", () => {
   expect(dockPane(layout, "a", "a", "below")).toBe(layout);
 });
 
+const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({
+  ...layout,
+  columns: layout.columns.map((column) => ({
+    ...column,
+    cells: column.cells.map((cell) => ({ ...cell, heightPx })),
+  })),
+});
+
 it("divides a row's height among a split's cells, keeps heights that fit and shrinks ones that do not", () => {
   const split = placePaneInSplit(stripLayout(["a", "b", "c"]), "b", below("a"));
-  const fitted = divideSplitColumns(split, 1000, 10);
+  const fitted = fitRows(split, 1000, 1000, 10);
   assertOnirigiriLayout(fitted);
   expect(fitted.columns[0]!.cells.map((cell) => cell.heightPx)).toEqual([495, 495]);
   expect(fitted.columns[1]!.cells[0]!.heightPx).toBeUndefined();
-  expect(divideSplitColumns(fitted, 1000, 10)).toBe(fitted);
+  expect(fitRows(fitted, 1000, 1000, 10)).toBe(fitted);
 
   const resized = {
     ...split,
@@ -540,7 +548,7 @@ it("divides a row's height among a split's cells, keeps heights that fit and shr
     ),
   };
   expect(
-    divideSplitColumns(resized, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx),
+    fitRows(resized, 1000, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx),
   ).toEqual([690, 300]);
 
   const stale = {
@@ -551,30 +559,58 @@ it("divides a row's height among a split's cells, keeps heights that fit and shr
         : column,
     ),
   };
-  expect(
-    divideSplitColumns(stale, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx),
-  ).toEqual([495, 495]);
+  expect(fitRows(stale, 1000, 1000, 10).columns[0]!.cells.map((cell) => cell.heightPx)).toEqual([
+    495, 495,
+  ]);
 });
 
-it("gives a split's last pane back the full row when the other pane leaves", () => {
-  const split = divideSplitColumns(
-    placePaneInSplit(stripLayout(["a", "b", "c"]), "b", below("a")),
+it("fits a split to a row the user resized, whether it joins the row or is alone in it", () => {
+  const row = withRowHeight(stripLayout(["a", "b", "c"]), 500);
+  const split = fitRows(placePaneInSplit(row, "b", below("a"), 10), 1000, 1000, 10);
+  expect(split.columns[0]!.cells.map((cell) => cell.heightPx)).toEqual([245, 245]);
+  expect(split.columns[1]!.cells[0]!.heightPx).toBe(500);
+
+  const alone = withRowHeight(stripLayout(["a", "b"]), 500);
+  const stacked = placePaneInSplit(alone, "b", below("a"), 10);
+  expect(stacked.columns[0]!.cells.map((cell) => cell.heightPx)).toEqual([245, 245]);
+  expect(fitRows(stacked, 1000, 1000, 10)).toBe(stacked);
+});
+
+it("gives a split's last pane the row's height when the other pane leaves", () => {
+  const split = fitRows(
+    placePaneInSplit(stripLayout(["a", "b", "c"]), "b", below("a"), 10),
+    1000,
     1000,
     10,
   );
-  const closed = reconcilePaneLayout(layoutFor([pane("a", 0, 0), pane("c", 0, 1)]), split);
-  expect(columnsOf(closed)).toEqual([["a"], ["c"]]);
-  expect(closed.columns.map((column) => column.cells[0]!.heightPx)).toEqual([
-    undefined,
-    undefined,
-  ]);
-  const added = reconcilePaneLayout(
-    layoutFor([pane("a", 0, 0), pane("new", 0, 1), pane("c", 0, 2)]),
-    closed,
+  const closed = reconcilePaneLayout(
+    layoutFor([pane("a", 0, 0), pane("c", 0, 1)]),
+    split,
+    null,
+    10,
   );
-  expect(added.columns.every((column) => column.cells[0]!.heightPx === undefined)).toBe(true);
+  expect(columnsOf(closed)).toEqual([["a"], ["c"]]);
+  expect(
+    fitRows(closed, 1000, 1000, 10).columns.map((column) => column.cells[0]!.heightPx),
+  ).toEqual([undefined, undefined]);
 
-  const moved = replacePane(split, "c", "b");
+  const short = fitRows(
+    placePaneInSplit(withRowHeight(stripLayout(["a", "b", "c"]), 500), "b", below("a"), 10),
+    1000,
+    1000,
+    10,
+  );
+  const moved = replacePane(short, "c", "b", 10);
   expect(columnsOf(moved)).toEqual([["a"], ["b"]]);
-  expect(moved.columns[0]!.cells[0]!.heightPx).toBeUndefined();
+  expect(moved.columns.map((column) => column.cells[0]!.heightPx)).toEqual([500, 500]);
+
+  const stuck = {
+    ...stripLayout(["a", "b"]),
+  };
+  stuck.columns = stuck.columns.map((column, index) =>
+    index === 0 ? { ...column, cells: [{ ...column.cells[0]!, heightPx: 416 }] } : column,
+  );
+  expect(
+    fitRows(stuck, 1000, 1000, 10).columns.map((column) => column.cells[0]!.heightPx),
+  ).toEqual([undefined, undefined]);
 });
