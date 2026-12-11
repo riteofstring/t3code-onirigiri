@@ -693,6 +693,7 @@ function SpatialWorkspaceView({
         : panes.find((pane) => pane.surfaceKind === "draft" && !previousById.has(pane.paneId));
     if (tabHost !== null && newTab) {
       newTabHostRef.current = null;
+      pendingFocusPaneIdRef.current = newTab.paneId;
       applyChatTabs((groups) => joinChat(groups, tabHost, newTab.paneId));
       return;
     }
@@ -1401,11 +1402,14 @@ function SpatialWorkspaceView({
       if (!projectId) return;
       const host = chatTabGroupOf(chatTabs.groupsRef.current, paneId)?.activeId ?? paneId;
       newTabHostRef.current = host;
-      const draft = await newThread(scopeProjectRef(data.environmentId, projectId));
+      const draft = await newThread(scopeProjectRef(data.environmentId, projectId), {
+        fresh: true,
+      });
       if (newTabHostRef.current !== host) return;
       newTabHostRef.current = null;
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: data.environmentId, ...draft });
+      pendingFocusPaneIdRef.current = draftId;
       applyChatTabs((groups) => joinChat(groups, host, draftId));
     },
     [applyChatTabs, chatPane, chatTabs.groupsRef, newThread],
@@ -1560,9 +1564,17 @@ function SpatialWorkspaceView({
       const editing =
         target instanceof HTMLElement &&
         (target.isContentEditable || target.closest("input, textarea, select") !== null);
-      if (editing && command !== "nextTab" && command !== "previousTab") return;
+      if (editing && command !== "nextTab" && command !== "previousTab" && command !== "newChatTab")
+        return;
       if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
-      const focused = workspaceRef.current?.getSnapshot().focusedPaneId ?? null;
+      const focused =
+        (target instanceof Element
+          ? target.closest<HTMLElement>(
+              '[data-onirigiri-workspace-id="onirigiri-t3"] [data-onirigiri-slot="pane"]',
+            )?.dataset.onirigiriPaneId
+          : undefined) ??
+        workspaceRef.current?.getSnapshot().focusedPaneId ??
+        null;
       switch (command) {
         case "newPane":
           addPane();

@@ -92,6 +92,21 @@ export const DraftPane = memo(function DraftPane({
   const contentRef = useRef<HTMLDivElement>(null);
   const activity = usePaneActivity(active, liveVisible, contentRef);
   const composerRef = usePaneComposerHandle(active);
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!active || arrived.current) return;
+    arrived.current = true;
+    let frame = 0;
+    let tries = 0;
+    const takeCursor = () => {
+      const element = contentRef.current;
+      if (!element || element.contains(document.activeElement)) return;
+      if (composerRef.current) composerRef.current.focusAtEnd();
+      else if (++tries < 60) frame = requestAnimationFrame(takeCursor);
+    };
+    takeCursor();
+    return () => cancelAnimationFrame(frame);
+  }, [active, composerRef]);
   return (
     <ChatPaneControlsContext value={controls}>
       <ChatViewActivityContext value={activity}>
