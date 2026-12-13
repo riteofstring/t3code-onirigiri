@@ -191,7 +191,12 @@ function rowHeight() {
 
 async function openRows() {
   if (rowHeight()) return;
-  await act(() => host.querySelector<HTMLButtonElement>('[aria-label^="Rows:"]')!.click());
+  await act(() =>
+    host.querySelector<HTMLButtonElement>('[aria-label="Workspace controls"]')!.click(),
+  );
+  await act(() =>
+    host.querySelector<HTMLButtonElement>('[aria-label="Advanced workspace controls"]')!.click(),
+  );
 }
 
 function paneHeights() {
@@ -258,6 +263,11 @@ async function explicitRoute(threadId: string) {
 
 beforeEach(() => {
   stubWorkspaceFrames();
+  Object.defineProperty(HTMLElement.prototype, "getAnimations", {
+    configurable: true,
+    value: () => [],
+    writable: true,
+  });
   Object.assign(savedPictures.useSavedPanePictures().stageViewport, { width: 1200, height: 900 });
   vi.stubGlobal("PointerEvent", MouseEvent);
   vi.stubGlobal("matchMedia", () => ({
@@ -305,6 +315,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
+  Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
   localStorage.clear();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -405,6 +416,11 @@ it.each([true, false])(
     const store = fixture.lifecycle!;
     await exerciseLifecycle(store);
     await changeHeight("420");
+    await act(() =>
+      document
+        .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')!
+        .click(),
+    );
     expect(fixture.lifecycle).toBe(store);
     await render("right", true);
     expect(fixture.lifecycle).toBe(store);

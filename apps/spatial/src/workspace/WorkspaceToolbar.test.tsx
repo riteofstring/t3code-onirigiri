@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import { WorkspaceTooltips } from "./WorkspaceTooltips";
-import { useWorkspacePreferences } from "./useWorkspacePreferences";
+import { useLayoutModePreference, useWorkspacePreferences } from "./useWorkspacePreferences";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -14,11 +14,13 @@ let root: Root;
 function Workspace() {
   const [preferences, update] = useWorkspacePreferences();
   const [maximum, setMaximum] = useState(880);
-  const [layoutMode, setLayoutMode] = useState<"strip" | "rows">("rows");
+  const layout = useLayoutModePreference();
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
   return (
     <WorkspaceTooltips>
       <WorkspaceToolbar
+        key={layout.activeMode}
+        {...layout}
         focusAnchor="center"
         onToggleAnchor={() => {}}
         controlsRef={setControls}
@@ -28,12 +30,10 @@ function Workspace() {
         maxRowHeight={maximum}
         maxColumnWidth={900}
         onPreferencesChange={update}
-        layoutMode={layoutMode}
-        onLayoutModeChange={setLayoutMode}
       />
       {controls && createPortal(<button>Overview</button>, controls)}
       <output>{JSON.stringify(preferences)}</output>
-      <span data-layout-mode={layoutMode} />
+      <span data-layout-mode={layout.activeMode} />
       <button>Outside</button>
       <button onClick={() => setMaximum(640)}>Shorter view</button>
       <button onClick={() => setMaximum(1000)}>Taller view</button>
@@ -44,7 +44,7 @@ function Workspace() {
 }
 
 function button(label: string) {
-  const result = [...host.querySelectorAll("button")].find(
+  const result = [...document.querySelectorAll<HTMLElement>('button,[role="switch"]')].find(
     (element) => (element.getAttribute("aria-label") ?? element.textContent) === label,
   );
   if (!result) throw new Error(`Missing button: ${label}`);
@@ -55,12 +55,8 @@ function settings() {
   return JSON.parse(host.querySelector("output")!.textContent!);
 }
 
-async function control(label: string, popover: "Rows" | "Columns") {
-  const selector = `input[aria-label="${label}"]`;
-  if (!document.querySelector(selector)) {
-    await act(() => host.querySelector<HTMLButtonElement>(`[aria-label^="${popover}:"]`)!.click());
-  }
-  return document.querySelector<HTMLInputElement>(selector)!;
+function control(label: string) {
+  return document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
 }
 
 function rowHeight() {
@@ -76,7 +72,7 @@ async function click(label: string) {
 }
 
 async function typeHeight(value: string) {
-  const input = await control("Row height in pixels", "Rows");
+  const input = control("Row height in pixels");
   await act(() => {
     input.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -119,7 +115,7 @@ afterEach(async () => {
 it("sets a maximum column width that stays at least the minimum and turns off at 0", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  const maximum = await control("Maximum column width in pixels", "Columns");
+  const maximum = control("Maximum column width in pixels");
   const enter = async (value: string) => {
     await act(() => {
       maximum.focus();
@@ -158,15 +154,8 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
   });
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await act(() => host.querySelector<HTMLButtonElement>('[aria-label="Zoom: Auto"]')!.click());
-  await act(() => {
-    const option = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
-      (element) => element.textContent === "Near",
-    )!;
-    option.click();
-  });
-  expect(document.querySelector('[aria-label="Overview zoom"]')).toBeNull();
-  expect(button("Zoom: Near")).toBeTruthy();
+  await click("Near");
+  expect(button("Near").getAttribute("aria-pressed")).toBe("true");
   await typeHeight("384");
   expect(settings()).toEqual({
     overviewZoom: "near",
@@ -241,56 +230,68 @@ it("bounds the slider to the view while preserving fixed heights across resizing
   await typeHeight("720");
   expect(settings().rowHeight).toBe(720);
   await click("Shorter view");
-  await control("Row height in pixels", "Rows");
   expect(rowHeight().max).toBe("640");
   expect(rowHeight().value).toBe("640");
   expect(settings().rowHeight).toBe(720);
   await click("Taller view");
-  await control("Row height in pixels", "Rows");
   expect(rowHeight().value).toBe("720");
   await typeHeight("1000");
   expect(settings().rowHeight).toBe("viewport");
   await click("Shorter view");
-  await control("Row height in pixels", "Rows");
   expect(rowHeight().value).toBe("640");
   await click("Tiny view");
-  await control("Row height in pixels", "Rows");
   expect(rowHeight().min).toBe("60");
   expect(rowHeight().max).toBe("60");
   expect(rowHeight().disabled).toBe(true);
 });
 
-it("Escape closes the size popover, then Advanced, without undoing an applied height", async () => {
+it("opens a dialog that outlives the toolbar and keeps applied values on Escape", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Workspace settings");
+  expect(button("Workspace controls").getAttribute("aria-expanded")).toBe("false");
   await typeHeight("420");
   await key(rowHeight(), "Escape");
-  expect(document.querySelector('input[aria-label="Row height in pixels"]')).toBeNull();
-  expect(button("Rows: 420px")).toBeTruthy();
-  expect(settings().rowHeight).toBe(420);
-  await act(() => button("Rows: 420px").focus());
-  expect((await key(button("Rows: 420px"), "Escape")).defaultPrevented).toBe(true);
-  expect(document.activeElement).toBe(button("Advanced workspace controls"));
   expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("false");
-  await key(button("Advanced workspace controls"), "Escape");
-  expect(document.activeElement).toBe(button("Workspace controls"));
+  expect(settings().rowHeight).toBe(420);
 });
 
-it("handles Escape from portalled controls and remembers Advanced after hiding", async () => {
+it("handles Escape from portalled controls", async () => {
   await click("Workspace controls");
   await act(() => button("Overview").focus());
   expect((await key(button("Overview"), "Escape")).defaultPrevented).toBe(true);
   expect(document.activeElement).toBe(button("Workspace controls"));
+});
+
+it("starts Groups in rows, remembers columns and switches back to project rows", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await act(() => button("Outside").focus());
-  expect(button("Workspace controls").getAttribute("aria-expanded")).toBe("false");
+  const dialog = document.querySelector('[role="dialog"]');
+  await click("Groups");
+  expect(document.activeElement).toBe(button("Groups"));
+  expect(button("Rows").getAttribute("aria-pressed")).toBe("true");
+  await click("Columns");
+  expect(document.activeElement).toBe(button("Columns"));
+  expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+  await click("Close");
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("group-columns");
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
   await click("Workspace controls");
-  expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("true");
   await click("Advanced workspace controls");
-  await act(() => button("Outside").focus());
-  await click("Workspace controls");
-  expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("false");
+  expect(button("Columns").getAttribute("aria-pressed")).toBe("true");
+  await click("Projects");
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("rows");
+  expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
+  await click("Groups");
+  expect(button("Columns").getAttribute("aria-pressed")).toBe("true");
+  await click("Close");
+  await click("Switch to strip layout");
+  await click("Switch to 2D layout");
+  expect(host.querySelector("[data-layout-mode]")?.getAttribute("data-layout-mode")).toBe(
+    "group-columns",
+  );
 });
 
 it("opens on mouse hover while touch opens by click and outside press dismisses", async () => {
@@ -308,10 +309,9 @@ it("opens on mouse hover while touch opens by click and outside press dismisses"
   expect(button("Workspace controls").getAttribute("aria-expanded")).toBe("false");
 });
 
-it("allows brief mouse detours and keeps Advanced expanded when the toolbar returns", async () => {
+it("allows brief mouse detours before hiding the toolbar", async () => {
   vi.useFakeTimers();
   await pointer("pointerenter");
-  await act(() => button("Advanced workspace controls").click());
   await pointer("pointerleave");
   await act(() => vi.advanceTimersByTime(400));
   expect(button("Workspace controls").getAttribute("aria-expanded")).toBe("true");
@@ -321,8 +321,6 @@ it("allows brief mouse detours and keeps Advanced expanded when the toolbar retu
   await pointer("pointerleave");
   await act(() => vi.advanceTimersByTime(600));
   expect(button("Workspace controls").getAttribute("aria-expanded")).toBe("false");
-  await pointer("pointerenter");
-  expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("true");
 });
 
 it("keeps hovered controls available when a terminal takes focus, including during the grace period", async () => {
@@ -358,7 +356,7 @@ it("keeps settings usable when storage cannot be written", async () => {
 it("sets a 2D maximum row height that stays at least the minimum, turns off at 0 and hides in strip mode", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  const maximum = await control("Maximum row height in pixels", "Rows");
+  const maximum = control("Maximum row height in pixels");
   const enter = async (value: string) => {
     await act(() => {
       maximum.focus();
@@ -375,11 +373,10 @@ it("sets a 2D maximum row height that stays at least the minimum, turns off at 0
   expect(await enter("100")).toBe(300);
   expect(await enter("0")).toBe(0);
   expect(maximum.value).toBe("0");
-  await click("Switch to strip layout");
-  await control("Maximum row height in pixels", "Rows");
+  await click("Strip");
   expect(document.querySelector('[aria-label="Maximum row height in pixels"]')).toBeNull();
-  await click("Switch to 2D layout");
-  expect(await control("Maximum row height in pixels", "Rows")).not.toBeNull();
+  await click("Projects");
+  expect(control("Maximum row height in pixels")).not.toBeNull();
 });
 
 it("uses safe defaults for malformed saved preferences", async () => {
@@ -412,15 +409,15 @@ it("shows the navigation bar by default and toggles it from the hover bar", asyn
   expect(settings().navigationBar).toBe(true);
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await click("Hide navigation bar");
+  await click("Show navigation bar");
   expect(settings().navigationBar).toBe(false);
-  expect(button("Show navigation bar").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Show navigation bar").getAttribute("aria-checked")).toBe("false");
   expect(
     JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!).navigationBar,
   ).toBe(false);
   await click("Show navigation bar");
   expect(settings().navigationBar).toBe(true);
-  expect(button("Hide navigation bar").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Show navigation bar").getAttribute("aria-checked")).toBe("true");
 });
 
 it("hides the grid by default and toggles it and focus on click from the hover bar", async () => {
@@ -432,13 +429,15 @@ it("hides the grid by default and toggles it and focus on click from the hover b
   await click("Advanced workspace controls");
   await click("Focus pane on click");
   expect(settings().focusOnClick).toBe(true);
-  expect(button("Keep focus on click").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Focus pane on click").getAttribute("aria-checked")).toBe("true");
   expect(JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!)).toMatchObject({
     showGrid: true,
     focusOnClick: true,
   });
+  await click("Focus pane on click");
+  await click("Close");
+  await click("Workspace controls");
   await click("Hide grid");
-  await click("Keep focus on click");
   expect(settings()).toMatchObject({ showGrid: false, focusOnClick: false });
 });
 
@@ -446,7 +445,7 @@ it("sets every column's width from 442 pixels up to half the view width, and dou
   expect(settings().columnWidth).toBe(840);
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  const slider = await control("Column width in pixels", "Columns");
+  const slider = control("Column width in pixels");
   expect([slider.min, slider.max, slider.value]).toEqual(["442", "900", "840"]);
   await act(() => {
     slider.focus();
@@ -504,7 +503,10 @@ it("switches pane pictures off for the next load and reloads", async () => {
   vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload });
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Pane pictures").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Pane pictures").getAttribute("aria-checked")).toBe("true");
+  expect(
+    document.getElementById(button("Pane pictures").getAttribute("aria-describedby")!)?.textContent,
+  ).toContain("reloads the app");
   await click("Pane pictures");
   expect(localStorage.getItem("onirigiri-t3:pane-pictures")).toBe("off");
   expect(reload).toHaveBeenCalledOnce();
@@ -513,14 +515,13 @@ it("switches pane pictures off for the next load and reloads", async () => {
   await act(() => root.render(<Workspace />));
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Pane pictures").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Pane pictures").getAttribute("aria-checked")).toBe("false");
 });
 
 it("turns tabs, terminals below their chat and recent chats on and off, and remembers them", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  const toggle = (label: string) =>
-    act(() => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click());
+  const toggle = click;
   await toggle("Open tools as tabs");
   await toggle("Open terminals below their chat");
   await toggle("Keep recent chats loaded");
@@ -534,15 +535,13 @@ it("turns tabs, terminals below their chat and recent chats on and off, and reme
     terminalBelow: true,
     keepRecentChats: true,
   });
-  expect(
-    host.querySelector('[aria-label="Keep recent chats loaded"]')!.getAttribute("aria-pressed"),
-  ).toBe("true");
+  expect(button("Keep recent chats loaded").getAttribute("aria-checked")).toBe("true");
 });
 
 it("saves whether a pane's maximize button maximizes that pane alone", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Maximize one pane").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Maximize one pane").getAttribute("aria-checked")).toBe("false");
   await click("Maximize one pane");
   expect(settings().maximizeOnePane).toBe(true);
   expect(

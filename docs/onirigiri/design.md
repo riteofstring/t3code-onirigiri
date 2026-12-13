@@ -5,7 +5,7 @@ workspace of thread panes and the tool panes users add beside them. The standalo
 `onirigiri-t3-adapter` owns `@riteofstring/onirigiri-t3` and its pure row reconciliation; its README
 states those rules. The adapter keeps saved row order; `useWorkspacePanes` then orders rows by the
 sidebar's project order, so the sidebar decides row order and the saved layout decides the panes
-within each row. The spatial package compiles its unchanged TypeScript source exports directly into
+within each row in Projects mode. The spatial package compiles its unchanged TypeScript source exports directly into
 the application bundle. T3 retains ownership of selectors, persistence, routes and pane lifecycle.
 This page records constraints that span files and are easy to break without noticing.
 
@@ -95,6 +95,11 @@ This page records constraints that span files and are easy to break without noti
   elements. The top 48 px of a pane adds the tab there; the rest of the pane docks it on the
   nearest side through `dockPane`. A dragged chat tab leaves its group; a dragged tool tab moves
   between side panes of one chat, or into a new one, through `transferTab`.
+- Groups mode uses T3 thread group IDs across projects and environments. Names are labels only.
+  Drafts use their pending group, tools follow their thread, and ungrouped panes come last.
+  Group membership takes priority over a saved position in another group. For group columns the
+  bridge swaps row and column coordinates during reconciliation, keeping the engine's spatial axes
+  and pane identities intact. Changes to thread activity alone must not rearrange an open group.
 - Each layout mode keeps its own saved layout and switching remounts the workspace. A stored mode wins
   over `?layout=`. Persisted state uses the `onirigiri-t3:*` local storage keys and the
   `onirigiri-t3-pane-pictures` database; renaming either drops users' saved state.
@@ -337,9 +342,11 @@ app keeps one routed thread.
   40 px; touch keeps 52 px.
 - Over a bottom bar, the open Onirigiri control drops its border and takes the bar's
   color: the card on the desktop navigation bar, the workspace grey on the compact bar. Its buttons
-  then read as part of the bar, while it still covers the bar controls it slides over when the
-  advanced settings are open or the screen is narrow. Its transparent 1 px border stays unpainted,
+  then read as part of the bar and cover controls they slide over on narrow screens. Its transparent 1 px border stays unpainted,
   so the bar's top line shows where a 40 px bar and the control share an edge.
+- Advanced settings use the T3 dialog portal outside the hover controls. The active layout stays
+  mounted until the dialog closes so switching direction preserves focus. The toolbar remembers
+  the last grid layout and the dialog remembers the last group direction independently.
 - The full-screen toggle never animates live content. Animating pane width and height made every
   warm chat lay out on each frame, which stalled frames for 300 to 500 ms on a 2560 px stage.
   `useFullScreenTransition` fades the whole engine workspace out, swaps the layout while it is

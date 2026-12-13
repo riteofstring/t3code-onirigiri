@@ -5,7 +5,7 @@ import {
   type LiveWorkspace,
   type WorkspaceLayout,
 } from "@riteofstring/onirigiri-t3";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/contracts";
 import type { DraftId } from "@t3tools/web/src/composerDraftStore";
 import { useMemo, useState } from "react";
 
@@ -37,12 +37,16 @@ export interface ThreadPaneData {
 
 export interface WorkspaceDraft {
   readonly draftId: DraftId;
+  readonly group?: ThreadGroup | null;
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly threadId: ThreadId;
 }
 
-export type WorkspaceLayoutMode = "rows" | "strip";
+export type WorkspaceLayoutMode = "rows" | "strip" | "group-rows" | "group-columns";
+
+const UNGROUPED = "ungrouped";
+const groupKey = (group?: ThreadGroup | null) => (group ? `group:${group.id}` : UNGROUPED);
 
 export function draftPaneId(draft: { environmentId: string; threadId: string }) {
   return threadPaneId(draft.environmentId, draft.threadId);
@@ -102,6 +106,7 @@ export function useWorkspacePanes(
   const threads = useThreadShells();
   const projects = useProjects();
   const groups = useSidebarProjectGroups();
+  const grouped = layoutMode === "group-rows" || layoutMode === "group-columns";
 
   const live = useMemo((): LiveWorkspace | null => {
     if (!bootstrapped || !catalogRegistered) return null;
@@ -112,24 +117,29 @@ export function useWorkspacePanes(
         ),
       ),
     );
-    return {
-      projects: groups.map((group) => ({ id: group.projectKey })),
-      threads: threads
-        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .flatMap((thread) => {
-          const projectId = groupByProject.get(scopedKey(thread.environmentId, thread.projectId));
-          return projectId
-            ? [
-                {
-                  id: scopedKey(thread.environmentId, thread.id),
-                  projectId,
-                  archived: thread.archivedAt !== null,
-                },
-              ]
-            : [];
-        }),
-    };
-  }, [bootstrapped, catalogRegistered, groups, threads]);
+    const liveThreads = threads
+      .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .flatMap((thread) => {
+        const projectId = groupByProject.get(scopedKey(thread.environmentId, thread.projectId));
+        return projectId
+          ? [
+              {
+                id: scopedKey(thread.environmentId, thread.id),
+                projectId: grouped ? groupKey(thread.group) : projectId,
+                archived: thread.archivedAt !== null,
+              },
+            ]
+          : [];
+      });
+    const lanes = grouped
+      ? [
+          ...new Set(
+            liveThreads.filter((thread) => !thread.archived).map((thread) => thread.projectId),
+          ),
+        ]
+      : groups.map((group) => group.projectKey);
+    return { projects: lanes.map((id) => ({ id })), threads: liveThreads };
+  }, [bootstrapped, catalogRegistered, grouped, groups, threads]);
 
   const liveKey = useMemo(() => (live ? JSON.stringify(live) : null), [live]);
   const [arrangement, setArrangement] = useState<{
@@ -147,10 +157,12 @@ export function useWorkspacePanes(
     if (!arrangement.layout) return null;
     const groupOrder = new Map(groups.map((group, index) => [group.projectKey, index]));
     const layout = {
-      rows: arrangement.layout.rows.toSorted(
-        (a, b) =>
-          (groupOrder.get(a.projectId) ?? Infinity) - (groupOrder.get(b.projectId) ?? Infinity),
-      ),
+      rows: grouped
+        ? arrangement.layout.rows
+        : arrangement.layout.rows.toSorted(
+            (a, b) =>
+              (groupOrder.get(a.projectId) ?? Infinity) - (groupOrder.get(b.projectId) ?? Infinity),
+          ),
     };
     const threadByKey = new Map(
       threads.map((thread) => [scopedKey(thread.environmentId, thread.id), thread]),
@@ -164,35 +176,18 @@ export function useWorkspacePanes(
       const key = scopedKey(tool.environmentId, tool.threadId);
       toolPanesByThread.set(key, [...(toolPanesByThread.get(key) ?? []), tool]);
     }
-    const draftPanes = new Map<string, OnirigiriPaneDefinition[]>();
+    const draftPanes = draftsByRow(drafts, grouped, groups, titleByGroup);
     const draftPaneIds = new Set(drafts.map((draft) => draftPaneId(draft)));
-    for (const draft of drafts) {
-      const projectKey =
-        groups.find((group) =>
-          group.memberProjectRefs.some(
-            (ref) => ref.environmentId === draft.environmentId && ref.projectId === draft.projectId,
-          ),
-        )?.projectKey ?? `draft-project:${draft.environmentId}:${draft.projectId}`;
-      const paneId = draftPaneId(draft);
-      draftPanes.set(projectKey, [
-        ...(draftPanes.get(projectKey) ?? []),
-        {
-          paneId,
-          surfaceId: `surface:${paneId}`,
-          surfaceKind: "draft",
-          title: "New thread",
-          subtitle: titleByGroup.get(projectKey) ?? "",
-          data: draft,
-        },
-      ]);
-    }
     const rowProjects = new Set(layout.rows.map((row) => row.projectId));
-    const rows = [
+    const ordered = [
       ...layout.rows,
       ...[...draftPanes.keys()]
         .filter((projectId) => !rowProjects.has(projectId))
         .map((projectId) => ({ projectId, panes: [] })),
-    ]
+    ];
+    if (grouped)
+      ordered.sort((a, b) => Number(a.projectId === UNGROUPED) - Number(b.projectId === UNGROUPED));
+    const rows = ordered
       .map((row) => [
         ...(draftPanes.get(row.projectId) ?? []),
         ...row.panes.flatMap((pane) => {
@@ -206,7 +201,9 @@ export function useWorkspacePanes(
             surfaceId: `surface:${paneId}`,
             surfaceKind: "thread",
             title: thread.title,
-            subtitle: titleByGroup.get(row.projectId) ?? "",
+            subtitle: grouped
+              ? (thread.group?.name ?? "Ungrouped")
+              : (titleByGroup.get(row.projectId) ?? ""),
             data,
           };
           const added = toolPanesByThread.get(pane.threadId) ?? [];
@@ -230,19 +227,57 @@ export function useWorkspacePanes(
       .filter((row) => row.length > 0);
     const planes = layoutMode === "strip" ? [rows.flat()] : rows;
     const panes = planes.flatMap((plane, planeIndex) =>
-      plane.map((pane, slotIndex) => ({ ...pane, planeIndex, slotIndex })),
+      plane.map((pane, slotIndex) =>
+        layoutMode === "group-columns"
+          ? { ...pane, planeIndex: slotIndex, slotIndex: planeIndex }
+          : { ...pane, planeIndex, slotIndex },
+      ),
     );
     return panes;
   }, [
     arrangement.layout,
     dismissedPaneIds,
     drafts,
+    grouped,
     groups,
     layoutMode,
     projects,
     threads,
     toolPanes,
   ]);
+}
+
+function draftsByRow(
+  drafts: readonly WorkspaceDraft[],
+  grouped: boolean,
+  groups: ReturnType<typeof useSidebarProjectGroups>,
+  titleByGroup: ReadonlyMap<string, string>,
+) {
+  const draftPanes = new Map<string, OnirigiriPaneDefinition[]>();
+  for (const draft of drafts) {
+    const projectKey = grouped
+      ? groupKey(draft.group)
+      : (groups.find((group) =>
+          group.memberProjectRefs.some(
+            (ref) => ref.environmentId === draft.environmentId && ref.projectId === draft.projectId,
+          ),
+        )?.projectKey ?? `draft-project:${draft.environmentId}:${draft.projectId}`);
+    const paneId = draftPaneId(draft);
+    draftPanes.set(projectKey, [
+      ...(draftPanes.get(projectKey) ?? []),
+      {
+        paneId,
+        surfaceId: `surface:${paneId}`,
+        surfaceKind: "draft",
+        title: "New thread",
+        subtitle: grouped
+          ? (draft.group?.name ?? "Ungrouped")
+          : (titleByGroup.get(projectKey) ?? ""),
+        data: draft,
+      },
+    ]);
+  }
+  return draftPanes;
 }
 
 const TOOL_TITLES: Record<ToolPane["kind"], string> = {

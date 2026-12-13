@@ -75,9 +75,17 @@ For hot reload while editing, replace the `preview` command with
 
 ## Using the workspace
 
-The controls at the bottom right switch between the two-dimensional layout and a single strip, open
-the overview, show the minimap and set row height and column width. The keyboard button in the
-advanced controls lists every shortcut. The main ones (Option on macOS, Alt elsewhere):
+Open **Workspace controls** at the bottom right, then **Advanced workspace controls**.
+Under **Layout**, choose **Projects** for one row per project, **Strip** for one horizontal row,
+or **Groups** to arrange chats by T3 thread group.
+
+**Groups** starts with one row per group. Choose **Columns** to move left and right between groups
+and up and down within a group. Ungrouped chats come last. If you only see one group, check
+**Settings → Labs → Thread groups** and assign chats to groups in the sidebar.
+Close the dialog to apply the layout. The browser remembers each layout separately.
+
+The same dialog has pane sizes, overview zoom and **Keyboard shortcuts**. The main shortcuts use
+Option on macOS and Alt elsewhere.
 
 | Keys                      | Action                                                     |
 | ------------------------- | ---------------------------------------------------------- |
@@ -112,7 +120,7 @@ Tabs of either kind can be dragged. Click a tab to show it, or middle-click to c
 on the top bar of another pane to add it there (tool tabs join side panes of the same chat), or on
 a pane's top or bottom half to split that pane's column with it. Escape cancels a drag.
 
-Three options in the advanced controls change where things open:
+These workspace settings control tools and chat loading.
 
 - **Open tools as tabs** (on by default). Files, diffs and pull requests open as tabs in their chat's
   side pane instead of a pane each. A diff the agent opens on its own is added behind the tab you

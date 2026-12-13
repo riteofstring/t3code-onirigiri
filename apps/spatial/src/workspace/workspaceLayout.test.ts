@@ -630,3 +630,72 @@ it("gives a split's last pane the row's height when the other pane leaves", () =
     [undefined, undefined],
   );
 });
+
+it.each(["group-rows", "group-columns"] as const)(
+  "moves chats to their new group and preserves selection in %s",
+  (mode) => {
+    const make = (groups: string[][]) => {
+      const panes = groups.flatMap((group, i) =>
+        group.map((name, j) => (mode === "group-columns" ? pane(name, j, i) : pane(name, i, j))),
+      );
+      const { scene, cursor } = createWorkspaceScene({ gridAxes: "spatial", panes });
+      return serializeWorkspaceLayout(scene, cursor);
+    };
+    const original = make([["a", "b"], ["c"]]);
+    const fresh = make([["a"], ["c", "b"], ["d"]]);
+    const layout = reconcilePaneLayout(fresh, original, "b", 0, mode);
+    assertOnirigiriLayout(layout);
+    const positions = (value: typeof layout) =>
+      threadLayoutPositions(value).sort((a, b) => a.paneId.localeCompare(b.paneId));
+    expect(positions(layout)).toEqual(positions(fresh));
+    expect(layout.cursor).toEqual({ column: 1, row: 1, split: 0 });
+  },
+);
+
+it.each(["group-rows", "group-columns"] as const)(
+  "preserves split cells when an earlier group disappears in %s",
+  (mode) => {
+    const at = (name: string, group: number, pos: number) =>
+      mode === "group-rows" ? pane(name, group, pos) : pane(name, pos, group);
+    const before = layoutFor([
+      at("removed", 0, 0),
+      { ...at("first", 1, 0), columnId: "stack", weight: 1 },
+      { ...at("second", 1, 0), columnId: "stack", weight: 3 },
+      at("third", 1, 1),
+      at("last", 2, 0),
+    ]);
+    const fresh = layoutFor([
+      at("first", 0, 0),
+      at("second", 0, 1),
+      at("third", 0, 2),
+      at("last", 1, 0),
+    ]);
+    const restored = reconcilePaneLayout(fresh, before, "second", 0, mode);
+    assertOnirigiriLayout(restored);
+    expect(restored.columns[0]?.cells).toEqual(
+      before.columns.find((col) => col.columnId === "stack")?.cells,
+    );
+    expect(restored.cursor).toEqual({ row: 0, column: 0, split: 1 });
+    expect(restored.columns.map((col) => [col.planeIndex, col.slotIndex, col.index])).toEqual([
+      [0, 0, 0],
+      [0, 1, 1],
+      [1, 0, 2],
+    ]);
+  },
+);
+
+it("keeps a split when two groups merge into the same slot", () => {
+  const before = layoutFor([
+    pane("joining", 0, 0),
+    { ...pane("a", 1, 0), columnId: "a-b" },
+    { ...pane("b", 1, 0), columnId: "a-b" },
+  ]);
+  const fresh = layoutFor([pane("joining", 0, 0), pane("a", 0, 1), pane("b", 0, 2)]);
+  const after = reconcilePaneLayout(fresh, before, "b", 0, "group-rows");
+  assertOnirigiriLayout(after);
+  expect(after.columns.map((col) => col.cells.map((cell) => cell.paneId))).toEqual([
+    ["joining"],
+    ["a", "b"],
+  ]);
+  expect(after.cursor).toEqual({ row: 0, column: 1, split: 1 });
+});

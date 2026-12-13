@@ -125,7 +125,6 @@ import {
   useWorkspacePanes,
   type ThreadPaneData,
   type WorkspaceDraft,
-  type WorkspaceLayoutMode,
 } from "./useWorkspacePanes";
 import { DraftPane } from "./DraftPane";
 import { EmptySpotGrid, useEmptySpots, type EmptySpot } from "./EmptySpotPanes";
@@ -220,29 +219,22 @@ export function SpatialWorkspace({
   target: ThreadRouteTarget | null;
   active: boolean;
 }) {
-  const [layoutMode, setLayoutMode] = useLayoutModePreference();
+  const layout = useLayoutModePreference();
   return (
-    <SpatialWorkspaceView
-      key={layoutMode}
-      target={target}
-      active={active}
-      layoutMode={layoutMode}
-      onLayoutModeChange={setLayoutMode}
-    />
+    <SpatialWorkspaceView key={layout.activeMode} target={target} active={active} layout={layout} />
   );
 }
 
 function SpatialWorkspaceView({
   target,
   active,
-  layoutMode,
-  onLayoutModeChange,
+  layout: layoutSettings,
 }: {
   target: ThreadRouteTarget | null;
   active: boolean;
-  layoutMode: WorkspaceLayoutMode;
-  onLayoutModeChange: (mode: WorkspaceLayoutMode) => void;
+  layout: ReturnType<typeof useLayoutModePreference>;
 }) {
+  const layoutMode = layoutSettings.activeMode;
   const [alwaysLive] = useState(() => !panePicturesEnabled());
   const router = useRouter();
   const { controller: toolController, bindWorkspace } = useSpatialController();
@@ -295,6 +287,7 @@ function SpatialWorkspaceView({
           ? [
               {
                 draftId,
+                group: draft.group,
                 environmentId: draft.environmentId,
                 projectId: draft.projectId,
                 threadId: draft.promotedTo?.threadId ?? draft.threadId,
@@ -370,8 +363,10 @@ function SpatialWorkspaceView({
       gridAxes,
     });
     const layout = serializeWorkspaceLayout(fresh.scene, fresh.cursor);
-    return savedLayout ? reconcilePaneLayout(layout, savedLayout) : layout;
-  }, [gridAxes, initialPanes, paneDefaults, savedLayout]);
+    return savedLayout
+      ? reconcilePaneLayout(layout, savedLayout, undefined, 0, layoutMode)
+      : layout;
+  }, [gridAxes, initialPanes, layoutMode, paneDefaults, savedLayout]);
   const workspaceRef = useRef<OnirigiriWorkspaceHandle>(null);
   useEffect(() => {
     if (!active) return;
@@ -735,7 +730,18 @@ function SpatialWorkspaceView({
       return;
     }
     panesRef.current = panes;
-    if (panes.length !== previous.length || panes.some((pane) => !previousById.has(pane.paneId))) {
+    const grouped = layoutMode === "group-rows" || layoutMode === "group-columns";
+    if (
+      panes.length !== previous.length ||
+      panes.some((pane) => {
+        const before = previousById.get(pane.paneId);
+        return (
+          !before ||
+          (grouped &&
+            (before.planeIndex !== pane.planeIndex || before.slotIndex !== pane.slotIndex))
+        );
+      })
+    ) {
       const { scene } = createWorkspaceScene({
         gridAxes,
         id: WORKSPACE_ID,
@@ -799,7 +805,7 @@ function SpatialWorkspaceView({
           inserted: true,
         });
       }
-      let next = reconcilePaneLayout(layout, current, focused?.paneId, rowGap());
+      let next = reconcilePaneLayout(layout, current, focused?.paneId, rowGap(), layoutMode);
       for (const [paneId, placement] of pendingPlacementRef.current) {
         if (!panes.some((pane) => pane.paneId === paneId)) continue;
         pendingPlacementRef.current.delete(paneId);
@@ -844,7 +850,7 @@ function SpatialWorkspaceView({
       if (
         before &&
         (before.surfaceKind !== pane.surfaceKind ||
-          (pane.surfaceKind === "empty" && before.subtitle !== pane.subtitle))
+          ((grouped || pane.surfaceKind === "empty") && before.subtitle !== pane.subtitle))
       ) {
         workspace.configurePane(pane.paneId, {
           data: pane.data,
@@ -860,6 +866,7 @@ function SpatialWorkspaceView({
     applyChatTabs,
     fitSplits,
     gridAxes,
+    layoutMode,
     lifecycle,
     workspacePaneDefaults,
     panes,
@@ -2117,8 +2124,7 @@ function SpatialWorkspaceView({
           }
           maxColumnWidth={stageViewport.compact ? null : maxColumnWidth}
           onPreferencesChange={changeWorkspacePreferences}
-          layoutMode={layoutMode}
-          onLayoutModeChange={onLayoutModeChange}
+          {...layoutSettings}
           controlsRef={setControlsContainer}
           shortcuts={SHORTCUTS}
         />

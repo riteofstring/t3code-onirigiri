@@ -5,6 +5,8 @@ import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 const STORAGE_KEY = "onirigiri-t3:workspace-preferences";
 const FOCUS_ANCHOR_KEY = "onirigiri-t3:focus-anchor";
+const GRID_MODE_KEY = "onirigiri-t3:last-grid";
+const GROUP_MODE_KEY = "onirigiri-t3:last-group-direction";
 const LAYOUT_MODE_KEY = "onirigiri-t3:layout-mode";
 const MINIMAP_PLACEMENT_KEY = "onirigiri-t3:minimap-placement";
 const PANE_PICTURES_KEY = "onirigiri-t3:pane-pictures";
@@ -165,18 +167,46 @@ export function useFocusAnchorPreference() {
   return [focusAnchor, toggle] as const;
 }
 
+function isLayoutMode(value: string | null): value is WorkspaceLayoutMode {
+  return (
+    value === "rows" || value === "strip" || value === "group-rows" || value === "group-columns"
+  );
+}
+
 export function useLayoutModePreference() {
   const [layoutMode, setLayoutMode] = useState((): WorkspaceLayoutMode => {
     const stored = readItem(LAYOUT_MODE_KEY);
     const requested = new URLSearchParams(window.location.search).get("layout");
-    return stored === "strip" || stored === "rows"
-      ? stored
-      : requested === "strip" || requested === "rows"
-        ? requested
-        : "rows";
+    return isLayoutMode(stored) ? stored : isLayoutMode(requested) ? requested : "rows";
   });
-  useEffect(() => writeItem(LAYOUT_MODE_KEY, layoutMode), [layoutMode]);
-  return [layoutMode, setLayoutMode] as const;
+  const [layoutAtOpen, setLayoutAtOpen] = useState<WorkspaceLayoutMode | null>(null);
+  const [gridMode, setGridMode] = useState(() => {
+    const saved = readItem(GRID_MODE_KEY);
+    return isLayoutMode(saved) && saved !== "strip" ? saved : "rows";
+  });
+  const [groupMode, setGroupMode] = useState<"group-rows" | "group-columns">(() =>
+    readItem(GROUP_MODE_KEY) === "group-columns" ? "group-columns" : "group-rows",
+  );
+  useEffect(() => {
+    writeItem(LAYOUT_MODE_KEY, layoutMode);
+    if (layoutMode !== "strip") writeItem(GRID_MODE_KEY, layoutMode);
+    if (layoutMode === "group-rows" || layoutMode === "group-columns")
+      writeItem(GROUP_MODE_KEY, layoutMode);
+  }, [layoutMode]);
+  const onLayoutModeChange = (next: WorkspaceLayoutMode) => {
+    if (layoutMode !== "strip") setGridMode(layoutMode);
+    if (layoutMode === "group-rows" || layoutMode === "group-columns") setGroupMode(layoutMode);
+    setLayoutMode(next);
+  };
+  return {
+    activeMode: layoutAtOpen ?? layoutMode,
+    layoutMode,
+    gridMode,
+    groupMode,
+    onLayoutModeChange,
+    advancedOpen: layoutAtOpen !== null,
+    onAdvancedOpenChange: (open: boolean) => setLayoutAtOpen(open ? layoutMode : null),
+  };
 }
 
 export function useMinimapPlacement() {

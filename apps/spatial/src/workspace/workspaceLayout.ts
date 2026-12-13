@@ -71,28 +71,91 @@ function withCells(
   return { ...column, cells: fillHeight(cells, columnHeight(column.cells, rowGap), rowGap) };
 }
 
+function columnOrder(a: WorkspaceColumn, b: WorkspaceColumn) {
+  return a.planeIndex - b.planeIndex || slot(a) - slot(b);
+}
+
+function transpose(layout: OnirigiriLayout): OnirigiriLayout {
+  const columns = layout.columns
+    .map((column) => ({
+      ...column,
+      planeIndex: slot(column),
+      slotIndex: column.planeIndex,
+    }))
+    .sort(columnOrder);
+  return {
+    ...layout,
+    columns: columns.map((column, index) => ({ ...column, index })),
+    cursor: { ...layout.cursor, column: layout.cursor.row, row: layout.cursor.column },
+  };
+}
+
+function alignGroupRows(fresh: OnirigiriLayout, current: OnirigiriLayout, rowGap: number) {
+  const destinations = new Map(
+    fresh.columns.flatMap((column) =>
+      column.cells.map((cell) => [cell.paneId, column.planeIndex] as const),
+    ),
+  );
+  const occupied = new Map<number, Set<number>>();
+  const aligned: WorkspaceColumn[] = [];
+  for (const column of current.columns) {
+    const first = column.cells.find(
+      (cell) => cell.paneId !== null && destinations.has(cell.paneId),
+    );
+    if (!first) continue;
+    const planeIndex = destinations.get(first.paneId)!;
+    const taken = occupied.get(planeIndex) ?? new Set<number>();
+    occupied.set(planeIndex, taken);
+    let slotIndex = slot(column);
+    while (taken.has(slotIndex)) slotIndex++;
+    taken.add(slotIndex);
+    const cells = column.cells.filter(
+      (cell) => cell.paneId === null || destinations.get(cell.paneId) === planeIndex,
+    );
+    aligned.push({ ...withCells(column, cells, rowGap), planeIndex, slotIndex });
+  }
+  return aligned;
+}
+
 export function reconcilePaneLayout(
   fresh: OnirigiriLayout,
   current: OnirigiriLayout,
   focusedPaneId?: string | null,
   rowGap = 0,
+  mode: WorkspaceLayoutMode = "rows",
 ): OnirigiriLayout {
-  const liveIds = new Set(fresh.panes.map((pane) => pane.paneId));
-  const columns = current.columns
-    .map((column) =>
-      withCells(
-        column,
-        column.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
+  if (mode === "group-columns") {
+    return transpose(
+      reconcilePaneLayout(
+        transpose(fresh),
+        transpose(current),
+        focusedPaneId,
         rowGap,
+        "group-rows",
       ),
-    )
-    .filter((column) => column.cells.length > 0);
+    );
+  }
+  const liveIds = new Set(fresh.panes.map((pane) => pane.paneId));
+  const columns =
+    mode === "group-rows"
+      ? alignGroupRows(fresh, current, rowGap)
+      : current.columns
+          .map((column) =>
+            withCells(
+              column,
+              column.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
+              rowGap,
+            ),
+          )
+          .filter((column) => column.cells.length > 0);
   const ownerByPane = new Map(
     columns.flatMap((column) => column.cells.map((cell) => [cell.paneId, column] as const)),
   );
   const columnIds = new Set(columns.map((column) => column.columnId));
 
   for (const source of fresh.columns) {
+    if (source.cells.every((cell) => cell.paneId === null || ownerByPane.has(cell.paneId)))
+      continue;
     const neighbors = fresh.columns
       .filter((column) => column.planeIndex === source.planeIndex)
       .toSorted((a, b) => slot(a) - slot(b));
@@ -111,7 +174,11 @@ export function reconcilePaneLayout(
         .find(Boolean);
       const anchor = previous ?? next;
       let planeIndex = anchor?.planeIndex ?? source.planeIndex;
-      if (!anchor && columns.some((column) => column.planeIndex === planeIndex)) {
+      if (
+        mode !== "group-rows" &&
+        !anchor &&
+        columns.some((column) => column.planeIndex === planeIndex)
+      ) {
         planeIndex = Math.max(...columns.map((column) => column.planeIndex)) + 1;
       }
       const slotIndex = anchor ? slot(anchor) + (previous ? 1 : 0) : slot(source);
@@ -142,7 +209,7 @@ export function reconcilePaneLayout(
       ownerByPane.set(cell.paneId, added);
     }
   }
-  const ordered = columns.toSorted((a, b) => a.planeIndex - b.planeIndex || slot(a) - slot(b));
+  const ordered = columns.toSorted(columnOrder);
   const selectedId =
     focusedPaneId ??
     current.columns.find(

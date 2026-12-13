@@ -1,60 +1,27 @@
-import { type OnirigiriShortcutBindings, type WorkspaceFocusAnchor } from "@riteofstring/onirigiri";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import { Input } from "@t3tools/web/src/components/ui/input";
-import { Popover, PopoverPopup, PopoverTrigger } from "@t3tools/web/src/components/ui/popover";
-
-import { FocusAnchorToggle } from "./FocusAnchorToggle";
-import {
-  DEFAULT_COLUMN_WIDTH,
-  MIN_COLUMN_WIDTH,
-  MIN_ROW_HEIGHT,
-  overviewZoomChoices,
-  panePicturesEnabled,
-  setPanePicturesEnabled,
-  type WorkspacePreferences,
-} from "./useWorkspacePreferences";
+import type { OnirigiriShortcutBindings } from "@riteofstring/onirigiri";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { WorkspaceSettingsDialog, type WorkspaceSettings } from "./WorkspaceSettingsDialog";
 import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
 import { WorkspaceShortcutsDialog, workspaceShortcutList } from "./WorkspaceShortcutsDialog";
 
 export function WorkspaceToolbar({
-  focusAnchor,
-  onToggleAnchor,
   controlsRef,
   shortcuts,
-  preferences,
-  focusedRowHeight,
-  maxRowHeight,
-  maxColumnWidth,
-  onPreferencesChange,
-  layoutMode,
-  onLayoutModeChange,
-}: {
-  focusAnchor: WorkspaceFocusAnchor;
-  onToggleAnchor: () => void;
+  ...settings
+}: WorkspaceSettings & {
   controlsRef: (element: HTMLDivElement | null) => void;
   shortcuts: OnirigiriShortcutBindings;
-  preferences: WorkspacePreferences;
-  focusedRowHeight: number | null;
-  maxRowHeight: number | null;
-  maxColumnWidth: number | null;
-  onPreferencesChange: (change: Partial<WorkspacePreferences>) => void;
-  layoutMode: "strip" | "rows";
-  onLayoutModeChange: (mode: "strip" | "rows") => void;
 }) {
+  const {
+    preferences,
+    onPreferencesChange,
+    layoutMode,
+    gridMode,
+    onLayoutModeChange,
+    advancedOpen,
+    onAdvancedOpenChange,
+  } = settings;
   const [open, setOpen] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
-  const [pictures] = useState(panePicturesEnabled);
-  const [popup, setPopup] = useState<"zoom" | "rows" | "columns" | null>(null);
-  const popupRef = useRef(popup);
   const mouseHoverRef = useRef(false);
   const pointerInsideRef = useRef(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -63,19 +30,8 @@ export function WorkspaceToolbar({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const advancedRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const advancedId = useId();
   const shortcutList = workspaceShortcutList(shortcuts);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const rowHeight = preferences.maximizeAll
-    ? "viewport"
-    : (focusedRowHeight ?? preferences.rowHeight);
-  const rowsCapped =
-    layoutMode !== "strip" &&
-    preferences.maxRowHeight > 0 &&
-    maxRowHeight === preferences.maxRowHeight;
-  const rowsLabel = rowHeightLabel(rowHeight, maxRowHeight, rowsCapped);
-  const columnWidth = clampColumnWidth(preferences.columnWidth, maxColumnWidth);
-
   const cancelClose = useCallback(() => {
     if (closeTimerRef.current === null) return;
     clearTimeout(closeTimerRef.current);
@@ -84,40 +40,22 @@ export function WorkspaceToolbar({
 
   const close = useCallback(() => {
     cancelClose();
-    const focused = document.activeElement;
-    if (focused instanceof HTMLInputElement && containerRef.current?.contains(focused)) {
-      focused.blur();
-    }
     setOpen(false);
-    setPopup(null);
-    popupRef.current = null;
   }, [cancelClose]);
 
   const scheduleClose = useCallback(() => {
     cancelClose();
     closeTimerRef.current = setTimeout(() => {
       closeTimerRef.current = null;
-      if (pointerInsideRef.current || popupRef.current !== null) return;
+      if (pointerInsideRef.current) return;
       const focused = document.activeElement;
-      if (
-        focused &&
-        (containerRef.current?.contains(focused) || focused.closest(POPUP_SELECTOR)) &&
-        focused.matches(":focus-visible")
-      )
+      if (focused && containerRef.current?.contains(focused) && focused.matches(":focus-visible"))
         return;
       close();
     }, 600);
   }, [cancelClose, close]);
 
   useEffect(() => cancelClose, [cancelClose]);
-
-  const popupChange = (name: "zoom" | "rows" | "columns") => (next: boolean) => {
-    const current = next ? name : popupRef.current === name ? null : popupRef.current;
-    popupRef.current = current;
-    setPopup(current);
-    if (next) cancelClose();
-    else if (mouseHoverRef.current && !pointerInsideRef.current) scheduleClose();
-  };
 
   useLayoutEffect(() => {
     if (open && focusOnOpenRef.current) {
@@ -136,8 +74,7 @@ export function WorkspaceToolbar({
       if (event.pointerType === "mouse") setOpen(true);
     };
     const contains = (target: EventTarget | null) =>
-      target instanceof Node &&
-      (container.contains(target) || (target instanceof Element && target.closest(POPUP_SELECTOR)));
+      target instanceof Node && container.contains(target);
     const leave = (event: PointerEvent) => {
       pointerInsideRef.current = false;
       if (event.pointerType === "mouse") scheduleClose();
@@ -145,25 +82,16 @@ export function WorkspaceToolbar({
     const blur = (event: FocusEvent) => {
       if (pointerInsideRef.current && (mouseHoverRef.current || event.relatedTarget === null))
         return;
-      if (
-        closeTimerRef.current === null &&
-        popupRef.current === null &&
-        !contains(event.relatedTarget)
-      ) {
+      if (closeTimerRef.current === null && !contains(event.relatedTarget)) {
         close();
       }
     };
     const keyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !open || popupRef.current !== null) return;
+      if (event.key !== "Escape" || !open) return;
       event.preventDefault();
       event.stopPropagation();
-      if (advanced) {
-        advancedRef.current?.focus();
-        setAdvanced(false);
-      } else {
-        triggerRef.current?.focus();
-        close();
-      }
+      triggerRef.current?.focus();
+      close();
     };
     const dismiss = (event: PointerEvent) => {
       if (event.target instanceof Node && !contains(event.target)) {
@@ -182,7 +110,7 @@ export function WorkspaceToolbar({
       container.removeEventListener("keydown", keyDown);
       document.removeEventListener("pointerdown", dismiss, true);
     };
-  }, [advanced, cancelClose, close, open, scheduleClose]);
+  }, [cancelClose, close, open, scheduleClose]);
 
   return (
     <div
@@ -202,10 +130,13 @@ export function WorkspaceToolbar({
             <Button
               ref={advancedRef}
               aria-label="Advanced workspace controls"
-              aria-controls={advancedId}
-              aria-expanded={advanced}
+              aria-haspopup="dialog"
+              aria-expanded={advancedOpen}
               tooltip="Advanced workspace controls"
-              onClick={() => setAdvanced(!advanced)}
+              onClick={() => {
+                close();
+                onAdvancedOpenChange(true);
+              }}
             >
               <svg
                 aria-hidden="true"
@@ -218,278 +149,6 @@ export function WorkspaceToolbar({
                 <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
               </svg>
             </Button>
-            <div
-              id={advancedId}
-              className="spatial-workspace-controls__reveal spatial-workspace-controls__settings"
-              data-expanded={advanced}
-              aria-hidden={!advanced}
-              inert={!advanced}
-            >
-              <div className="spatial-workspace-controls__advanced">
-                <SizePopover
-                  label="Zoom"
-                  value={
-                    overviewZoomChoices.find((choice) => choice.value === preferences.overviewZoom)!
-                      .label
-                  }
-                  open={popup === "zoom"}
-                  onOpenChange={popupChange("zoom")}
-                >
-                  <div
-                    className="spatial-workspace-controls__choices"
-                    role="radiogroup"
-                    aria-label="Overview zoom"
-                    title="How large panes appear in overview."
-                  >
-                    {overviewZoomChoices.map((choice) => (
-                      <button
-                        key={choice.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={preferences.overviewZoom === choice.value}
-                        className="spatial-workspace-controls__text-button"
-                        onClick={() => {
-                          onPreferencesChange({ overviewZoom: choice.value });
-                          popupChange("zoom")(false);
-                        }}
-                      >
-                        {choice.label}
-                      </button>
-                    ))}
-                  </div>
-                </SizePopover>
-                <SizePopover
-                  label="Rows"
-                  value={rowsLabel}
-                  open={popup === "rows"}
-                  onOpenChange={popupChange("rows")}
-                >
-                  <RowHeightControl
-                    height={rowHeight}
-                    maximum={maxRowHeight}
-                    capped={rowsCapped}
-                    onChange={(rowHeight) => onPreferencesChange({ rowHeight, maximizeAll: false })}
-                  />
-                  {layoutMode === "strip" ? null : (
-                    <MaxSizeControl
-                      label="Max"
-                      ariaLabel="Maximum row height in pixels"
-                      minimum={MIN_ROW_HEIGHT}
-                      size={preferences.maxRowHeight}
-                      onChange={(maxRowHeight) => onPreferencesChange({ maxRowHeight })}
-                    />
-                  )}
-                </SizePopover>
-                <SizePopover
-                  label="Columns"
-                  value={`${columnWidth}px`}
-                  open={popup === "columns"}
-                  onOpenChange={popupChange("columns")}
-                >
-                  <ColumnWidthControl
-                    width={preferences.columnWidth}
-                    maximum={maxColumnWidth}
-                    onChange={(columnWidth) =>
-                      onPreferencesChange({ columnWidth, maximizeAll: false })
-                    }
-                  />
-                  <MaxSizeControl
-                    label="Max"
-                    ariaLabel="Maximum column width in pixels"
-                    minimum={MIN_COLUMN_WIDTH}
-                    size={preferences.maxColumnWidth}
-                    onChange={(maxColumnWidth) => onPreferencesChange({ maxColumnWidth })}
-                  />
-                </SizePopover>
-                <span className="spatial-workspace-controls__options">
-                  <Button
-                    aria-label={
-                      preferences.navigationBar ? "Hide navigation bar" : "Show navigation bar"
-                    }
-                    aria-pressed={preferences.navigationBar}
-                    tooltip={
-                      preferences.navigationBar
-                        ? "Hide the navigation bar"
-                        : "Show the navigation bar along the bottom"
-                    }
-                    onClick={() =>
-                      onPreferencesChange({ navigationBar: !preferences.navigationBar })
-                    }
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    >
-                      <rect x="2" y="2" width="12" height="12" rx="1.5" />
-                      <path d="M2 10.5h12M6 12.5h4" />
-                    </svg>
-                  </Button>
-                  <Button
-                    aria-label={
-                      preferences.focusOnClick ? "Keep focus on click" : "Focus pane on click"
-                    }
-                    aria-pressed={preferences.focusOnClick}
-                    tooltip={
-                      preferences.focusOnClick
-                        ? "Clicking a pane focuses it and brings it into view"
-                        : "Clicking a pane leaves the focus ring and view where they are"
-                    }
-                    onClick={() => onPreferencesChange({ focusOnClick: !preferences.focusOnClick })}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M7 1.5H2.5a1 1 0 0 0-1 1V7M14.5 7V2.5a1 1 0 0 0-1-1H9M1.5 9v4.5a1 1 0 0 0 1 1H7" />
-                      <path d="M9 9l5.5 2-2.5 1-1 2.5z" />
-                    </svg>
-                  </Button>
-                  <FocusAnchorToggle focusAnchor={focusAnchor} onToggle={onToggleAnchor} />
-                  <Button
-                    aria-label="Open tools as tabs"
-                    aria-pressed={preferences.toolTabs}
-                    tooltip={
-                      preferences.toolTabs
-                        ? "Files, diffs and pull requests open as tabs in a chat's side pane"
-                        : "Files, diffs and pull requests each open in a pane of their own"
-                    }
-                    onClick={() => onPreferencesChange({ toolTabs: !preferences.toolTabs })}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M1.5 13.5v-9h4l1-2h3l1 2h3.5v9z" />
-                      <path d="M1.5 6.5h13" />
-                    </svg>
-                  </Button>
-                  <Button
-                    aria-label="Open terminals below their chat"
-                    aria-pressed={preferences.terminalBelow}
-                    tooltip={
-                      preferences.terminalBelow
-                        ? "New terminals open below their chat, as a split"
-                        : "New terminals open in a pane beside their chat"
-                    }
-                    onClick={() =>
-                      onPreferencesChange({ terminalBelow: !preferences.terminalBelow })
-                    }
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="2" y="2" width="12" height="12" rx="1.5" />
-                      <path d="M2 9h12M4.5 11l1.5 1-1.5 1" />
-                    </svg>
-                  </Button>
-                  <Button
-                    aria-label="Maximize one pane"
-                    aria-pressed={preferences.maximizeOnePane}
-                    tooltip={
-                      preferences.maximizeOnePane
-                        ? "A pane's maximize button fills the view with that pane alone"
-                        : "A pane's maximize button turns on full screen panes"
-                    }
-                    onClick={() =>
-                      onPreferencesChange({ maximizeOnePane: !preferences.maximizeOnePane })
-                    }
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-                      <path d="M5.5 10.5l5-5M7 5.5h3.5V9" />
-                    </svg>
-                  </Button>
-                  <Button
-                    aria-label="Keep recent chats loaded"
-                    aria-pressed={preferences.keepRecentChats}
-                    tooltip={
-                      preferences.keepRecentChats
-                        ? "The eight chats you viewed last stay loaded, wherever they are"
-                        : "The chats nearest the focused pane stay loaded"
-                    }
-                    onClick={() =>
-                      onPreferencesChange({ keepRecentChats: !preferences.keepRecentChats })
-                    }
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="8" cy="8" r="6" />
-                      <path d="M8 4.5V8l2.5 1.5" />
-                    </svg>
-                  </Button>
-                  <Button
-                    aria-label="Pane pictures"
-                    aria-pressed={pictures}
-                    tooltip={
-                      pictures
-                        ? "Pane pictures on: smoother motion. Click to keep every pane live (reloads)"
-                        : "Every pane live: no pictures. Click to turn pane pictures on (reloads)"
-                    }
-                    onClick={() => setPanePicturesEnabled(!pictures)}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-                      <path d="M1.5 11l4-4 3 3 2-2 4 4" />
-                      <circle cx="11" cy="5.5" r="1" />
-                    </svg>
-                  </Button>
-                  <Button
-                    aria-label="Keyboard shortcuts"
-                    aria-haspopup="dialog"
-                    tooltip="Keyboard shortcuts"
-                    onClick={() => setShortcutsOpen(true)}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    >
-                      <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
-                      <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" />
-                    </svg>
-                  </Button>
-                </span>
-              </div>
-            </div>
             <Button
               aria-label="Full screen panes"
               aria-pressed={preferences.maximizeAll}
@@ -561,10 +220,10 @@ export function WorkspaceToolbar({
               aria-label={layoutMode === "strip" ? "Switch to 2D layout" : "Switch to strip layout"}
               tooltip={
                 layoutMode === "strip"
-                  ? "Switch to the 2D layout: one row per project"
+                  ? "Return to the previous 2D layout"
                   : "Switch to the strip layout: every thread in one row"
               }
-              onClick={() => onLayoutModeChange(layoutMode === "strip" ? "rows" : "strip")}
+              onClick={() => onLayoutModeChange(layoutMode === "strip" ? gridMode : "strip")}
             >
               <svg
                 aria-hidden="true"
@@ -614,6 +273,11 @@ export function WorkspaceToolbar({
           <OnirigiriMark />
         </Button>
       </div>
+      <WorkspaceSettingsDialog
+        {...settings}
+        triggerRef={triggerRef}
+        onShortcuts={() => setShortcutsOpen(true)}
+      />
       <WorkspaceShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
@@ -638,207 +302,5 @@ function OnirigiriMark() {
       <path d="M9.4 4.5a3 3 0 0 1 5.2 0l6 10.5a3 3 0 0 1-2.6 4.5H6A3 3 0 0 1 3.4 15Z" />
       <path d="M9 19.5v-5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5" />
     </svg>
-  );
-}
-
-const POPUP_SELECTOR = "[data-spatial-workspace-popup]";
-
-function SizePopover({
-  label,
-  value,
-  open,
-  onOpenChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  children: ReactNode;
-}) {
-  return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger
-        className="spatial-workspace-controls__text-button"
-        aria-label={`${label}: ${value}`}
-      >
-        <span>{label}</span>
-        <span className="spatial-workspace-controls__text-value">{value}</span>
-      </PopoverTrigger>
-      <PopoverPopup data-spatial-workspace-popup="" side="top" padding="compact">
-        <div className="spatial-workspace-controls__popover">{children}</div>
-      </PopoverPopup>
-    </Popover>
-  );
-}
-
-function rowHeightRange(height: WorkspacePreferences["rowHeight"], maximum: number | null) {
-  const max = maximum ?? MIN_ROW_HEIGHT;
-  const min = Math.min(MIN_ROW_HEIGHT, max);
-  const value = Math.max(min, Math.min(max, height === "viewport" ? max : height));
-  return { min, max, value };
-}
-
-function rowHeightLabel(
-  height: WorkspacePreferences["rowHeight"],
-  maximum: number | null,
-  capped: boolean,
-) {
-  const { max, value } = rowHeightRange(height, maximum);
-  return value === max && !capped ? "Full view" : `${value}px`;
-}
-
-function clampColumnWidth(width: number, maximum: number | null) {
-  const max = Math.max(MIN_COLUMN_WIDTH, maximum ?? MIN_COLUMN_WIDTH);
-  return Math.max(MIN_COLUMN_WIDTH, Math.min(max, width));
-}
-
-function RowHeightControl({
-  height,
-  maximum,
-  capped,
-  onChange,
-}: {
-  height: WorkspacePreferences["rowHeight"];
-  maximum: number | null;
-  capped: boolean;
-  onChange: (height: WorkspacePreferences["rowHeight"]) => void;
-}) {
-  const { min, max, value } = rowHeightRange(height, maximum);
-  const progress = max === min ? 100 : ((value - min) / (max - min)) * 100;
-  return (
-    <label
-      className="spatial-workspace-controls__field"
-      title="Shows the focused row. Changing it sets every row. Double-click to reset."
-    >
-      <span>Height</span>
-      <span className="spatial-workspace-controls__height">
-        <input
-          className="settings-slider w-full"
-          type="range"
-          min={min}
-          max={max}
-          step={1}
-          disabled={maximum === null || min === max}
-          aria-label="Row height in pixels"
-          aria-description="Applies to all rows and leaves full screen panes. The maximum follows the view height."
-          aria-valuetext={value === max && !capped ? "Full view height" : `${value} pixels`}
-          value={value}
-          style={
-            {
-              "--settings-slider-progress": `${progress}%`,
-              "--settings-slider-fill-offset": `${0.5 - progress / 100}rem`,
-            } as CSSProperties
-          }
-          onChange={(event) => {
-            const next = event.currentTarget.valueAsNumber;
-            if (next !== value) onChange(next === max ? "viewport" : next);
-          }}
-          onDoubleClick={() => onChange("viewport")}
-        />
-      </span>
-      <span className="spatial-workspace-controls__height-value" aria-hidden="true">
-        {value === max && !capped ? "Full view" : `${value}px`}
-      </span>
-    </label>
-  );
-}
-
-function MaxSizeControl({
-  label,
-  ariaLabel,
-  minimum,
-  size,
-  onChange,
-}: {
-  label: string;
-  ariaLabel: string;
-  minimum: number;
-  size: number;
-  onChange: (size: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    setDraft(null);
-    const next = Number(draft);
-    if (!Number.isFinite(next) || next < 0) return;
-    const rounded = Math.round(next);
-    onChange(rounded === 0 ? 0 : Math.max(minimum, rounded));
-  };
-  return (
-    <label className="spatial-workspace-controls__field">
-      <span>{label}</span>
-      <Input
-        nativeInput
-        size="sm"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        step={1}
-        className="w-16 text-xs"
-        aria-label={ariaLabel}
-        aria-description="0 turns the limit off."
-        value={draft ?? String(size)}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-          if (event.key === "Escape") setDraft(null);
-        }}
-      />
-      <span aria-hidden="true">{size === 0 ? "Off" : "px"}</span>
-    </label>
-  );
-}
-
-function ColumnWidthControl({
-  width,
-  maximum,
-  onChange,
-}: {
-  width: number;
-  maximum: number | null;
-  onChange: (width: number) => void;
-}) {
-  const max = Math.max(MIN_COLUMN_WIDTH, maximum ?? MIN_COLUMN_WIDTH);
-  const value = clampColumnWidth(width, maximum);
-  const progress =
-    max === MIN_COLUMN_WIDTH ? 100 : ((value - MIN_COLUMN_WIDTH) / (max - MIN_COLUMN_WIDTH)) * 100;
-  return (
-    <label
-      className="spatial-workspace-controls__field"
-      title="Sets the width of every column. Double-click to reset."
-    >
-      <span>Width</span>
-      <span className="spatial-workspace-controls__height">
-        <input
-          className="settings-slider w-full"
-          type="range"
-          min={MIN_COLUMN_WIDTH}
-          max={max}
-          step={1}
-          disabled={maximum === null || max === MIN_COLUMN_WIDTH}
-          aria-label="Column width in pixels"
-          aria-description="Applies to all columns and leaves full screen panes. The maximum is half the view width."
-          aria-valuetext={`${value} pixels`}
-          value={value}
-          style={
-            {
-              "--settings-slider-progress": `${progress}%`,
-              "--settings-slider-fill-offset": `${0.5 - progress / 100}rem`,
-            } as CSSProperties
-          }
-          onChange={(event) => {
-            const next = event.currentTarget.valueAsNumber;
-            if (next !== value) onChange(next);
-          }}
-          onDoubleClick={() => onChange(DEFAULT_COLUMN_WIDTH)}
-        />
-      </span>
-      <span className="spatial-workspace-controls__height-value" aria-hidden="true">
-        {`${value}px`}
-      </span>
-    </label>
   );
 }

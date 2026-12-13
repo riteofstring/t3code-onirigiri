@@ -42,9 +42,9 @@ To build from source or run it in a browser, see the [Onirigiri guide](docs/onir
 
 ## Using the workspace
 
-The controls at the bottom right switch between the two-dimensional layout and a single strip, open
-the overview, show the minimap and set row height and column width. On macOS use Option for the
-shortcuts below; elsewhere use Alt.
+Open **Workspace controls → Advanced workspace controls** at the bottom right. Choose **Projects**
+for project rows, **Groups** for one row or column per T3 thread group, or **Strip** for a single
+row. Close the dialog to apply your layout. Use Option on macOS and Alt elsewhere.
 
 | Keys                      | Action                                                     |
 | ------------------------- | ---------------------------------------------------------- |

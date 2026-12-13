@@ -17,6 +17,7 @@ const data = vi.hoisted(() => ({
       projectId: "p1",
       environmentId: "e",
       title: "One",
+      group: { id: "g", name: "Design" },
       archivedAt: null,
       updatedAt: "3",
     },
@@ -33,6 +34,7 @@ const data = vi.hoisted(() => ({
       projectId: "p2",
       environmentId: "e",
       title: "Three",
+      group: { id: "g", name: "Design" },
       archivedAt: null,
       updatedAt: "1",
     },
@@ -240,4 +242,43 @@ it("keeps layout changes responsive without repeated synchronous desktop setting
   await render("strip");
   expect(panes).toBeNull();
   expect(readEnabled).toHaveBeenCalledTimes(2);
+});
+
+it("uses groups across projects, keeps tools with their owner and puts ungrouped panes last", async () => {
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [id("three"), 0, 1],
+    [id("two"), 1, 0],
+  ]);
+  expect(panes?.map((pane) => pane.subtitle)).toEqual(["Design", "Design", "Ungrouped"]);
+  let tool = "";
+  await act(() => {
+    tool = tools.addEmpty(
+      { environmentId: "e" as EnvironmentId, threadId: "one" as ThreadId },
+      null,
+    );
+  });
+  await render("group-columns");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [tool, 1, 0],
+    [id("three"), 2, 0],
+    [id("two"), 0, 1],
+  ]);
+  const initial = data.threads;
+  try {
+    data.threads = initial.map((t) =>
+      t.id === "three" ? { ...t, group: { id: "other", name: "Design" } } : t,
+    );
+    await render("group-columns");
+    expect(positions()).toEqual([
+      [id("one"), 0, 0],
+      [tool, 1, 0],
+      [id("three"), 0, 1],
+      [id("two"), 0, 2],
+    ]);
+  } finally {
+    data.threads = initial;
+  }
 });

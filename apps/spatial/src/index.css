@@ -344,96 +344,38 @@
   padding-inline: 3px;
 }
 
-.spatial-workspace-controls__actions > *,
-.spatial-workspace-controls__advanced > * {
+.spatial-workspace-controls__actions > * {
   flex-shrink: 0;
-}
-
-.spatial-workspace-controls__advanced {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: max-content;
-  padding-inline-end: 6px;
-  margin-inline-end: 3px;
-  border-inline-end: 1px solid var(--border);
-}
-
-.spatial-workspace-controls__options {
-  display: flex;
-  align-items: center;
-  gap: 2px;
 }
 
 .spatial-workspace-controls__field {
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.spatial-workspace-controls__text-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding-inline: 6px;
-  border-radius: 6px;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.spatial-workspace-controls__text-button:hover,
-.spatial-workspace-controls__text-button[data-popup-open] {
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-
-.spatial-workspace-controls__text-button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-
-.spatial-workspace-controls__text-value {
-  color: var(--foreground);
-  font-variant-numeric: tabular-nums;
-}
-
-.spatial-workspace-controls__choices {
-  display: flex;
-  gap: 2px;
-}
-
-.spatial-workspace-controls__choices > [aria-checked="true"] {
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-
-.spatial-workspace-controls__popover {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
   gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.spatial-workspace-controls__field:has(input[type="range"]) {
+  flex: 1;
+  min-width: min(100%, 260px);
+}
+
+.spatial-workspace-controls__field:has(input[type="range"]) > span:first-child {
+  width: 92px;
 }
 
 .spatial-workspace-controls__height {
   display: flex;
-  width: 140px;
+  flex: 1;
+  min-width: 60px;
 }
 
 .spatial-workspace-controls__height-value {
-  width: 56px;
+  width: 58px;
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
-}
-
-.spatial-workspace-controls__actions > .spatial-workspace-controls__settings {
-  order: -1;
-  flex-shrink: 1;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  text-align: right;
 }
 
 @media (prefers-reduced-motion: reduce) {
