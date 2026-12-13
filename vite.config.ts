@@ -551,7 +551,7 @@ export default defineConfig({
       },
       {
         // The clients have no Effect platform layer to supply these.
-        files: ["apps/web/**", "apps/mobile/**", "apps/mobile-nitro/**"],
+        files: ["apps/web/**", "apps/spatial/**", "apps/mobile/**", "apps/mobile-nitro/**"],
         rules: {
           "effecttsgo/global-console": "off",
           "effecttsgo/global-date": "off",
@@ -939,6 +939,32 @@ export default defineConfig({
           "t3code/no-mobile-uniwind-theme-escape-hatches": ["error", { allowUniwindTheme: true }],
         },
       },
+      // Spatial integration fixtures predate the mock rule. Keep each at its existing count
+      // until the fixture moves to a browser scenario. New suites start at zero.
+      ...Object.entries({
+        "ChatPaneStandIn.test.tsx": 2,
+        "ChatTabBar.test.tsx": 1,
+        "SpatialWorkspace.close.test.tsx": 23,
+        "SpatialWorkspace.navigation.test.tsx": 21,
+        "SpatialWorkspace.tabMenu.test.tsx": 24,
+        "SpatialWorkspace.toggles.test.tsx": 22,
+        "ThreadCard.test.tsx": 4,
+        "ThreadPane.test.tsx": 8,
+        "ToolPaneView.file.test.tsx": 39,
+        "ToolPaneView.focus.test.tsx": 23,
+        "ToolPaneView.test.tsx": 17,
+        "panePictureSnapshot.test.ts": 5,
+        "useSavedPanePictures.test.tsx": 6,
+        "useWorkspacePanes.test.tsx": 10,
+      }).map(([file, maxOccurrences]) => ({
+        files: [`apps/spatial/src/workspace/${file}`],
+        rules: {
+          "t3code/no-mock-soup-in-tests": ["error", { maxOccurrences }] satisfies [
+            "error",
+            { maxOccurrences: number },
+          ],
+        },
+      })),
       {
         // The Onirigiri workspace's tests choose jsdom per file and run on real timers.
         files: ["apps/spatial/**"],
