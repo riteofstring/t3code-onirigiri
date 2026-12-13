@@ -126,6 +126,7 @@ import {
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
+import { useWorkspaceFocusedThreadStore } from "../workspaceFocusedThreadStore";
 import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
 import {
   getThreadKeysToDeselectAfterDelete,
@@ -2069,6 +2070,9 @@ export default function Sidebar({
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
+    if (showAllConversations && !optimisticDrop) {
+      useWorkspaceFocusedThreadStore.getState().setSidebarThreadKeys(allOrderedThreadKeys);
+    }
     projectGroupsRef.current = projectGroups;
     orderedThreadKeysRef.current = orderedThreadKeys;
     threadByKeyRef.current = threadByKey;

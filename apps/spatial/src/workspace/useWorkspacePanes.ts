@@ -9,24 +9,18 @@ import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/c
 import type { DraftId } from "@t3tools/web/src/composerDraftStore";
 import { useMemo, useState } from "react";
 
-import { sortLogicalProjectsForSidebar } from "@t3tools/web/src/components/Sidebar.logic";
-import { useClientSettings } from "@t3tools/web/src/hooks/useSettings";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { useSidebarProjectGroups } from "@t3tools/web/src/hooks/useSidebarProjectGroups";
+import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
 import { environmentCatalog } from "@t3tools/web/src/connection/catalog";
 import { isHostedStaticApp } from "@t3tools/web/src/hostedPairing";
 import { isLocalEnvironmentDisabled } from "@t3tools/web/src/localEnvironment";
 import {
-  getProjectOrderKey,
-  selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
-import { orderItemsByPreferredIds } from "@t3tools/web/src/components/Sidebar.logic";
-import { buildSidebarProjectSnapshots } from "@t3tools/web/src/sidebarProjectGrouping";
-import {
   useAllEnvironmentShellsBootstrapped,
   useProjects,
-  useThreadShells,
+  useQuietThreadShells,
 } from "@t3tools/web/src/state/entities";
 import { usePrimaryEnvironmentId } from "@t3tools/web/src/state/environments";
-import { legacyProjectCwdPreferenceKey, useUiStateStore } from "@t3tools/web/src/uiStateStore";
 
 import type { ToolPane } from "./useToolPanes";
 
@@ -60,36 +54,6 @@ function scopedKey(environmentId: string, id: string) {
   return `${environmentId}:${id}`;
 }
 
-function useSidebarProjectGroups() {
-  const projects = useProjects();
-  const threads = useThreadShells();
-  const projectOrder = useUiStateStore((store) => store.projectOrder);
-  const sortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
-  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  return useMemo(() => {
-    const ordered =
-      sortOrder === "manual"
-        ? orderItemsByPreferredIds({
-            items: projects,
-            preferredIds: projectOrder,
-            getId: getProjectOrderKey,
-            getPreferenceIds: (project) => [
-              getProjectOrderKey(project),
-              legacyProjectCwdPreferenceKey(project.workspaceRoot),
-            ],
-          })
-        : projects;
-    const groups = buildSidebarProjectSnapshots({
-      projects: ordered,
-      settings: groupingSettings,
-      primaryEnvironmentId,
-      resolveEnvironmentLabel: () => null,
-    });
-    return sortLogicalProjectsForSidebar(groups, threads, sortOrder);
-  }, [groupingSettings, primaryEnvironmentId, projectOrder, projects, sortOrder, threads]);
-}
-
 export function useWorkspacePanes(
   layoutMode: WorkspaceLayoutMode,
   toolPanes: readonly ToolPane[],
@@ -103,11 +67,14 @@ export function useWorkspacePanes(
   const catalogRegistered =
     catalogReady &&
     (isHostedStaticApp() || localEnvironmentDisabled || primaryEnvironmentId !== null);
-  const threads = useThreadShells();
+  const threads = useQuietThreadShells();
   const projects = useProjects();
   const groups = useSidebarProjectGroups();
   const grouped = layoutMode === "group-rows" || layoutMode === "group-columns";
 
+  const sidebarKeys = useWorkspaceFocusedThreadStore((state) =>
+    grouped ? state.sidebarThreadKeys : null,
+  );
   const live = useMemo((): LiveWorkspace | null => {
     if (!bootstrapped || !catalogRegistered) return null;
     const groupByProject = new Map(
@@ -117,20 +84,27 @@ export function useWorkspacePanes(
         ),
       ),
     );
+    const ranks = new Map(sidebarKeys?.map((key, i) => [key, i]));
     const liveThreads = threads
-      .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .flatMap((thread) => {
         const projectId = groupByProject.get(scopedKey(thread.environmentId, thread.projectId));
         return projectId
           ? [
               {
                 id: scopedKey(thread.environmentId, thread.id),
+                rank: grouped
+                  ? (ranks.get(scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))) ??
+                    Infinity)
+                  : Infinity,
+                updatedAt: thread.updatedAt,
                 projectId: grouped ? groupKey(thread.group) : projectId,
                 archived: thread.archivedAt !== null,
               },
             ]
           : [];
-      });
+      })
+      .sort((a, b) => a.rank - b.rank || b.updatedAt.localeCompare(a.updatedAt))
+      .map(({ id, projectId, archived }) => ({ id, projectId, archived }));
     const lanes = grouped
       ? [
           ...new Set(
@@ -139,7 +113,7 @@ export function useWorkspacePanes(
         ]
       : groups.map((group) => group.projectKey);
     return { projects: lanes.map((id) => ({ id })), threads: liveThreads };
-  }, [bootstrapped, catalogRegistered, grouped, groups, threads]);
+  }, [bootstrapped, catalogRegistered, grouped, groups, sidebarKeys, threads]);
 
   const liveKey = useMemo(() => (live ? JSON.stringify(live) : null), [live]);
   const [arrangement, setArrangement] = useState<{
@@ -149,21 +123,19 @@ export function useWorkspacePanes(
   if (arrangement.liveKey !== liveKey) {
     setArrangement({
       liveKey,
-      layout: live ? reconcileWorkspaceLayout(arrangement.layout ?? { rows: [] }, live) : null,
+      layout: live
+        ? reconcileWorkspaceLayout(
+            grouped ? { rows: [] } : (arrangement.layout ?? { rows: [] }),
+            live,
+          )
+        : null,
     });
   }
 
   return useMemo(() => {
     if (!arrangement.layout) return null;
     const groupOrder = new Map(groups.map((group, index) => [group.projectKey, index]));
-    const layout = {
-      rows: grouped
-        ? arrangement.layout.rows
-        : arrangement.layout.rows.toSorted(
-            (a, b) =>
-              (groupOrder.get(a.projectId) ?? Infinity) - (groupOrder.get(b.projectId) ?? Infinity),
-          ),
-    };
+    const layout = arrangement.layout;
     const threadByKey = new Map(
       threads.map((thread) => [scopedKey(thread.environmentId, thread.id), thread]),
     );
@@ -187,6 +159,11 @@ export function useWorkspacePanes(
     ];
     if (grouped)
       ordered.sort((a, b) => Number(a.projectId === UNGROUPED) - Number(b.projectId === UNGROUPED));
+    else
+      ordered.sort(
+        (a, b) =>
+          (groupOrder.get(a.projectId) ?? Infinity) - (groupOrder.get(b.projectId) ?? Infinity),
+      );
     const rows = ordered
       .map((row) => [
         ...(draftPanes.get(row.projectId) ?? []),

@@ -32,6 +32,7 @@ type NavigationEvent = { toLocation: RouteLocation };
 const fixture = vi.hoisted(() => ({
   panes: [] as OnirigiriPaneDefinition[],
   loaded: true,
+  pendingOrder: null as OnirigiriPaneDefinition[] | null,
   routeListeners: new Set<(event: NavigationEvent) => void>(),
   navigate: vi.fn<(input: { params: RouteLocation }) => Promise<void>>(),
   browserProjection: null as BrowserSurfaceProjectionPolicy | null,
@@ -63,7 +64,15 @@ vi.mock("@tanstack/react-router", () => {
 vi.mock("@t3tools/web/src/state/terminal", () => ({ terminalEnvironment: { close: {} } }));
 vi.mock("@t3tools/web/src/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("./useWorkspacePanes", () => ({
-  useWorkspacePanes: () => (fixture.loaded ? fixture.panes : null),
+  useWorkspacePanes: () => {
+    if (!fixture.loaded) return null;
+    const current = fixture.panes;
+    if (fixture.pendingOrder) {
+      fixture.panes = fixture.pendingOrder;
+      fixture.pendingOrder = null;
+    }
+    return current;
+  },
   threadPaneId: (environmentId: string, threadId: string) => `thread:${environmentId}:${threadId}`,
 }));
 vi.mock("./useToolPanes", () => {
@@ -296,6 +305,7 @@ beforeEach(() => {
   });
   fixture.panes = [pane("origin", 0, 0), pane("right", 0, 2), pane("lower", 2, 0)];
   fixture.loaded = true;
+  fixture.pendingOrder = null;
   bindWorkspace.mockReset();
   fixture.navigate.mockReset();
   fixture.navigate.mockResolvedValue(undefined);
@@ -1084,4 +1094,18 @@ it("splits a new pane below, pulls panes into and out of columns, and cycles a c
   await command("KeyR");
   expect(width()).not.toEqual(before);
   expect(width().unit).toBe("px");
+});
+
+it("applies sidebar order that arrives between catalog readiness and first workspace mount", async () => {
+  localStorage.setItem("onirigiri-t3:layout-mode", "group-rows");
+  fixture.loaded = false;
+  await render();
+  fixture.panes = [pane("origin", 0, 0), pane("right", 0, 1)];
+  fixture.pendingOrder = [pane("right", 0, 0), pane("origin", 0, 1)];
+  fixture.loaded = true;
+  await render();
+  await act(() => vi.advanceTimersByTime(1000));
+  expect(status()).toContain("Grid cell (1, 0), split 1: origin");
+  await key("ArrowLeft");
+  expect(status()).toContain("Grid cell (0, 0), split 1: right");
 });

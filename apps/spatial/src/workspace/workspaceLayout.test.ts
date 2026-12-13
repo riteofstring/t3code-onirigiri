@@ -699,3 +699,54 @@ it("keeps a split when two groups merge into the same slot", () => {
   ]);
   expect(after.cursor).toEqual({ row: 0, column: 1, split: 1 });
 });
+
+it("moves a saved project row and its split as a unit when the picker order changes", () => {
+  const saved = layoutFor([
+    pane("last", 0, 0),
+    { ...pane("one", 1, 1), columnId: "stack", weight: 1 },
+    { ...pane("two", 1, 1), columnId: "stack", weight: 2 },
+    pane("three", 1, 0),
+  ]);
+  const fresh = layoutFor([
+    pane("one", 0, 0),
+    pane("two", 0, 1),
+    pane("three", 0, 2),
+    pane("inserted", 1, 0),
+    pane("last", 2, 0),
+  ]);
+  const restored = reconcilePaneLayout(fresh, saved, "two", 0, "rows");
+  assertOnirigiriLayout(restored);
+  expect(restored.columns.map((c) => [c.planeIndex, c.cells.map((cell) => cell.paneId)])).toEqual([
+    [0, ["three"]],
+    [0, ["one", "two"]],
+    [1, ["inserted"]],
+    [2, ["last"]],
+  ]);
+  expect(restored.cursor).toEqual({ row: 0, column: 1, split: 1 });
+});
+
+it.each(["group-rows", "group-columns"] as const)(
+  "updates stale member and group positions in %s",
+  (mode) => {
+    const at = (name: string, group: number, pos: number) =>
+      mode === "group-rows" ? pane(name, group, pos) : pane(name, pos, group);
+    const saved = layoutFor([at("last", 0, 0), at("b", 1, 0), at("a", 1, 1)]);
+    const fresh = layoutFor([at("a", 0, 0), at("b", 0, 1), at("last", 1, 0)]);
+    const restored = reconcilePaneLayout(fresh, saved, "a", 0, mode);
+    assertOnirigiriLayout(restored);
+    expect(threadLayoutPositions(restored)).toEqual(
+      threadLayoutPositions(fresh).sort((a, b) => a.plane - b.plane || a.slot - b.slot),
+    );
+    expect(restored.cursor).toEqual({ row: 0, column: 0, split: 0 });
+  },
+);
+
+it("leaves a manually detached pane above its project on reload", () => {
+  const saved = layoutFor([pane("detached", 0, 0), pane("a", 1, 0), pane("b", 2, 0)]);
+  for (const column of saved.columns) column.planeIndex--;
+  const fresh = layoutFor([pane("a", 0, 0), pane("b", 1, 0), pane("detached", 1, 1)]);
+  const restored = reconcilePaneLayout(fresh, saved, "detached", 0, "rows");
+  assertOnirigiriLayout(restored);
+  expect(threadLayoutPositions(restored)).toEqual(threadLayoutPositions(saved));
+  expect(restored.cursor).toEqual({ row: -1, column: 0, split: 0 });
+});

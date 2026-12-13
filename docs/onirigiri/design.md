@@ -3,10 +3,11 @@
 `apps/spatial` runs T3's own router and app shell and replaces only the chat area with an Onirigiri
 workspace of thread panes and the tool panes users add beside them. The standalone sibling repository
 `onirigiri-t3-adapter` owns `@riteofstring/onirigiri-t3` and its pure row reconciliation; its README
-states those rules. The adapter keeps saved row order; `useWorkspacePanes` then orders rows by the
-sidebar's project order, so the sidebar decides row order and the saved layout decides the panes
-within each row in Projects mode. The spatial package compiles its unchanged TypeScript source exports directly into
-the application bundle. T3 retains ownership of selectors, persistence, routes and pane lifecycle.
+states those rules. The adapter keeps saved row order. `useWorkspacePanes` then applies the order in
+the Projects menu. Restoring or updating a workspace sorts whole project rows into the occupied row
+positions. Gaps, widths, splits and the order inside each row stay intact. Mixed rows and projects
+manually spread across multiple rows keep their positions. The spatial package compiles the adapter
+source directly into the application bundle. T3 owns selectors, persistence, routes and pane lifecycle.
 This page records constraints that span files and are easy to break without noticing.
 
 ## Build
@@ -97,9 +98,11 @@ This page records constraints that span files and are easy to break without noti
   between side panes of one chat, or into a new one, through `transferTab`.
 - Groups mode uses T3 thread group IDs across projects and environments. Names are labels only.
   Drafts use their pending group, tools follow their thread, and ungrouped panes come last.
-  Group membership takes priority over a saved position in another group. For group columns the
-  bridge swaps row and column coordinates during reconciliation, keeping the engine's spatial axes
-  and pane identities intact. Changes to thread activity alone must not rearrange an open group.
+  The sidebar publishes its thread order before collapse. Groups follow their first listed thread
+  and members follow the list, keeping split stacks together. Filtering the sidebar puts listed
+  threads first without removing other panes. Group membership takes priority over saved positions.
+  For group columns the bridge swaps row and column coordinates during reconciliation, keeping
+  the engine's spatial axes and pane identities intact. Streaming ticks do not determine the order.
 - Each layout mode keeps its own saved layout and switching remounts the workspace. A stored mode wins
   over `?layout=`. Persisted state uses the `onirigiri-t3:*` local storage keys and the
   `onirigiri-t3-pane-pictures` database; renaming either drops users' saved state.

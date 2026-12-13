@@ -1,3 +1,5 @@
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -48,19 +50,10 @@ const data = vi.hoisted(() => ({
 vi.mock("@t3tools/web/src/state/entities", () => ({
   useAllEnvironmentShellsBootstrapped: () => data.bootstrapped,
   useProjects: () => data.groups,
-  useThreadShells: () => data.threads,
+  useQuietThreadShells: () => data.threads,
 }));
-vi.mock("@t3tools/web/src/components/Sidebar.logic", () => ({
-  sortLogicalProjectsForSidebar: (groups: unknown) => groups,
-  orderItemsByPreferredIds: ({ items }: { items: unknown }) => items,
-}));
-vi.mock("@t3tools/web/src/hooks/useSettings", () => ({ useClientSettings: () => undefined }));
-vi.mock("@t3tools/web/src/logicalProject", () => ({
-  getProjectOrderKey: () => "unused",
-  selectProjectGroupingSettings: () => ({}),
-}));
-vi.mock("@t3tools/web/src/sidebarProjectGrouping", () => ({
-  buildSidebarProjectSnapshots: ({ projects }: { projects: unknown }) => projects,
+vi.mock("@t3tools/web/src/hooks/useSidebarProjectGroups", () => ({
+  useSidebarProjectGroups: () => data.groups,
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => ({ isReady: data.catalogReady }) }));
 vi.mock("@t3tools/web/src/connection/catalog", () => ({
@@ -123,6 +116,7 @@ it("waits for the environment catalog before providing an initial pane layout", 
 afterEach(async () => {
   if (renderer) await act(() => renderer!.unmount());
   renderer = undefined;
+  useWorkspaceFocusedThreadStore.getState().setSidebarThreadKeys([]);
   vi.unstubAllGlobals();
 });
 
@@ -281,4 +275,62 @@ it("uses groups across projects, keeps tools with their owner and puts ungrouped
   } finally {
     data.threads = initial;
   }
+});
+
+it("follows project picker reordering without adding or removing chats", async () => {
+  const initial = data.groups;
+  try {
+    await render("rows");
+    data.groups = initial.toReversed();
+    await render("rows");
+    expect(positions()).toEqual([
+      [id("three"), 0, 0],
+      [id("one"), 1, 0],
+      [id("two"), 1, 1],
+    ]);
+  } finally {
+    data.groups = initial;
+  }
+});
+
+it("uses sidebar order for groups and members even when activity order disagrees", async () => {
+  const initial = data.threads;
+  try {
+    data.threads = initial.map((t) =>
+      t.id === "two" ? { ...t, group: { id: "other", name: "Other" } } : t,
+    );
+    await render("group-rows");
+    const keys = ["two", "three", "one"].map((thread) =>
+      scopedThreadKey(scopeThreadRef("e" as EnvironmentId, thread as ThreadId)),
+    );
+    const publish = useWorkspaceFocusedThreadStore.getState().setSidebarThreadKeys;
+    await act(() => publish(keys));
+    expect(positions()).toEqual([
+      [id("two"), 0, 0],
+      [id("three"), 1, 0],
+      [id("one"), 1, 1],
+    ]);
+    const prev = useWorkspaceFocusedThreadStore.getState().sidebarThreadKeys;
+    await act(() => publish([...keys]));
+    expect(useWorkspaceFocusedThreadStore.getState().sidebarThreadKeys).toBe(prev);
+    await render("group-columns");
+    expect(positions()).toEqual([
+      [id("two"), 0, 0],
+      [id("three"), 0, 1],
+      [id("one"), 1, 1],
+    ]);
+  } finally {
+    data.threads = initial;
+  }
+});
+
+it("orders the visible part of a filtered list and retains off-list chats", async () => {
+  const key = scopedThreadKey(scopeThreadRef("e" as EnvironmentId, "three" as ThreadId));
+  useWorkspaceFocusedThreadStore.getState().setSidebarThreadKeys([key]);
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("three"), 0, 0],
+    [id("one"), 0, 1],
+    [id("two"), 1, 0],
+  ]);
 });

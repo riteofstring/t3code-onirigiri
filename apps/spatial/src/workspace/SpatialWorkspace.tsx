@@ -712,7 +712,7 @@ function SpatialWorkspaceView({
   useEffect(() => {
     const workspace = workspaceRef.current;
     if (!panes || !workspace) return;
-    const previous = panesRef.current;
+    const previous = panesRef.current ?? initialPanes;
     if (!previous || previous === panes) {
       panesRef.current = panes;
       return;
@@ -737,8 +737,8 @@ function SpatialWorkspaceView({
         const before = previousById.get(pane.paneId);
         return (
           !before ||
-          (grouped &&
-            (before.planeIndex !== pane.planeIndex || before.slotIndex !== pane.slotIndex))
+          before.planeIndex !== pane.planeIndex ||
+          (grouped && before.slotIndex !== pane.slotIndex)
         );
       })
     ) {
@@ -866,6 +866,7 @@ function SpatialWorkspaceView({
     applyChatTabs,
     fitSplits,
     gridAxes,
+    initialPanes,
     layoutMode,
     lifecycle,
     workspacePaneDefaults,

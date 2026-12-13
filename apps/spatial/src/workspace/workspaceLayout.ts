@@ -90,10 +90,57 @@ function transpose(layout: OnirigiriLayout): OnirigiriLayout {
   };
 }
 
+function columnsByRow(columns: WorkspaceColumn[]) {
+  const rows = new Map<number, WorkspaceColumn[]>();
+  for (const column of columns) {
+    const row = rows.get(column.planeIndex);
+    if (row) row.push(column);
+    else rows.set(column.planeIndex, [column]);
+  }
+  return rows;
+}
+
+function orderProjectRows(fresh: OnirigiriLayout, columns: WorkspaceColumn[]) {
+  const rowByPane = new Map(
+    fresh.columns.flatMap((column) =>
+      column.cells.map((cell) => [cell.paneId, column.planeIndex] as const),
+    ),
+  );
+  const occupied = columnsByRow(columns);
+  const savedRows = new Map<number, number | null>();
+  const mixed = new Set<number>();
+  for (const [index, row] of occupied) {
+    let first: number | undefined;
+    for (const column of row) {
+      for (const cell of column.cells) {
+        if (cell.paneId === null) continue;
+        const rank = rowByPane.get(cell.paneId)!;
+        first ??= rank;
+        if (first !== rank) mixed.add(index);
+        const previous = savedRows.get(rank);
+        savedRows.set(rank, previous === undefined || previous === index ? index : null);
+      }
+    }
+  }
+  const rows = [...savedRows].flatMap(([rank, index]) =>
+    index === null || mixed.has(index) ? [] : [{ rank, index, row: occupied.get(index)! }],
+  );
+  const slots = rows.map(({ index }) => index).sort((a, b) => a - b);
+  rows.sort((a, b) => a.rank - b.rank);
+  rows.forEach(({ row }, i) => {
+    for (const column of row) column.planeIndex = slots[i]!;
+  });
+}
+
 function alignGroupRows(fresh: OnirigiriLayout, current: OnirigiriLayout, rowGap: number) {
   const destinations = new Map(
     fresh.columns.flatMap((column) =>
       column.cells.map((cell) => [cell.paneId, column.planeIndex] as const),
+    ),
+  );
+  const desiredSlots = new Map(
+    fresh.columns.flatMap((column) =>
+      column.cells.map((cell) => [cell.paneId, slot(column)] as const),
     ),
   );
   const occupied = new Map<number, Set<number>>();
@@ -113,6 +160,15 @@ function alignGroupRows(fresh: OnirigiriLayout, current: OnirigiriLayout, rowGap
       (cell) => cell.paneId === null || destinations.get(cell.paneId) === planeIndex,
     );
     aligned.push({ ...withCells(column, cells, rowGap), planeIndex, slotIndex });
+  }
+  for (const row of columnsByRow(aligned).values()) {
+    const slots = row.map(slot).sort((a, b) => a - b);
+    const rank = (column: WorkspaceColumn) =>
+      Math.min(...column.cells.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
+    row.sort((a, b) => rank(a) - rank(b));
+    row.forEach((column, i) => {
+      column.slotIndex = slots[i]!;
+    });
   }
   return aligned;
 }
@@ -209,6 +265,7 @@ export function reconcilePaneLayout(
       ownerByPane.set(cell.paneId, added);
     }
   }
+  if (mode === "rows") orderProjectRows(fresh, columns);
   const ordered = columns.toSorted(columnOrder);
   const selectedId =
     focusedPaneId ??
