@@ -84,6 +84,8 @@ const atoms = await vi.hoisted(async () => {
       catalogValueAtom: Atom.make({ isReady: false, entries: new Map() }),
       connectionPhaseAtom: () => Atom.make("connected" as const),
       snapshotAtom: snapshots,
+      shellStateAtom: () => Atom.make({ status: "live" as const, removedAt: new Map() }),
+      threadFamilyAtom: () => Atom.make(AsyncResult.initial()),
       hiddenThreadTagsAtom: () => Atom.make<ReadonlyArray<string> | null>(null),
       threadGroupsEnabledAtom: () => Atom.make(false),
     }),

@@ -1296,10 +1296,13 @@ function SpatialWorkspaceView({
         const surface = toolPaneSurface(tool);
         if (surface?.kind === "terminal") {
           if (
-            !(await confirmTerminalClose([
-              surface.activeTerminalId,
-              ...surface.terminalIds.filter((id) => id !== surface.activeTerminalId),
-            ]))
+            !(await confirmTerminalClose(
+              [
+                surface.activeTerminalId,
+                ...surface.terminalIds.filter((id) => id !== surface.activeTerminalId),
+              ],
+              window,
+            ))
           )
             return false;
           for (const terminalId of surface.terminalIds) {

@@ -44,10 +44,12 @@ vi.mock("@t3tools/web/src/components/pullRequest/ThreadPullRequestsPanel", () =>
 vi.mock("@t3tools/web/src/components/ui/toast", () => ({
   toastManager: { add: vi.fn() },
 }));
-vi.mock("@t3tools/web/src/localApi", () => ({
-  readLocalApi: () => ({ dialogs: { confirm: async () => true } }),
+vi.mock("@t3tools/web/src/confirmDialog", () => ({
+  requestConfirmDialog: async () => true,
 }));
 vi.mock("@t3tools/web/src/hooks/useSettings", () => ({
+  ensureClientSettingsHydrated: async () => {},
+  getClientSettings: () => DEFAULT_CLIENT_SETTINGS,
   useClientSettings: (select: (settings: typeof DEFAULT_CLIENT_SETTINGS) => unknown) =>
     select(DEFAULT_CLIENT_SETTINGS),
 }));

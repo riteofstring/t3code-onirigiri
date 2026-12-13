@@ -20,6 +20,7 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "@t3tools/web/src/components/WorkspaceBreadcrumb";
+import { useOwnerWindow } from "@t3tools/web/src/lib/ownerWindow";
 import { toastManager } from "@t3tools/web/src/components/ui/toast";
 import { useDiffPanelStore } from "@t3tools/web/src/diffPanelStore";
 import { isElectron } from "@t3tools/web/src/env";
@@ -115,6 +116,7 @@ export function ToolPaneView({
     ) => void;
   };
 }) {
+  const view = useOwnerWindow();
   const interactive = useOnirigiriPaneInteractive();
   const active = focused && interactive;
   const threadRef = useMemo(
@@ -214,7 +216,7 @@ export function ToolPaneView({
     window.addEventListener("pointerdown", stop, true);
     window.addEventListener("keydown", leave, true);
     return stop;
-  }, [active, surface?.kind]);
+  }, [active, surface?.kind, view]);
   useEffect(() => {
     if (
       surface?.kind !== "preview" ||
@@ -342,21 +344,21 @@ export function ToolPaneView({
     )
       return;
     const keybindings = data.context.keybindings;
-    if (isTerminalCloseConfirmPending() && preventTerminalCloseShortcut(event, keybindings)) {
+    if (isTerminalCloseConfirmPending(view) && preventTerminalCloseShortcut(event, keybindings)) {
       event.stopPropagation();
       return;
     }
     if (
       event.defaultPrevented ||
-      isCommandPaletteOpen() ||
+      isCommandPaletteOpen(view) ||
       !(event.target instanceof HTMLElement) ||
       !rootRef.current?.contains(event.target) ||
-      document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")
+      view.document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")
     )
       return;
     const command = resolveShortcutCommand(event, keybindings, {
       context: {
-        terminalFocus: getTerminalFocusOwner() !== null,
+        terminalFocus: getTerminalFocusOwner(view.document) !== null,
         terminalOpen: true,
         previewFocus: false,
         previewOpen: false,
@@ -396,17 +398,19 @@ export function ToolPaneView({
         const id = surface.activeTerminalId;
         const summary = terminalSessions?.find((session) => session.target.terminalId === id)?.state
           .summary;
-        void confirmTerminalClose([resolveTerminalSessionLabel(id, summary)]).then((confirmed) => {
-          if (confirmed) void removeTerminal(id);
-        });
+        void confirmTerminalClose([resolveTerminalSessionLabel(id, summary)], view).then(
+          (confirmed) => {
+            if (confirmed) void removeTerminal(id);
+          },
+        );
         break;
       }
     }
   });
   useEffect(() => {
     if (!active || surface?.kind !== "terminal") return;
-    window.addEventListener("keydown", handleTerminalShortcut, true);
-    return () => window.removeEventListener("keydown", handleTerminalShortcut, true);
+    view.addEventListener("keydown", handleTerminalShortcut, true);
+    return () => view.removeEventListener("keydown", handleTerminalShortcut, true);
   }, [active, surface?.kind]);
   const actions: ThreadSurfaceActions = {
     onSendAnnotation(annotation, image) {

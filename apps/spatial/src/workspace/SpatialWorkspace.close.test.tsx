@@ -310,14 +310,14 @@ it("retains only the failed terminal after partial group closure and retries wit
     activeTerminalId: secondId,
   });
   expect(group()?.parentElement?.hasAttribute("inert")).toBe(false);
-  expect(fixture.confirm).toHaveBeenNthCalledWith(1, [secondId, firstId]);
+  expect(fixture.confirm).toHaveBeenNthCalledWith(1, [secondId, firstId], window);
   await clickClose();
   expect(fixture.closeTerminal.mock.calls.map(([request]) => request.input.terminalId)).toEqual([
     firstId,
     secondId,
     secondId,
   ]);
-  expect(fixture.confirm).toHaveBeenNthCalledWith(2, [secondId]);
+  expect(fixture.confirm).toHaveBeenNthCalledWith(2, [secondId], window);
   expect(stored()).toEqual([]);
   expect(group()).toBeNull();
 });

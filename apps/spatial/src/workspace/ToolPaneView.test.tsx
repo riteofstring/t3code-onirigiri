@@ -72,8 +72,10 @@ vi.mock("@t3tools/web/src/browser/browserDefaults", () => ({
 }));
 vi.mock("@t3tools/web/src/components/ui/button", () => ({ Button: () => null }));
 vi.mock("@t3tools/web/src/components/ui/toast", () => ({ toastManager: { add: state.toast } }));
-vi.mock("@t3tools/web/src/localApi", () => ({
-  readLocalApi: () => ({ dialogs: { confirm: state.confirm } }),
+vi.mock("@t3tools/web/src/confirmDialog", () => ({ requestConfirmDialog: state.confirm }));
+vi.mock("@t3tools/web/src/hooks/useSettings", () => ({
+  ensureClientSettingsHydrated: async () => {},
+  getClientSettings: () => ({ confirmTerminalClose: true }),
 }));
 vi.mock("@t3tools/web/src/env", () => ({ isElectron: false }));
 vi.mock("@t3tools/web/src/state/query", () => ({ formatEnvironmentQueryError: String }));
@@ -469,6 +471,7 @@ it("confirms the named terminal close, suppresses repeat and pending confirmatio
   expect(state.confirm).toHaveBeenCalledExactlyOnceWith(
     'Close terminal "Build shell"?\nThis stops the running process and clears its history.',
     { variant: "destructive" },
+    window,
   );
   expect(state.closeTerminal).not.toHaveBeenCalled();
   await act(async () => resolveConfirmation(false));

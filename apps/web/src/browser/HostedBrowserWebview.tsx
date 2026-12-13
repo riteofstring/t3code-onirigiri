@@ -22,7 +22,7 @@ import { usePreviewBridge } from "~/components/preview/usePreviewBridge";
 import { useThreadPreviewState } from "~/previewStateStore";
 import { useClientSettingsHydrated } from "~/hooks/useSettings";
 import { useViewportSize } from "~/hooks/useViewportSize";
-import { cn, isMacPlatform } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 
 import { browserSurfaceElementId, useBrowserSurfaceStore } from "./browserSurfaceStore";
 import { useActiveBrowserRecordingTabIds } from "./browserRecording";
@@ -453,8 +453,6 @@ export function HostedBrowserWebview(props: {
             (state.activityByTabId[runtimeTabId] ?? 0) > 0 ||
             pictureInPicture ||
             recordingActive,
-          // Electron 43 can permanently blank a macOS webview after `visibility: hidden`.
-          keepPaintableWhenInactive: isMacPlatform(navigator.platform),
           cornerRadius: current?.cornerRadius ?? 0,
           zIndex: current?.zIndex ?? 30,
           rect,

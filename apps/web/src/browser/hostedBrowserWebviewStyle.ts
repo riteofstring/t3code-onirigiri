@@ -28,7 +28,6 @@ const PARKED_BROWSER_WEBVIEW_OPACITY = 0.01;
 export function resolveHostedBrowserWebviewWrapperStyle(input: {
   readonly active: boolean;
   readonly renderingActive: boolean;
-  readonly keepPaintableWhenInactive?: boolean;
   readonly cornerRadius?: number;
   readonly zIndex?: number;
   readonly rect: BrowserSurfaceRect | null;
@@ -39,7 +38,6 @@ export function resolveHostedBrowserWebviewWrapperStyle(input: {
     active,
     cornerRadius = 0,
     hiddenSize,
-    keepPaintableWhenInactive = false,
     rect,
     projection,
     renderingActive,
@@ -85,7 +83,7 @@ export function resolveHostedBrowserWebviewWrapperStyle(input: {
     height: hiddenSize.height,
     zIndex: -1,
     pointerEvents: "none",
-    visibility: keepPaintableWhenInactive ? "visible" : "hidden",
+    visibility: "hidden",
   };
 }
 
