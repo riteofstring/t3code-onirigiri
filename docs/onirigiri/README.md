@@ -29,16 +29,15 @@ To change the engine or adapter, build and `pnpm pack` it, replace the tarball i
 
 ### As a packaged desktop app
 
-`npx vp run dist:desktop:dmg:arm64` on a Mac with Rust installed writes an unsigned disk image to
-`release/`; `dist:desktop:linux` and `dist:desktop:win:x64` build a Linux AppImage and a Windows
-installer the same way. The `Onirigiri Desktop Alpha` workflow builds all three on GitHub and
-attaches them to the run; for a tag named `onirigiri-alpha-*` it also collects them in a draft
-prerelease. The app installs as "Onirigiri for T3 Code (Alpha)", while its own windows and menus
-still say "T3 Code (Beta)". It reads and writes the same `~/.t3` data as T3 Code, so quit T3 Code
-first and keep a copy of that folder. On Windows the installer uses T3 Code's installer identity
-and install folder, so it replaces an installed T3 Code. The builds are unsigned: macOS asks you
-to allow the app under System Settings → Privacy & Security, and Windows SmartScreen asks you to
-choose "Run anyway". They carry no update feed, so the app does not update itself.
+For a separate installation with a fresh T3 workspace, set `ONIRIGIRI_TRIAL=true`. For the existing T3 profile, set `ONIRIGIRI_TRIAL=false` (the default). Set `T3CODE_DESKTOP_UPDATE_REPOSITORY=none` for both unsigned builds. Run the command on the target platform with Rust installed.
+
+| Platform      | Command                             | Output under `release/`     |
+| ------------- | ----------------------------------- | --------------------------- |
+| Apple silicon | `npx vp run dist:desktop:dmg:arm64` | Disk image                  |
+| Linux x64     | `npx vp run dist:desktop:linux`     | Debian package and AppImage |
+| Windows x64   | `npx vp run dist:desktop:win:x64`   | Installer                   |
+
+The `Onirigiri Desktop Alpha` workflow builds both editions. A tag named `onirigiri-alpha-*` collects the downloads into a draft prerelease. See [Install](../../README.md#install) before running either build. The existing-profile installer replaces T3 on Windows.
 
 ### In the browser
 

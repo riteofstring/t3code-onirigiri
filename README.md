@@ -14,51 +14,22 @@ This is an alpha. It is not made, endorsed or supported by the T3 Code team.
 
 ## Install
 
-You do not need to build anything. Every
-[release](https://github.com/riteofstring/t3code-onirigiri/releases) carries a ready-made installer
-for each platform under **Assets**. Take the newest release.
+Open [Releases](https://github.com/riteofstring/t3code-onirigiri/releases) and choose your platform under **Try Onirigiri**. Open the download and launch **Onirigiri Trial**. It includes T3 Code and opens the normal workspace. Click **Start without a project** or **Add project**. You can leave your usual T3 app running.
 
-Before you install, quit T3 Code if it is running. This app reads and writes the same `~/.t3` data
-as T3 Code, so keep a copy of that folder.
+The trial uses `~/.onirigiri-trial` for its local data and has a separate desktop profile. It does not install a global `t3` command. Your project files and any agents you choose to use are real. To send prompts, use an installed provider or follow [provider setup](docs/user/install.md).
 
-### macOS (Apple silicon)
+**Already using T3?** Choose **Use existing T3 data** only if you want the fork to open your existing projects, chats and settings. Quit T3 and back up your T3 data folder (normally `~/.t3`) first. Opening this build can upgrade the database. The Windows installer replaces T3 Code. On macOS and Linux, keep the original app closed while using this build.
 
-1. Download the `.dmg` file and open it.
-2. Drag "Onirigiri for T3 Code (Alpha)" onto the Applications folder.
-3. Open the app from Applications. macOS says "Not Opened" because Apple could not verify the
-   app. Choose **Done**, not Move to Trash.
-4. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to the note
-   that the app was blocked, choose **Open Anyway**, then confirm with your password or Touch ID.
-   You do this once; after that the app opens like any other.
+Look for **Try** or **Use-T3** in the filename. Older releases without those labels share T3 data.
 
-There is no installer for Intel Macs.
+| Platform              | Open this file                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| macOS, Apple silicon  | Open the `.dmg`, drag the app into Applications and open it there.                            |
+| Windows, x64          | Run the `.exe`. The installer launches the app when it finishes.                              |
+| Ubuntu or Debian, x64 | Open the `.deb` in the software installer, choose **Install**, then launch from the app menu. |
+| Other Linux, x64      | In the `.AppImage` file’s properties, allow running it as a program, then double-click it.    |
 
-### Windows (x64)
-
-1. Download the `.exe` file and run it.
-2. Windows shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
-3. The installer finishes by itself and starts the app.
-
-The installer uses T3 Code's installer identity and install folder, so it replaces an installed
-T3 Code. Where Smart App Control is on, Windows blocks the installer and offers no way to run it.
-
-### Linux (x64)
-
-1. Download the `.AppImage` file.
-2. In a terminal, in the folder you downloaded it to, make the file executable and start it:
-
-   ```bash
-   chmod +x ./Onirigiri-*.AppImage
-   ./Onirigiri-*.AppImage
-   ```
-
-### After installing
-
-The installers are unsigned, which is why macOS and Windows ask before the first launch. The app
-is named "Onirigiri for T3 Code (Alpha)"; its own windows and menus still say "T3 Code (Beta)".
-
-Like T3 Code, it drives the coding agents already installed and signed in on your machine. See
-[Install and first run](docs/user/install.md) for the providers and how to set them up.
+These alpha builds are unsigned. macOS or Windows may prompt you or prevent launch. They do not update automatically.
 
 Unlike T3 Code, this fork sends no product usage data unless you set
 `T3CODE_TELEMETRY_ENABLED=true`. [Product usage data](docs/user/telemetry.md) lists what T3 Code
@@ -103,7 +74,7 @@ The [Onirigiri guide](docs/onirigiri/README.md#using-the-workspace) covers the r
 - The Windows build leaves out the runtime T3 Code installs into a WSL distro, so running agents
   in WSL is untested and may not work.
 - The app does not update itself. Download newer builds from Releases.
-- The fork follows T3 Code's `main` as of 7 November 2026.
+- This branch includes T3 Code nightly `0.1.17-nightly.20261212.6133`.
 
 ## Reporting problems
 

@@ -358,3 +358,9 @@ app keeps one routed thread.
 - The spatial app has no box, text, or icon drop shadows, including shared chat controls,
   notifications, menus, and tooltips, in either theme or presentation mode. Keyboard focus uses
   outlines. The rule lives in the spatial stylesheet; other T3 clients retain their own styling.
+
+## Desktop editions
+
+The download determines the installation identity before an installer can replace an existing app. Both editions run the same T3 client and Onirigiri engine. Electron reads the trial product name before startup changes the menu name. The trial owns a different package, link handler, Electron profile, recovery directory and local server home. It leaves the global CLI alone on first launch.
+
+The trial passes its home to the bundled server explicitly because an inherited `T3CODE_HOME` takes precedence over the desktop bootstrap payload. The packaged launch check sets that variable to a seeded T3 home and verifies that starting a trial chat leaves it untouched. This separation covers app state. Projects and provider accounts remain available to either app.

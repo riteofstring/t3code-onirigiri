@@ -1,3 +1,4 @@
+import { isTrial } from "./DesktopEdition.ts";
 import * as Option from "effect/Option";
 
 export type JoinPath = (first: string, ...segments: string[]) => string;
@@ -15,6 +16,7 @@ export function resolveDesktopBaseDir(input: {
   readonly joinPath: JoinPath;
   readonly t3Home: Option.Option<string>;
 }): string {
+  if (isTrial) return input.joinPath(input.homeDirectory, ".onirigiri-trial");
   return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
     input.joinPath(input.homeDirectory, ".t3"),
   );

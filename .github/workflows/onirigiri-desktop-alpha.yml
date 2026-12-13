@@ -1,10 +1,6 @@
 name: Onirigiri Desktop Alpha
 
-# Builds unsigned installers of the desktop app with the Onirigiri workspace:
-# an Apple silicon disk image, a Linux x64 AppImage and a Windows x64
-# installer. Run it by hand, or push a tag named onirigiri-alpha-*. The
-# installers are attached to the run. A tag also collects them in a draft
-# prerelease, which is public only once someone publishes it.
+# Trial and Use-T3 use separate package identities. Only tagged builds get a draft release.
 
 on:
   workflow_dispatch:
@@ -16,30 +12,31 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.label }}
-    runs-on: ${{ matrix.runner }}
+    name: Build ${{ matrix.edition }} for ${{ matrix.build.label }}
+    runs-on: ${{ matrix.build.runner }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
+        edition: [Try, Use-T3]
+        build:
           - label: macOS arm64
             runner: macos-15
             rust_target: aarch64-apple-darwin
             script: dist:desktop:dmg:arm64
-            artifact: onirigiri-t3code-macos-arm64
+            artifact: macos-arm64
             files: release/*.dmg
           - label: Linux x64
             runner: ubuntu-24.04
             rust_target: x86_64-unknown-linux-gnu
             script: dist:desktop:linux
-            artifact: onirigiri-t3code-linux-x64
-            files: release/*.AppImage
+            artifact: linux-x64
+            files: release/*.AppImage release/*.deb
           - label: Windows x64
             runner: windows-2025
             rust_target: x86_64-pc-windows-msvc
             script: dist:desktop:win:x64
-            artifact: onirigiri-t3code-windows-x64
+            artifact: windows-x64
             files: release/*.exe
     steps:
       # checkout's credential cleanup runs submodule foreach even with
@@ -65,7 +62,7 @@ jobs:
           install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/spatial... --filter=@t3tools/scripts...
 
       - name: Add Rust target
-        run: rustup target add ${{ matrix.rust_target }}
+        run: rustup target add ${{ matrix.build.rust_target }}
 
       - name: Install Linux build libraries
         if: runner.os == 'Linux'
@@ -78,7 +75,8 @@ jobs:
       - name: Build installer
         env:
           T3CODE_DESKTOP_UPDATE_REPOSITORY: none
-        run: vp run ${{ matrix.script }}
+          ONIRIGIRI_TRIAL: ${{ matrix.edition == 'Try' }}
+        run: vp run ${{ matrix.build.script }}
 
       # macOS reports a downloaded app without a valid signature as damaged, so
       # the app inside the disk image must carry the build's ad hoc signature.
@@ -92,23 +90,37 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$mount"/*.app
           codesign --display --verbose=2 "$mount"/*.app 2>&1 | grep -x "Signature=adhoc"
 
+      - name: Verify the packaged workspace
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dpkg-deb -x release/*.deb "$RUNNER_TEMP/installed"
+          options=()
+          if [[ "${{ matrix.edition }}" == Try ]]; then
+            options+=(--trial)
+            exe=onirigiri-trial
+          else
+            exe=t3code
+          fi
+          app="$(find "$RUNNER_TEMP/installed/opt" -type f -name "$exe" -print -quit)"
+          test -x "$app"
+          xvfb-run -a node scripts/smoke-desktop-app.ts --executable "$app" "${options[@]}"
+
       - name: Name the installer after the fork
         shell: bash
         run: |
           set -euo pipefail
-          prefix="Onirigiri-"
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            prefix="Onirigiri-${GITHUB_REF_NAME#onirigiri-}-"
-          fi
-          for file in ${{ matrix.files }}; do
-            mv "$file" "$(dirname "$file")/${prefix}$(basename "$file")"
+          mkdir -p installers
+          for file in ${{ matrix.build.files }}; do
+            mv "$file" "installers/Onirigiri-${{ matrix.edition }}-${{ matrix.build.artifact }}.${file##*.}"
           done
 
       - name: Upload installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.files }}
+          name: onirigiri-${{ matrix.edition }}-${{ matrix.build.artifact }}
+          path: installers/*
           if-no-files-found: error
           retention-days: 14
 
@@ -133,6 +145,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/Onirigiri"
+          cat > notes.md <<EOF
+          **Try Onirigiri** opens T3 Code with a fresh workspace. It installs alongside T3 and keeps its own local data.
+
+          [Mac · Apple silicon]($url-Try-macos-arm64.dmg) · [Windows · x64]($url-Try-windows-x64.exe) · [Ubuntu / Debian · x64]($url-Try-linux-x64.deb) · [Linux AppImage · x64]($url-Try-linux-x64.AppImage)
+
+          **Use existing T3 data** opens your real workspace. Quit T3 and back up your data first. The Windows installer replaces T3 Code.
+
+          [Mac · Apple silicon]($url-Use-T3-macos-arm64.dmg) · [Windows · x64]($url-Use-T3-windows-x64.exe) · [Ubuntu / Debian · x64]($url-Use-T3-linux-x64.deb) · [Linux AppImage · x64]($url-Use-T3-linux-x64.AppImage)
+
+          Unsigned alpha builds can trigger an operating system prompt and do not auto-update. See the [first-launch guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/README.md#install).
+          EOF
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" installers/* --clobber
           else
@@ -141,5 +165,5 @@ jobs:
               --prerelease \
               --verify-tag \
               --title "Onirigiri for T3 Code (Alpha): ${GITHUB_REF_NAME#onirigiri-}" \
-              --notes "Unsigned alpha installers for macOS (Apple silicon), Windows (x64) and Linux (x64). The [README](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/README.md) has the first-launch steps and the known limits. These builds do not update themselves."
+              --notes-file notes.md
           fi

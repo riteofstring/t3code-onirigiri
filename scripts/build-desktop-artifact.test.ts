@@ -23,6 +23,7 @@ import {
   createBuildConfig,
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
+  parseWslRuntimeArchiveMembers,
   renderMacPasskeyEntitlements,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
@@ -361,6 +362,45 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ),
       ),
     ),
+  );
+
+  it.effect("keeps the trial installer, links and Linux files separate from T3", () =>
+    Effect.gen(function* () {
+      const build = (platform: "mac" | "linux" | "win", target: string, trial: boolean) =>
+        createBuildConfig(platform, target, "0.1.17", false, false, undefined, undefined).pipe(
+          Effect.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({
+                env: {
+                  ONIRIGIRI_TRIAL: String(trial),
+                  GITHUB_REPOSITORY: "pingdotgg/t3code",
+                },
+              }),
+            ),
+          ),
+        );
+      for (const [platform, target] of [
+        ["win", "nsis"],
+        ["linux", "AppImage"],
+        ["mac", "dmg"],
+      ] as const) {
+        const sample = yield* build(platform, target, true);
+        const existing = yield* build(platform, target, false);
+        assert.equal(existing.appId, "com.t3tools.t3code");
+        assert.equal(sample.appId, "dev.onirigiri.trial");
+        assert.equal(sample.productName, "Onirigiri Trial");
+        assert.notEqual(sample.productName, existing.productName);
+        assert.isNull(sample.publish);
+        if (platform === "win") continue;
+        assert.include(JSON.stringify(sample[platform]), '"onirigiri-trial"');
+        assert.notInclude(JSON.stringify(sample[platform]), '"t3code"');
+        assert.include(JSON.stringify(existing[platform]), '"t3code"');
+        if (platform === "linux") {
+          assert.notInclude(JSON.stringify(sample.deb), "/usr/share/doc/t3code/");
+          assert.notInclude(JSON.stringify(sample.deb), "com.t3tools.t3code.metainfo");
+        }
+      }
+    }),
   );
 
   it.effect("packages every platform with Node inspector flags off and run-as-Node left on", () =>

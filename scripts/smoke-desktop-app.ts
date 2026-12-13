@@ -20,6 +20,7 @@ const STEP_TIMEOUT_MS = 60_000;
 const { values } = NodeUtil.parseArgs({
   options: {
     executable: { type: "string" },
+    trial: { type: "boolean" },
     // An unpackaged app directory for a plain Electron executable, as PR CI runs it.
     app: { type: "string" },
     "artifacts-dir": { type: "string" },
@@ -28,12 +29,14 @@ const { values } = NodeUtil.parseArgs({
 const executable = values.executable;
 if (!executable)
   throw new Error(
-    "Usage: smoke-desktop-app.ts --executable <app> [--app <dir>] [--artifacts-dir <dir>]",
+    "Usage: smoke-desktop-app.ts --executable <app> [--app <dir>] [--trial] [--artifacts-dir <dir>]",
   );
+if (values.trial && NodeOS.type() !== "Linux")
+  throw new Error("The isolated trial smoke check runs on Linux.");
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "desktop-launch-check");
 
 const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-desktop-launch-"));
-const t3Home = NodePath.join(home, "t3");
+const t3Home = NodePath.join(home, ".t3");
 NodeFS.mkdirSync(NodePath.join(t3Home, "userdata"), { recursive: true });
 NodeFS.copyFileSync(FIXTURE_DB, NodePath.join(t3Home, "userdata/statev2.sqlite"));
 
@@ -84,10 +87,10 @@ try {
     ],
     {
       stdio: ["ignore", "inherit", "pipe"],
-      // HOME stays real: on macOS a fake HOME has no login keychain, and safeStorage blocks the
-      // main process on a keychain dialog. macOS keeps its Electron profile in the runner's HOME.
+      // macOS needs the login keychain in the real HOME. The Linux trial uses HOME even with T3CODE_HOME set.
       env: {
         ...process.env,
+        ...(NodeOS.type() === "Linux" ? { HOME: home } : {}),
         XDG_CONFIG_HOME: NodePath.join(home, ".config"),
         XDG_DATA_HOME: NodePath.join(home, ".local/share"),
         T3CODE_HOME: t3Home,
@@ -106,12 +109,36 @@ try {
   const page =
     context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_TIMEOUT_MS }));
   try {
-    step = `finding "${THREAD_TITLE}" in the sidebar`;
-    const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
-    await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
-    step = "opening the thread";
-    await thread.click();
-    await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
+    if (values.trial) {
+      step = "starting a chat without a project in the separate trial";
+      await page
+        .getByRole("button", { name: "Start without a project" })
+        .click({ timeout: STEP_TIMEOUT_MS });
+      await page.getByTestId("composer-editor").first().waitFor({ timeout: STEP_TIMEOUT_MS });
+      if (
+        !NodeFS.existsSync(NodePath.join(home, ".onirigiri-trial", "userdata", "statev2.sqlite"))
+      ) {
+        throw new Error("The trial did not create its own database.");
+      }
+      const original = NodePath.join(t3Home, "userdata");
+      if (
+        NodeFS.readdirSync(original).length !== 1 ||
+        !NodeFS.readFileSync(NodePath.join(original, "statev2.sqlite")).equals(
+          NodeFS.readFileSync(FIXTURE_DB),
+        ) ||
+        NodeFS.existsSync(NodePath.join(home, ".config", "t3code-v2")) ||
+        NodeFS.existsSync(NodePath.join(home, ".local", "bin", "t3"))
+      ) {
+        throw new Error("The trial changed the existing T3 home, Electron profile or CLI.");
+      }
+    } else {
+      step = `finding "${THREAD_TITLE}" in the sidebar`;
+      const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
+      await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
+      step = "opening the thread";
+      await thread.click();
+      await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
+    }
   } catch (error) {
     try {
       NodeFS.mkdirSync(artifactsDir, { recursive: true });
@@ -121,13 +148,20 @@ try {
     }
     throw error;
   }
-  console.log("Desktop launch check passed: the app opened and showed the seeded thread.");
+  console.log(
+    values.trial
+      ? "Trial opened its own workspace and started a chat."
+      : "Desktop launch check passed: the app opened and showed the seeded thread.",
+  );
 } catch (error) {
   console.error(`Desktop launch check failed while ${step}.`);
   console.error(error instanceof Error ? error.message : error);
   try {
     NodeFS.mkdirSync(artifactsDir, { recursive: true });
-    const logs = NodePath.join(t3Home, "userdata/logs");
+    const logs = NodePath.join(
+      values.trial ? NodePath.join(home, ".onirigiri-trial") : t3Home,
+      "userdata/logs",
+    );
     if (NodeFS.existsSync(logs)) {
       NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
       const serverLog = NodePath.join(logs, "server-child.log");

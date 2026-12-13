@@ -11,6 +11,7 @@ import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
 
+import { isTrial, trial } from "../app/DesktopEdition.ts";
 import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
 import { unavailableHtml } from "../window/DesktopFrontendPages.ts";
 import { proxyRequest } from "./FrontendServer.ts";
@@ -21,6 +22,11 @@ const DESKTOP_DEVELOPMENT_SCHEME = "t3code-dev";
 
 export function getDesktopScheme(isDevelopment: boolean): string {
   return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;
+}
+
+// The trial keeps the renderer origin expected by the bundled server, but owns a separate OS link handler.
+export function getDesktopLinkScheme(isDevelopment: boolean): string {
+  return isTrial ? trial.scheme : getDesktopScheme(isDevelopment);
 }
 
 export function getDesktopOrigin(isDevelopment: boolean): string {
