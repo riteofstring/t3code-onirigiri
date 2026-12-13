@@ -81,7 +81,7 @@ import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
 import { useSurfaceNavigation } from "../../surfaceNavigation";
-import { useWorkspaceFocusedThreadStore } from "../../workspaceFocusedThreadStore";
+import { useWorkspaceRowHighlight } from "../../workspaceFocusedThreadStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { useUiStateStore } from "../../uiStateStore";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
@@ -845,9 +845,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
   // The highlight follows workspace focus immediately; behaviour stays with the route.
-  const isCurrent = useWorkspaceFocusedThreadStore((state) =>
-    state.focusedThreadKey === null ? props.isActive : state.focusedThreadKey === threadKey,
-  );
+  const { isCurrent, overviewRef } = useWorkspaceRowHighlight(threadKey, props.isActive);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
@@ -862,7 +860,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
   // A preview row draws from its thread alone: its sample checkouts and links don't exist.
   const leaseLiveStatus = leased && !props.preview;
-  const { revealRef } = props;
+  const revealRef = overviewRef ?? props.revealRef;
   const rowRef = (row: HTMLElement | null) => {
     const stopReveal = row === null ? undefined : revealRef?.(row, threadKey);
     const releaseLease = leaseRowRef(row);

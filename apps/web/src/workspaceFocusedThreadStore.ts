@@ -3,6 +3,8 @@ import { create } from "zustand";
 interface WorkspaceFocusedThreadStore {
   sidebarThreadKeys: readonly string[];
   setSidebarThreadKeys: (keys: readonly string[]) => void;
+  overviewRowKey: string | null | undefined;
+  setOverviewRowKey: (key: string | null | undefined) => void;
   focusedThreadKey: string | null;
   setFocusedThreadKey: (threadKey: string | null) => void;
 }
@@ -16,9 +18,30 @@ export const useWorkspaceFocusedThreadStore = create<WorkspaceFocusedThreadStore
         ? state
         : { sidebarThreadKeys: keys },
     ),
+  overviewRowKey: undefined,
+  setOverviewRowKey: (key) =>
+    set((state) => (state.overviewRowKey === key ? state : { overviewRowKey: key })),
   focusedThreadKey: null,
   setFocusedThreadKey: (threadKey) =>
     set((state) =>
       state.focusedThreadKey === threadKey ? state : { focusedThreadKey: threadKey },
     ),
 }));
+
+function revealOverviewRow(row: HTMLElement | null) {
+  if (!row) return;
+  const frame = requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
+  return () => cancelAnimationFrame(frame);
+}
+
+export function useWorkspaceRowHighlight(rowKey: string, active: boolean) {
+  const selected = useWorkspaceFocusedThreadStore((state) => {
+    if (state.overviewRowKey !== undefined)
+      return state.overviewRowKey === rowKey ? "overview" : false;
+    return state.focusedThreadKey === null ? active : state.focusedThreadKey === rowKey;
+  });
+  return {
+    isCurrent: Boolean(selected),
+    overviewRef: selected === "overview" ? revealOverviewRow : undefined,
+  };
+}

@@ -8,6 +8,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useState } from "react";
+import { useWorkspaceFocusedThreadStore } from "../../workspaceFocusedThreadStore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   pickSnoozePreset,
@@ -162,7 +163,12 @@ export function useSidebarOutlines(input: {
     );
   };
   const outlines = sidebarOutlines(input.sections, new Set(stored), routeKey, input.settledThreads);
+  const collapsedRowKey = useWorkspaceFocusedThreadStore((state) => {
+    const key = state.overviewRowKey === undefined ? routeKey : state.overviewRowKey;
+    return key !== null && outlines.get(key)?.collapsed ? key : null;
+  });
   return {
+    collapsedRowKey,
     /** By thread key. */
     outlines,
     /** By heading row id. */
@@ -172,9 +178,8 @@ export function useSidebarOutlines(input: {
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),
     toggleGroup,
-    // A collapsed group still shows the open thread's row, so settling it finds the thread after it.
     orderedThreadKeys: threadKeys.filter(
-      (key) => key === routeKey || !outlines.get(key)?.collapsed,
+      (key) => key === collapsedRowKey || !outlines.get(key)?.collapsed,
     ),
   };
 }

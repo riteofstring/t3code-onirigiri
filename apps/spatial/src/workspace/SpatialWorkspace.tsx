@@ -955,6 +955,29 @@ function SpatialWorkspaceView({
     return () => useWorkspaceFocusedThreadStore.getState().setFocusedThreadKey(null);
   }, [active]);
 
+  const overviewPaneRef = useRef<string | null | undefined>(undefined);
+  const highlightOverviewPane = useCallback((paneId: string | null) => {
+    if (overviewPaneRef.current === paneId) return;
+    overviewPaneRef.current = paneId;
+    const pane =
+      paneId === null ? undefined : workspaceRef.current?.getScene().paneById.get(paneId);
+    const data = pane?.data as ThreadPaneData | WorkspaceDraft | undefined;
+    const key = !data
+      ? null
+      : "draftId" in data
+        ? `draft:${data.draftId}`
+        : scopedThreadKey(scopeThreadRef(data.environmentId, data.threadId));
+    useWorkspaceFocusedThreadStore.getState().setOverviewRowKey(key);
+  }, []);
+  useEffect(() => {
+    if (!overview || !active) return;
+    highlightOverviewPane(workspaceRef.current?.getSnapshot().focusedPaneId ?? null);
+    return () => {
+      overviewPaneRef.current = undefined;
+      useWorkspaceFocusedThreadStore.getState().setOverviewRowKey(undefined);
+    };
+  }, [active, overview, highlightOverviewPane]);
+
   const onFocusedPaneFrame = useCallback(
     (frame: WorkspaceFocusedPaneFrame | null, moving: boolean) => {
       syncMaximized();
@@ -965,7 +988,9 @@ function SpatialWorkspaceView({
       lifecycle?.setMoving(activeRef.current && moving);
       const snapshot = workspaceRef.current?.getSnapshot();
       if (snapshot?.presentationMode === "overview") {
-        lifecycle?.setOverviewFocus(frame?.paneId ?? snapshot.focusedPaneId ?? null);
+        const selected = snapshot.focusedPaneId ?? null;
+        if (activeRef.current) highlightOverviewPane(selected);
+        lifecycle?.setOverviewFocus(selected);
         lifecycle?.setFocus(null);
         return;
       }
@@ -1018,6 +1043,7 @@ function SpatialWorkspaceView({
     [
       alwaysLive,
       getPanes,
+      highlightOverviewPane,
       syncFocusedRowHeight,
       syncMaximized,
       lifecycle,
@@ -1054,13 +1080,15 @@ function SpatialWorkspaceView({
       lifecycle.setMoving(false);
       return;
     }
-    const paneId = workspaceRef.current?.getSnapshot().focusedPaneId;
+    const snapshot = workspaceRef.current?.getSnapshot();
+    if (!snapshot || snapshot.presentationMode === "overview") return;
+    const paneId = snapshot.focusedPaneId;
     if (paneId && paneId !== focusedPaneIdRef.current && paneData.has(paneId)) {
       focusedPaneIdRef.current = paneId;
       lifecycle.setOverviewFocus(paneId);
-      lifecycle.setFocus(overview ? null : paneId);
+      lifecycle.setFocus(paneId);
     }
-  }, [active, lifecycle, paneData, overview]);
+  }, [active, lifecycle, paneData]);
 
   const pendingRoutePaneRef = useRef<string | null>(null);
   const focusRoutePane = useEffectEvent((paneId: string, restoring: boolean) => {

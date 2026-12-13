@@ -1,3 +1,4 @@
+import { useWorkspaceRowHighlight } from "../../workspaceFocusedThreadStore";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -141,6 +142,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   ) => void;
 }) {
   const { draftId, onContextMenu, onDiscard, onNavigate } = props;
+  const { isCurrent, overviewRef } = useWorkspaceRowHighlight(`draft:${draftId}`, props.isActive);
   const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
   const gt = useGT();
   const resolve = useMessages();
@@ -183,7 +185,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     title: preview,
     statusLabel: gt`Unsent draft`,
     projectDisplayName: props.projectDisplayName,
-    isActive: props.isActive,
+    isActive: isCurrent,
   });
   const handleActivate = () => onNavigate(draftId);
   const handleKeyDown = (event: ReactKeyboardEvent) => {
@@ -214,13 +216,14 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
       <div
         role="button"
         tabIndex={0}
+        ref={overviewRef}
         data-sidebar-row={`draft:${draftId}`}
         aria-label={accessibility.label}
         aria-current={accessibility.current}
         data-testid="sidebar-draft-row"
         className={cn(
           "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left text-sidebar-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          props.isActive
+          isCurrent
             ? "bg-sidebar-row-active forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
             : draftSurfaceClassName,
         )}

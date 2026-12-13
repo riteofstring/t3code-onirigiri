@@ -11,6 +11,8 @@ import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
 import { SpatialWorkspace } from "./SpatialWorkspace";
 import {
   createPaneLifecycleStore,
@@ -1108,4 +1110,78 @@ it("applies sidebar order that arrives between catalog readiness and first works
   expect(status()).toContain("Grid cell (1, 0), split 1: origin");
   await key("ArrowLeft");
   expect(status()).toContain("Grid cell (0, 0), split 1: right");
+});
+
+it.each(["pictures", "all-live"])(
+  "previews the overview cursor in the sidebar without routing in %s",
+  async (mode) => {
+    if (mode === "all-live") vi.stubEnv("MODE", "all-live");
+    fixture.panes = [pane("origin", 0, 0), pane("right", 0, 1), pane("lower", 1, 1)];
+    const keyOf = (id: string) =>
+      scopedThreadKey(scopeThreadRef("e" as EnvironmentId, id as ThreadId));
+    const sidebar = () => useWorkspaceFocusedThreadStore.getState();
+    await render();
+    await key("o");
+    expect(sidebar().overviewRowKey).toBe(keyOf("origin"));
+    await key("ArrowRight");
+    expect(sidebar().overviewRowKey).toBe(keyOf("right"));
+    await key("ArrowDown");
+    await act(() => vi.advanceTimersByTime(1000));
+    expect(sidebar().overviewRowKey).toBe(keyOf("lower"));
+    expect(workspace().dataset.presentationMode).toBe("overview");
+    expect(fixture.navigate).not.toHaveBeenCalled();
+    await key("o");
+    await act(() => vi.advanceTimersByTime(1000));
+    expect(sidebar().overviewRowKey).toBeUndefined();
+    expect(sidebar().focusedThreadKey).toBe(keyOf("lower"));
+    expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: "e", threadId: "lower" },
+    });
+  },
+);
+
+it("highlights tool owners and drafts and clears the overview highlight over gaps", async () => {
+  fixture.panes = [
+    pane("origin", 0, 0),
+    {
+      paneId: "tool-owned",
+      title: "Terminal",
+      surfaceKind: "terminal",
+      planeIndex: 0,
+      slotIndex: 1,
+      data: {
+        paneId: "tool-owned",
+        kind: "terminal",
+        environmentId: "e",
+        threadId: "right",
+        terminalId: "pane-test",
+      },
+    },
+    {
+      paneId: "draft:e:d1",
+      surfaceKind: "draft",
+      title: "New thread",
+      planeIndex: 0,
+      slotIndex: 2,
+      data: { draftId: "d1", environmentId: "e", projectId: "p", threadId: "unsent" },
+    },
+    pane("right", 0, 4),
+  ];
+  const selected = () => useWorkspaceFocusedThreadStore.getState().overviewRowKey;
+  await render();
+  await key("o");
+  await key("ArrowRight");
+  expect(selected()).toBe(
+    scopedThreadKey(scopeThreadRef("e" as EnvironmentId, "right" as ThreadId)),
+  );
+  await key("ArrowRight");
+  expect(selected()).toBe("draft:d1");
+  await key("ArrowRight");
+  expect(selected()).toBeNull();
+  await key("ArrowRight");
+  expect(status()).toContain("right");
+  expect(fixture.navigate).not.toHaveBeenCalled();
+  await act(() => root.render(null));
+  expect(selected()).toBeUndefined();
 });

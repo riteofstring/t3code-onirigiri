@@ -317,8 +317,11 @@ app keeps one routed thread.
   visited. Activity is read through a stable object, not a context value, so switching it does not
   re-render the ChatView. `autofocusComposer` is off when arrow keys navigate between views; typing
   still reaches the composer through type-to-focus.
-- `workspaceFocusedThreadStore.ts` lets the sidebar highlight the focused thread at once while the
-  route follows only after navigation pauses; null leaves the highlight to the route.
+- `workspaceFocusedThreadStore.ts` lets the sidebar highlight the focused thread immediately.
+  In overview, the selected pane temporarily owns the highlight without opening the chat or
+  changing the route. A tool highlights its owner, a draft highlights its draft row and an empty
+  cell highlights nothing. A collapsed group shows the selected row without changing the saved
+  collapse state. Leaving overview hands the highlight back to normal focus or the open route.
 - A desktop pop-out owns its chat and uses its own T3 panel and terminal shortcuts. The
   workspace releases the original composer until the thread returns. Browser session cleanup
   still reaches an existing workspace preview, so closing a session in either window leaves
