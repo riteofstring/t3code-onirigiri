@@ -3,6 +3,7 @@ import {
   type OnirigiriWorkspaceHandle,
 } from "@riteofstring/onirigiri";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { ChatViewActivityContext } from "@t3tools/web/src/components/chatViewActivity";
 import { PaneWindowControls } from "@t3tools/web/src/components/chat/PanelLayoutControls";
 import type { ChatPaneControls } from "@t3tools/web/src/components/chatPaneControls";
@@ -20,7 +21,7 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "@t3tools/web/src/components/WorkspaceBreadcrumb";
-import { useOwnerWindow } from "@t3tools/web/src/lib/ownerWindow";
+import { isElementOfAnyWindow, useOwnerWindow } from "@t3tools/web/src/lib/ownerWindow";
 import { toastManager } from "@t3tools/web/src/components/ui/toast";
 import { useDiffPanelStore } from "@t3tools/web/src/diffPanelStore";
 import { isElectron } from "@t3tools/web/src/env";
@@ -113,6 +114,7 @@ export function ToolPaneView({
       surfaceId: string,
       event: React.MouseEvent<HTMLElement>,
       selectedIds: readonly string[],
+      filePath: string | null,
     ) => void;
   };
 }) {
@@ -165,20 +167,21 @@ export function ToolPaneView({
   }
   const rootRef = useRef<HTMLDivElement>(null);
   const activity = usePaneActivity(active, interactive, rootRef);
+  const surfaceKind = surface?.kind;
   // Arriving at a pane takes the keyboard from the chat left behind at once, so typing never lands
   // there, and hands it to the pane's text field (file search, address bar) once that can take it.
   useEffect(() => {
     const root = rootRef.current;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Arrival focus runs when the pane becomes active or its kind changes, not on every surface update.
-    if (!active || !surface || surface.kind === "terminal" || !root) return;
+    if (!active || !surfaceKind || surfaceKind === "terminal" || !root) return;
     const focusField = () => {
-      if (root.contains(document.activeElement) && document.activeElement !== root) return true;
+      if (root.contains(view.document.activeElement) && view.document.activeElement !== root)
+        return true;
       for (const field of root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
         TEXT_FIELDS,
       )) {
         if (field.disabled) continue;
         field.focus({ preventScroll: true });
-        if (document.activeElement === field) return true;
+        if (view.document.activeElement === field) return true;
       }
       return false;
     };
@@ -189,20 +192,20 @@ export function ToolPaneView({
     // or Tab or Escape, means the user has chosen where the cursor goes; a field that appears
     // after ARRIVAL_FOCUS_WAIT_MS is no longer part of the arrival.
     let frames = 30;
-    let frame = requestAnimationFrame(function retry() {
+    let frame = view.requestAnimationFrame(function retry() {
       if (focusField()) stop();
-      else if (--frames > 0) frame = requestAnimationFrame(retry);
+      else if (--frames > 0) frame = view.requestAnimationFrame(retry);
     });
     const fields = new MutationObserver(() => {
       if (focusField()) stop();
     });
-    const expiry = window.setTimeout(() => stop(), ARRIVAL_FOCUS_WAIT_MS);
+    const expiry = view.setTimeout(() => stop(), ARRIVAL_FOCUS_WAIT_MS);
     const stop = () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(expiry);
+      view.cancelAnimationFrame(frame);
+      view.clearTimeout(expiry);
       fields.disconnect();
-      window.removeEventListener("pointerdown", stop, true);
-      window.removeEventListener("keydown", leave, true);
+      view.removeEventListener("pointerdown", stop, true);
+      view.removeEventListener("keydown", leave, true);
     };
     const leave = (event: KeyboardEvent) => {
       if (event.key === "Tab" || event.key === "Escape") stop();
@@ -213,10 +216,10 @@ export function ToolPaneView({
       attributes: true,
       attributeFilter: ["disabled"],
     });
-    window.addEventListener("pointerdown", stop, true);
-    window.addEventListener("keydown", leave, true);
+    view.addEventListener("pointerdown", stop, true);
+    view.addEventListener("keydown", leave, true);
     return stop;
-  }, [active, surface?.kind, view]);
+  }, [active, surfaceKind, view]);
   useEffect(() => {
     if (
       surface?.kind !== "preview" ||
@@ -351,7 +354,7 @@ export function ToolPaneView({
     if (
       event.defaultPrevented ||
       isCommandPaletteOpen(view) ||
-      !(event.target instanceof HTMLElement) ||
+      !isElementOfAnyWindow(event.target) ||
       !rootRef.current?.contains(event.target) ||
       view.document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")
     )
@@ -411,7 +414,7 @@ export function ToolPaneView({
     if (!active || surface?.kind !== "terminal") return;
     view.addEventListener("keydown", handleTerminalShortcut, true);
     return () => view.removeEventListener("keydown", handleTerminalShortcut, true);
-  }, [active, surface?.kind]);
+  }, [active, surface?.kind, view]);
   const actions: ThreadSurfaceActions = {
     onSendAnnotation(annotation, image) {
       requestThreadSurfaceCommand(threadRef, { kind: "send-annotation", annotation, image });
@@ -475,7 +478,7 @@ export function ToolPaneView({
             native.isComposing ||
             native.keyCode === 229 ||
             native.getModifierState("AltGraph") ||
-            (event.target instanceof HTMLElement &&
+            (isElementOfAnyWindow(event.target) &&
               event.target.closest("dialog[open], [role='dialog'][aria-modal='true']"))
           )
             return;
@@ -501,7 +504,21 @@ export function ToolPaneView({
               onSelect={(surfaceId) => tabs!.select(surfaceId)}
               onClose={(surfaceId) => tabs!.close(surfaceId)}
               onDragStart={tabs!.dragStart}
-              onMenu={tabs!.menu}
+              onMenu={
+                tabs!.menu
+                  ? (id, event, selected) => {
+                      const tab = pane.tabs!.find((candidate) => candidate.id === id);
+                      const path =
+                        tab?.kind === "file" && !tab.attachment
+                          ? formatFilePathForClipboard(
+                              tab.relativePath,
+                              data.context.files.workspaceRoot,
+                            )
+                          : null;
+                      tabs!.menu!(id, event, selected, path);
+                    }
+                  : undefined
+              }
               focused={focused}
             />
           ) : (

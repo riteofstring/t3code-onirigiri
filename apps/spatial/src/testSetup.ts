@@ -22,6 +22,7 @@ vi.mock("gt-react", async (importOriginal) => {
   };
   return {
     ...gt,
+    T: ({ children }: { children: React.ReactNode }) => children,
     useGT: () => sourceGT,
     useMessages: () => gt.mFallback,
     useLocale: () => "en",

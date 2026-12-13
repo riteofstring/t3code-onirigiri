@@ -52,7 +52,7 @@ export const ChatTabBar = memo(function ChatTabBar({
             tabId: id,
             paneId,
             tabIds: tabs.map((tab) => tab.id),
-            link: thread ? threadLink(thread.environmentId, thread.id, isElectron) : null,
+            copyText: thread ? threadLink(thread.environmentId, thread.id, isElectron) : null,
             selectedIds,
           },
           event,

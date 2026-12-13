@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { type ThreadPopout, useThreadPopoutStore } from "@t3tools/web/src/threadPopoutStore";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -412,6 +414,23 @@ it.each([
     expect(editor.value).toBe("Keep this child draft");
   },
 );
+
+it("releases the main composer for a pop-out and restores it on return", async () => {
+  live(state.shellUpdatedAt);
+  await render(true);
+  expect(container.querySelector("textarea")).not.toBeNull();
+  const popout = { key: scopedThreadKey(thread), threadRef: thread } as ThreadPopout;
+  try {
+    await act(() => useThreadPopoutStore.setState({ popouts: [popout] }));
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(container.textContent).toContain("Bring back here");
+    expect(container.querySelector('[aria-label="Maximize pane"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Close pane"]')).not.toBeNull();
+  } finally {
+    await act(() => useThreadPopoutStore.setState({ popouts: [] }));
+  }
+  expect(container.querySelector("textarea")).not.toBeNull();
+});
 
 it("prepares a background view after its projection arrives and retains its draft during reconnect", async () => {
   await render();

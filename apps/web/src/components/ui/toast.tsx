@@ -628,7 +628,7 @@ function Toasts({ position }: { position: ToastPosition }) {
 
   // Keep slot markers inside the portal; body-level slots widen sibling invalidation.
   return (
-    <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups}>
+    <ToastWindowPortal container={workingPopout?.popups}>
       <Toast.Viewport
         aria-label={gt({ context: "screen reader name of the toast area" })`Notifications`}
         className={cn(
@@ -776,7 +776,7 @@ function AnchoredToasts() {
   const gt = useGT();
 
   return (
-    <ToastWindowPortal data-slot="toast-portal-anchored" container={workingPopout?.popups}>
+    <ToastWindowPortal container={workingPopout?.popups}>
       <Toast.Viewport
         aria-label={undefined}
         className="outline-none"

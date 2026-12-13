@@ -57,7 +57,13 @@ import { previewEnvironment } from "../../state/preview";
 import { readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
-import { useSurfaceNavigation } from "../../surfaceNavigation";
+import {
+  isWorkspaceTerminal,
+  useHasSurfaceNavigation,
+  useSurfaceNavigation,
+} from "../../surfaceNavigation";
+import { PANE_TERMINAL_ID_PREFIX } from "../../terminalOwnership";
+import { randomUUID } from "~/lib/utils";
 const SCRIPT_TERMINAL_COLS = 120;
 const SCRIPT_TERMINAL_ROWS = 30;
 
@@ -92,6 +98,7 @@ interface ChatTerminalActionsInput {
  */
 export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   const surfaceNavigation = useSurfaceNavigation();
+  const spatial = useHasSurfaceNavigation();
   const view = useOwnerWindow();
   const {
     environmentId,
@@ -152,6 +159,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   const addTerminalSurface = () => {
     if (!activeThreadRef) return;
     const launched = terminalActions.launchTerminal({
+      ...(spatial ? { terminalId: PANE_TERMINAL_ID_PREFIX + randomUUID() } : {}),
       place: (terminalId) => surfaceNavigation.openTerminal(activeThreadRef, terminalId),
     });
     if (!launched) return;
@@ -160,7 +168,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   };
   const toggleTerminalVisibility = () => {
     if (!activeThreadRef) return;
-    if (surfaceNavigation.toggleTerminal) {
+    if (surfaceNavigation.toggleTerminal && !terminalUiState.terminalOpen) {
       if (!surfaceNavigation.toggleTerminal(activeThreadRef)) addTerminalSurface();
       return;
     }
@@ -176,7 +184,10 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       // Reuse them before allocating a shell from the still-empty UI state.
       // The server lists a closing terminal until its close finishes, which would end the reopen.
       const closingIds = new Set(closingTerminalIds(activeThreadRef));
-      const isReusable = (id: string) => !panelTerminalIds.has(id) && !closingIds.has(id);
+      const isReusable = (id: string) =>
+        !panelTerminalIds.has(id) &&
+        !closingIds.has(id) &&
+        !isWorkspaceTerminal(activeThreadRef, id);
       const existingTerminalId =
         runningTerminalIds.find(isReusable) ?? activeServerOrderedTerminalIds.find(isReusable);
       if (existingTerminalId !== undefined) {
@@ -252,7 +263,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
             // another window started; the helper drops panel-owned and setup-script shells.
             drawerTerminalIds: [
               ...new Set([...terminalUiState.terminalIds, ...activeServerOrderedTerminalIds]),
-            ],
+            ].filter((id) => !activeThreadRef || !isWorkspaceTerminal(activeThreadRef, id)),
             activeTerminalId: terminalUiState.activeTerminalId,
             panelTerminalIds,
             runningTerminalIds,

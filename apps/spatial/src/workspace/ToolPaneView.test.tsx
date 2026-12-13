@@ -70,7 +70,6 @@ vi.mock("@t3tools/web/src/browser/browserDefaults", () => ({
   browserDefaultOpenViewport: () => FILL_PREVIEW_VIEWPORT,
   browserDefaultOpenProfileId: () => DEFAULT_BROWSER_PROFILE_ID,
 }));
-vi.mock("@t3tools/web/src/components/ui/button", () => ({ Button: () => null }));
 vi.mock("@t3tools/web/src/components/ui/toast", () => ({ toastManager: { add: state.toast } }));
 vi.mock("@t3tools/web/src/confirmDialog", () => ({ requestConfirmDialog: state.confirm }));
 vi.mock("@t3tools/web/src/hooks/useSettings", () => ({

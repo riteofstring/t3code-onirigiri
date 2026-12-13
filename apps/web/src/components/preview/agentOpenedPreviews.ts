@@ -40,7 +40,7 @@ import { deviceEnvironment } from "../../state/device";
 import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
 import { environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
-import { readPageSurfaceNavigation } from "../../surfaceNavigation";
+import { readPageSurfaceNavigation, reconcilePageBrowserSurfaces } from "../../surfaceNavigation";
 
 /**
  * Shows browsers an agent or another client revealed for a thread: floating
@@ -53,7 +53,7 @@ export function revealServerTabs(
   options: { readonly autoShowFloatingPreview: boolean },
 ): void {
   if (!readEnvironmentSupportsServerBrowser(threadRef.environmentId)) return;
-  const navigation = readPageSurfaceNavigation();
+  const navigation = readPageSurfaceNavigation(threadRef);
   for (const session of sessions) {
     const force = session.revealRequest?.force === true;
     if (!options.autoShowFloatingPreview && !force) continue;
@@ -122,7 +122,7 @@ export function followPreviewSessions(
     threadRef,
   );
   const panelTabId = panelSurface?.kind === "preview" ? panelSurface.resourceId : null;
-  (readPageSurfaceNavigation() ?? useRightPanelStore.getState()).reconcileBrowserSurfaces(
+  reconcilePageBrowserSurfaces(
     threadRef,
     sessions.map((session) => session.tabId),
     new Set(
@@ -292,7 +292,7 @@ export function applyDeviceSnapshot(
       usePreviewMiniPlayerStore.getState().open(threadRef, { kind: "device", ...target });
       continue;
     }
-    const navigation = readPageSurfaceNavigation();
+    const navigation = readPageSurfaceNavigation(threadRef);
     if (navigation) {
       if (!navigation.hasSurface(threadRef, deviceSurface(target).id)) {
         navigation.openDevice(threadRef, target, true);

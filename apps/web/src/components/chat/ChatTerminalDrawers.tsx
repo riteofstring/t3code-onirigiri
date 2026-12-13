@@ -7,6 +7,7 @@ import {
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useComposerDraftStore } from "../../composerDraftStore";
+import { useHasSurfaceNavigation } from "../../surfaceNavigation";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import type { TerminalContextSelection } from "../../lib/terminalContext";
 import { usePanelAnimationSettings, usePanelPresence } from "../../panelAnimations";
@@ -67,11 +68,12 @@ export function ChatTerminalDrawers(props: ChatTerminalDrawersProps) {
   );
   const [mountedTerminalThreadKeys, setMountedTerminalThreadKeys] = useState<string[]>([]);
   const inMainWindow = useOwnerWindow() === window;
+  const spatial = useHasSurfaceNavigation();
   const poppedOutThreadKeys = useThreadPopoutStore(
     useShallow((state) => state.popouts.map((popout) => popout.key)),
   );
   const existingOpenTerminalThreadKeys = (() => {
-    if (!inMainWindow) return [];
+    if (!inMainWindow || spatial) return [];
     const existingThreadKeys = new Set<string>([...serverThreadKeys, ...draftThreadKeys]);
     return openTerminalThreadKeys.filter(
       (nextThreadKey) =>

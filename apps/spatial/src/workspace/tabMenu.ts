@@ -1,9 +1,11 @@
+import { msg } from "gt-react";
+import { m } from "@t3tools/web/src/i18n/messages";
 import type { ContextMenuItem } from "@t3tools/contracts";
 
 export type TabMenuAction =
   | "split-down"
   | "new-column"
-  | "copy-link"
+  | "copy"
   | "close"
   | "close-selected"
   | "close-others";
@@ -13,7 +15,7 @@ export interface TabMenuSource {
   readonly tabId: string;
   readonly paneId: string;
   readonly tabIds: readonly string[];
-  readonly link: string | null;
+  readonly copyText: string | null;
   readonly selectedIds: readonly string[];
 }
 
@@ -25,11 +27,12 @@ export function tabMenuItems(source: TabMenuSource): ContextMenuItem<TabMenuActi
       { id: "split-down", label: "Split down", icon: "panel-bottom" },
       { id: "new-column", label: "Move to a new column", icon: "columns-2" },
     );
-  if (source.link)
+  if (source.copyText)
     items.push({
-      id: "copy-link",
-      label: "Copy link",
-      icon: "link",
+      id: "copy",
+      ...(source.kind === "chat"
+        ? { label: m(msg("Copy link")), icon: "link" }
+        : { label: m(msg("Copy path")), icon: "copy" }),
       separatorBefore: items.length > 0,
     });
   const closesSelection =
@@ -38,7 +41,7 @@ export function tabMenuItems(source: TabMenuSource): ContextMenuItem<TabMenuActi
     id: closesSelection ? "close-selected" : "close",
     label: closesSelection ? "Close selected tabs" : "Close",
     icon: "x",
-    separatorBefore: items.length > 0 && !source.link,
+    separatorBefore: items.length > 0 && !source.copyText,
   });
   if (siblings) items.push({ id: "close-others", label: "Close others", icon: "copy-x" });
   return items;

@@ -1,6 +1,8 @@
 import { createContext, useContext } from "react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
+import { isPaneTerminalId } from "./terminalOwnership";
+import { isThreadPoppedOut } from "./threadPopoutStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "./rightPanelStore";
 
 export type SurfaceNavigation = Pick<
@@ -40,9 +42,26 @@ export function setPageSurfaceNavigation(navigation: SurfaceNavigation | null): 
   pageNavigation = navigation;
 }
 
-export function readPageSurfaceNavigation(): SurfaceNavigation | null {
-  return pageNavigation;
+export function isWorkspaceTerminal(threadRef: ScopedThreadRef, terminalId: string): boolean {
+  return (
+    isPaneTerminalId(terminalId) ||
+    pageNavigation?.hasSurface(threadRef, `terminal:${terminalId}`) === true
+  );
 }
+
+export function readPageSurfaceNavigation(threadRef: ScopedThreadRef): SurfaceNavigation | null {
+  return pageNavigation && !isThreadPoppedOut(threadRef) ? pageNavigation : null;
+}
+
+// A pop-out owns new reveals, but closing a session must also clear its existing workspace pane.
+export const reconcilePageBrowserSurfaces: SurfaceNavigation["reconcileBrowserSurfaces"] = (
+  ...args
+) => {
+  pageNavigation?.reconcileBrowserSurfaces(...args);
+  if (!pageNavigation || isThreadPoppedOut(args[0])) {
+    useRightPanelStore.getState().reconcileBrowserSurfaces(...args);
+  }
+};
 
 type RightPanelStore = ReturnType<typeof useRightPanelStore.getState>;
 type RightPanelAction = Exclude<

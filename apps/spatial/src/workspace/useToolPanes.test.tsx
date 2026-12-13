@@ -1,3 +1,11 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { type ThreadPopout, useThreadPopoutStore } from "@t3tools/web/src/threadPopoutStore";
+import {
+  isWorkspaceTerminal,
+  readPageSurfaceNavigation,
+  reconcilePageBrowserSurfaces,
+  setPageSurfaceNavigation,
+} from "@t3tools/web/src/surfaceNavigation";
 import { RunId } from "@t3tools/contracts";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { useEffect } from "react";
@@ -574,6 +582,51 @@ it("matches native device title trimming and fallback without changing the devic
   expect(hook.toolPanes.map((pane) => pane.surface)).toEqual(
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces,
   );
+});
+
+it("keeps workspace terminals out of a pop-out drawer without claiming another thread's shell", async () => {
+  await mount();
+  const ref = thread("owner");
+  const navigation = createSpatialSurfaceNavigation(hook, "source", vi.fn());
+  await act(() => navigation.openTerminal(ref, "term-1"));
+  setPageSurfaceNavigation(navigation);
+  try {
+    expect(isWorkspaceTerminal(ref, "term-1")).toBe(true);
+    expect(isWorkspaceTerminal(thread("other"), "term-1")).toBe(false);
+    expect(isWorkspaceTerminal(ref, "pane-detached")).toBe(true);
+    await act(() => navigation.closeTerminal(ref, "terminal:term-1", "term-1"));
+    expect(isWorkspaceTerminal(ref, "term-1")).toBe(false);
+  } finally {
+    setPageSurfaceNavigation(null);
+  }
+});
+
+it("routes reveals to the pop-out while cleaning up closed previews in both windows", async () => {
+  await mount();
+  const ref = thread("detached");
+  const focused = vi.fn();
+  const navigation = createSpatialSurfaceNavigation(hook, "thread-source", focused);
+  await act(() => navigation.openBrowser(ref, "shared"));
+  focused.mockClear();
+  useRightPanelStore.getState().openBrowser(ref, "shared");
+  const popout = { key: scopedThreadKey(ref), threadRef: ref } as ThreadPopout;
+  setPageSurfaceNavigation(navigation);
+  try {
+    useThreadPopoutStore.setState({ popouts: [popout] });
+    expect(readPageSurfaceNavigation(ref)).toBeNull();
+    expect(readPageSurfaceNavigation(thread("other"))).toBe(navigation);
+    await act(() => reconcilePageBrowserSurfaces(ref, []));
+    expect(hook.toolPanes[0]?.surface).toEqual(browserSurface(null));
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces,
+    ).toEqual([]);
+    expect(focused).not.toHaveBeenCalled();
+    useThreadPopoutStore.setState({ popouts: [] });
+    expect(readPageSurfaceNavigation(ref)).toBe(navigation);
+  } finally {
+    useThreadPopoutStore.setState({ popouts: [] });
+    setPageSurfaceNavigation(null);
+  }
 });
 
 it.each([false, true])(

@@ -37,7 +37,13 @@ import {
   type ComposerHandleRef,
   useComposerHandleContext,
 } from "@t3tools/web/src/composerHandleContext";
-import { ChatPaneControlsContext } from "@t3tools/web/src/components/chatPaneControls";
+import { PaneWindowControls } from "@t3tools/web/src/components/chat/PanelLayoutControls";
+import {
+  ChatPaneControlsContext,
+  type ChatPaneControls,
+} from "@t3tools/web/src/components/chatPaneControls";
+import { PoppedOutThreadState } from "@t3tools/web/src/components/ThreadPopoutHost";
+import { useThreadPopout } from "@t3tools/web/src/threadPopoutStore";
 import { ThreadRouteView } from "@t3tools/web/src/components/ThreadRouteView";
 import {
   useThreadHistory,
@@ -290,29 +296,7 @@ function createPaneRouter(threadPath: string) {
   });
 }
 
-export const ThreadPane = memo(function ThreadPane(props: React.ComponentProps<typeof PaneBody>) {
-  const thread = useMemo(
-    () => ({ environmentId: props.thread.environmentId, threadId: props.thread.threadId }),
-    [props.thread.environmentId, props.thread.threadId],
-  );
-  const body = <PaneBody {...props} thread={thread} />;
-  return body;
-});
-
-const PaneBody = memo(function PaneBody({
-  thread,
-  paneId,
-  focused,
-  visible,
-  settledVisible,
-  onNavigateAway,
-  maximized = false,
-  fullScreen = false,
-  onAddPane,
-  onClosePane,
-  onToggleMaximized,
-  fromDraft = false,
-}: {
+type PaneProps = {
   thread: ThreadPaneThread;
   paneId: string;
   focused: boolean;
@@ -320,12 +304,23 @@ const PaneBody = memo(function PaneBody({
   settledVisible: boolean;
   onNavigateAway: (href: string) => void;
   maximized?: boolean;
-  fullScreen?: boolean;
-  onAddPane?: (paneId: string) => void;
-  onClosePane?: (paneId: string) => void;
-  onToggleMaximized?: (paneId: string) => void;
   fromDraft?: boolean;
-}) {
+};
+
+export const ThreadPane = memo(function ThreadPane(
+  props: PaneProps & {
+    fullScreen?: boolean;
+    onAddPane?: (paneId: string) => void;
+    onClosePane?: (paneId: string) => void;
+    onToggleMaximized?: (paneId: string) => void;
+  },
+) {
+  const { onAddPane, onClosePane, onToggleMaximized, fullScreen = false, ...body } = props;
+  const { paneId, maximized = false } = body;
+  const thread = useMemo(
+    () => ({ environmentId: props.thread.environmentId, threadId: props.thread.threadId }),
+    [props.thread.environmentId, props.thread.threadId],
+  );
   const paneControls = useMemo(
     () =>
       onAddPane && onClosePane && onToggleMaximized
@@ -338,6 +333,32 @@ const PaneBody = memo(function PaneBody({
         : null,
     [fullScreen, maximized, onAddPane, onClosePane, onToggleMaximized, paneId],
   );
+  if (useThreadPopout(thread)) {
+    return (
+      <div className="flex h-full min-h-0 w-full flex-col">
+        {paneControls ? (
+          <header className="flex h-[var(--workspace-topbar-height)] shrink-0 justify-end pr-[calc(var(--workspace-controls-right)+1px)]">
+            <PaneWindowControls controls={paneControls} />
+          </header>
+        ) : null}
+        <PoppedOutThreadState threadRef={thread} />
+      </div>
+    );
+  }
+  return <PaneBody {...body} thread={thread} paneControls={paneControls} />;
+});
+
+const PaneBody = memo(function PaneBody({
+  thread,
+  paneId,
+  focused,
+  visible,
+  settledVisible,
+  onNavigateAway,
+  maximized = false,
+  paneControls,
+  fromDraft = false,
+}: PaneProps & { paneControls: ChatPaneControls | null }) {
   const lifecycle = use(PaneLifecycleContext);
   const presentedCameraMoving = useSyncExternalStore(
     lifecycle?.subscribeMotion ?? (() => () => {}),

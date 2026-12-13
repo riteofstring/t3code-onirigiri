@@ -40,6 +40,9 @@ import { agentControlledBrowserCloseConfirmation } from "@t3tools/web/src/compon
 import { LinkPullRequestDialogHost } from "@t3tools/web/src/components/pullRequest/LinkPullRequestDialog";
 import { readLocalApi } from "@t3tools/web/src/localApi";
 import { contextMenuSourceOf } from "@t3tools/web/src/contextMenuSource";
+import { msg } from "gt-react";
+import { m } from "@t3tools/web/src/i18n/messages";
+import { toastManager } from "@t3tools/web/src/components/ui/toast";
 import { writeTextToClipboard } from "@t3tools/web/src/hooks/useCopyToClipboard";
 import { confirmTerminalClose } from "@t3tools/web/src/lib/terminalCloseConfirm";
 import {
@@ -1347,7 +1350,6 @@ function SpatialWorkspaceView({
         setClosingToolPanes(new Set(closingToolPanesRef.current));
       }
     },
-    // oxlint-disable-next-line react/memo-dependencies -- The callback reads every value listed, including the ones the compiler treats as stable.
     [applyChatTabs, closePreview, closeTerminal, isPaneClosing, remove, router, toolController],
   );
 
@@ -1591,8 +1593,18 @@ function SpatialWorkspaceView({
         case "new-column":
           dockTab(source, source.paneId, "right");
           return;
-        case "copy-link":
-          if (source.link) void writeTextToClipboard(source.link).catch(() => undefined);
+        case "copy":
+          if (source.copyText) {
+            void writeTextToClipboard(source.copyText).catch(() => {
+              toastManager.add({
+                type: "error",
+                title:
+                  source.kind === "chat"
+                    ? m(msg("Failed to copy link to the clipboard."))
+                    : m(msg("Failed to copy path")),
+              });
+            });
+          }
           return;
         case "close":
           close(source.tabId);
@@ -1886,14 +1898,14 @@ function SpatialWorkspaceView({
                 tabs={{
                   select: (surfaceId) => toolController.selectTab(tool.paneId, surfaceId),
                   close: (surfaceId) => toolController.closeTab(tool.paneId, surfaceId),
-                  menu: (surfaceId, event, selectedIds) =>
+                  menu: (surfaceId, event, selectedIds, copyText) =>
                     void openTabMenu(
                       {
                         kind: "tool",
                         tabId: surfaceId,
                         paneId: tool.paneId,
                         tabIds: toolPaneSurfaces(tool).map((surface) => surface.id),
-                        link: null,
+                        copyText,
                         selectedIds,
                       },
                       event,

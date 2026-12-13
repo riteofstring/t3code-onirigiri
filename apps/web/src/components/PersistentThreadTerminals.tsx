@@ -27,7 +27,7 @@ import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/te
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
-import { isPaneTerminalId } from "../terminalOwnership";
+import { isWorkspaceTerminal } from "../surfaceNavigation";
 
 const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
 
@@ -104,7 +104,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
     knownTerminalSessions?.filter(
       (session) =>
         !panelTerminalIds.has(session.target.terminalId) &&
-        !isPaneTerminalId(session.target.terminalId),
+        !isWorkspaceTerminal(threadRef, session.target.terminalId),
     ) ?? [];
   const terminalLabelsById = new Map<string, string>();
   for (const session of drawerTerminalSessions) {

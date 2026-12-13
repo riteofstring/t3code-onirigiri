@@ -309,6 +309,10 @@ app keeps one routed thread.
   still reaches the composer through type-to-focus.
 - `workspaceFocusedThreadStore.ts` lets the sidebar highlight the focused thread at once while the
   route follows only after navigation pauses; null leaves the highlight to the route.
+- A desktop pop-out owns its chat and uses its own T3 panel and terminal shortcuts. The
+  workspace releases the original composer until the thread returns. Browser session cleanup
+  still reaches an existing workspace preview, so closing a session in either window leaves
+  no stale preview in the other.
 - Terminals whose id carries the `terminalOwnership.ts` prefix belong to a host pane; the thread's
   terminal drawer leaves them alone, so one session is never shown by two viewports.
 - `chatViewContentReady.tsx` keeps a host's cover until layout, synchronization and suspended

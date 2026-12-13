@@ -4,7 +4,7 @@ import type { Editor, EditorFactory } from "@pierre/diffs/edit";
 import type { EditProviderProps } from "@pierre/diffs/react";
 import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
-import { fileSurface } from "@t3tools/web/src/rightPanelStore";
+import { attachmentSurface, fileSurface } from "@t3tools/web/src/rightPanelStore";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -201,10 +201,11 @@ const paneControls = {
   toggleMaximized: () => {},
 };
 
-function render(focused = true, visible = true) {
+function render(focused = true, visible = true, pane = filePane, menu = vi.fn()) {
   root.render(
     <ToolPaneView
-      pane={filePane}
+      pane={pane}
+      tabs={{ select: vi.fn(), close: vi.fn(), menu }}
       title="Terminal"
       subtitle="Thread one"
       controls={paneControls}
@@ -290,6 +291,33 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   Reflect.deleteProperty(CSSStyleSheet.prototype, "replaceSync");
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+});
+
+it("offers the clicked file path without activating it or treating attachments as files", async () => {
+  const file = fileSurface("src/other.ts", null, 0);
+  const attachment = attachmentSurface({
+    type: "file",
+    id: "upload",
+    name: "report.txt",
+    mimeType: "text/plain",
+    sizeBytes: 1,
+  });
+  const menu = vi.fn();
+  await act(() =>
+    render(true, true, { ...filePane, tabs: [filePane.surface!, file, attachment] }, menu),
+  );
+  await act(() => attached);
+  for (const tab of [file, attachment]) {
+    await act(() => {
+      host
+        .querySelector(`[data-spatial-tab-id="${tab.id}"]`)!
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    });
+  }
+  expect(menu.mock.calls.map((call) => call[3])).toEqual(["src/other.ts", null]);
+  expect(
+    host.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute("data-spatial-tab-id"),
+  ).toBe(filePane.surface!.id);
 });
 
 it("preserves a pending file edit and undo history when its pane loses focus or visibility", async () => {
