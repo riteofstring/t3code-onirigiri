@@ -29,6 +29,8 @@ it("loads the emitted guest keyboard bridge with only Electron available", async
     const ipcListeners = new Map();
     const keyListeners = [];
     const sent = [];
+    const unhandled = [];
+    const tasks = [];
     const required = [];
     class Window {
       requestAnimationFrame() {
@@ -46,13 +48,17 @@ it("loads the emitted guest keyboard bridge with only Electron available", async
           required.push(specifier);
           assert.equal(specifier, "electron");
           return {
+            contextBridge: { executeInMainWorld: ({ func, args }) => func(...args) },
             ipcRenderer: {
               on: (channel, listener) => ipcListeners.set(channel, listener),
-              send: () => {},
+              send: (channel, input) => {
+                if (channel === "preview:page-unhandled-shortcut") unhandled.push(input.key);
+              },
               sendToHost: (...args) => sent.push(args),
             },
           };
         },
+        setTimeout: (run) => tasks.push(run),
         Window,
         window: new Window(),
         crypto: globalThis.crypto,
@@ -87,14 +93,21 @@ it("loads the emitted guest keyboard bridge with only Electron available", async
       defaultPrevented: false,
       composedPath: () => [],
       getModifierState: () => false,
-      preventDefault: () => prevented++,
+      preventDefault() {
+        this.defaultPrevented = true;
+        prevented++;
+      },
       stopImmediatePropagation: () => {},
     };
     for (const listener of keyListeners) listener(event);
+    for (const run of tasks.splice(0)) run();
+    assert.deepEqual(unhandled, ["ArrowRight"]);
     assert.equal(sent.length, 0);
     assert.equal(prevented, 0);
     configure({}, [shortcut]);
     for (const listener of keyListeners) listener(event);
+    for (const run of tasks.splice(0)) run();
+    assert.deepEqual(unhandled, ["ArrowRight"]);
     assert.equal(prevented, 1);
     assert.equal(sent.length, 1);
     assert.equal(sent[0][0], "preview:host-key");
