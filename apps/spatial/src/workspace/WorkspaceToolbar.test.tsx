@@ -6,7 +6,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import { WorkspaceTooltips } from "./WorkspaceTooltips";
-import { useLayoutModePreference, useWorkspacePreferences } from "./useWorkspacePreferences";
+import {
+  useFocusAnchorPreference,
+  useLayoutModePreference,
+  useWorkspacePreferences,
+} from "./useWorkspacePreferences";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -15,14 +19,15 @@ function Workspace() {
   const [preferences, update] = useWorkspacePreferences();
   const [maximum, setMaximum] = useState(880);
   const layout = useLayoutModePreference();
+  const [anchor, toggleAnchor] = useFocusAnchorPreference();
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
   return (
     <WorkspaceTooltips>
       <WorkspaceToolbar
         key={layout.activeMode}
         {...layout}
-        focusAnchor="center"
-        onToggleAnchor={() => {}}
+        focusAnchor={anchor}
+        onToggleAnchor={toggleAnchor}
         controlsRef={setControls}
         shortcuts={{}}
         preferences={preferences}
@@ -44,7 +49,7 @@ function Workspace() {
 }
 
 function button(label: string) {
-  const result = [...document.querySelectorAll<HTMLElement>('button,[role="switch"]')].find(
+  const result = [...document.querySelectorAll<HTMLElement>("button")].find(
     (element) => (element.getAttribute("aria-label") ?? element.textContent) === label,
   );
   if (!result) throw new Error(`Missing button: ${label}`);
@@ -410,15 +415,15 @@ it("shows the navigation bar by default and toggles it from the hover bar", asyn
   expect(settings().navigationBar).toBe(true);
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await click("Show navigation bar");
+  await click("Navigation bar");
   expect(settings().navigationBar).toBe(false);
-  expect(button("Show navigation bar").getAttribute("aria-checked")).toBe("false");
+  expect(button("Navigation bar").getAttribute("aria-pressed")).toBe("false");
   expect(
     JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!).navigationBar,
   ).toBe(false);
-  await click("Show navigation bar");
+  await click("Navigation bar");
   expect(settings().navigationBar).toBe(true);
-  expect(button("Show navigation bar").getAttribute("aria-checked")).toBe("true");
+  expect(button("Navigation bar").getAttribute("aria-pressed")).toBe("true");
 });
 
 it("hides the grid by default and toggles it and focus on click from the hover bar", async () => {
@@ -428,14 +433,14 @@ it("hides the grid by default and toggles it and focus on click from the hover b
   expect(settings().showGrid).toBe(true);
   expect(button("Hide grid").getAttribute("aria-pressed")).toBe("true");
   await click("Advanced workspace controls");
-  await click("Focus pane on click");
+  await click("Click to focus");
   expect(settings().focusOnClick).toBe(true);
-  expect(button("Focus pane on click").getAttribute("aria-checked")).toBe("true");
+  expect(button("Click to focus").getAttribute("aria-pressed")).toBe("true");
   expect(JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!)).toMatchObject({
     showGrid: true,
     focusOnClick: true,
   });
-  await click("Focus pane on click");
+  await click("Click to focus");
   await click("Close");
   await click("Workspace controls");
   await click("Hide grid");
@@ -504,7 +509,7 @@ it("switches pane pictures off for the next load and reloads", async () => {
   vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload });
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Pane pictures").getAttribute("aria-checked")).toBe("true");
+  expect(button("Pane pictures").getAttribute("aria-pressed")).toBe("true");
   expect(
     document.getElementById(button("Pane pictures").getAttribute("aria-describedby")!)?.textContent,
   ).toContain("reloads the app");
@@ -516,16 +521,16 @@ it("switches pane pictures off for the next load and reloads", async () => {
   await act(() => root.render(<Workspace />));
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Pane pictures").getAttribute("aria-checked")).toBe("false");
+  expect(button("Pane pictures").getAttribute("aria-pressed")).toBe("false");
 });
 
 it("turns tabs, terminals below their chat and recent chats on and off, and remembers them", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
   const toggle = click;
-  await toggle("Open tools as tabs");
-  await toggle("Open terminals below their chat");
-  await toggle("Keep recent chats loaded");
+  await toggle("Tool tabs");
+  await toggle("Terminal below");
+  await toggle("Recent chats");
   expect(settings()).toMatchObject({
     toolTabs: false,
     terminalBelow: true,
@@ -536,14 +541,14 @@ it("turns tabs, terminals below their chat and recent chats on and off, and reme
     terminalBelow: true,
     keepRecentChats: true,
   });
-  expect(button("Keep recent chats loaded").getAttribute("aria-checked")).toBe("true");
+  expect(button("Recent chats").getAttribute("aria-pressed")).toBe("true");
 });
 
 it("saves whether a pane's maximize button maximizes that pane alone", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Maximize one pane").getAttribute("aria-checked")).toBe("false");
-  await click("Maximize one pane");
+  expect(button("Maximize one").getAttribute("aria-pressed")).toBe("false");
+  await click("Maximize one");
   expect(settings().maximizeOnePane).toBe(true);
   expect(
     JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!).maximizeOnePane,
@@ -582,4 +587,25 @@ it("keeps the saved layout when a link has an unknown layout", async () => {
   expect(host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode")).toBe(
     "group-columns",
   );
+});
+
+it("exposes all eight preferences as named icon buttons with keyboard help", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  const dialog = document.querySelector('[role="dialog"]')!;
+  const options = dialog.querySelectorAll('[aria-label="Workspace options"] button');
+  expect(options).toHaveLength(8);
+  for (const option of options) {
+    expect(option.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(option.getAttribute("aria-pressed")).toMatch(/^(true|false)$/);
+    const id = option.getAttribute("aria-describedby");
+    expect(document.getElementById(id!)?.textContent).toBeTruthy();
+    expect(option.querySelector("span")?.textContent).toBe(option.getAttribute("aria-label"));
+  }
+  expect(button("Center focus").getAttribute("aria-pressed")).toBe("true");
+  await click("Center focus");
+  expect(button("Center focus").getAttribute("aria-pressed")).toBe("false");
+  expect(localStorage.getItem("onirigiri-t3:focus-anchor")).toBe("start");
+  await click("Keyboard shortcuts");
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
 });

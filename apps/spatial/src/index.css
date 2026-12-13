@@ -588,3 +588,199 @@
   writing-mode: vertical-rl;
   padding: 8px 2px;
 }
+
+/* Workspace settings */
+.spatial-settings {
+  --option-ink: color-mix(in oklch, var(--primary) 70%, var(--foreground));
+  --option-fill: color-mix(in oklch, var(--primary) 11%, transparent);
+  --option-edge: color-mix(in oklch, var(--primary) 56%, transparent);
+}
+
+.spatial-settings .spatial-layout-choices,
+.spatial-settings .spatial-options {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.spatial-settings .spatial-options {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.spatial-settings :is(.spatial-layout-choices :where(button), .spatial-option) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  height: 82px;
+  width: 100%;
+  padding: 6px 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--foreground) 3%, transparent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--foreground);
+}
+
+.spatial-settings .spatial-option {
+  height: 68px;
+  font-size: 12px;
+}
+
+.spatial-settings .spatial-layout-choices svg {
+  width: 54px;
+  height: 30px;
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
+.spatial-settings .spatial-option svg {
+  width: 21px;
+  height: 21px;
+  color: var(--muted-foreground);
+}
+
+.spatial-settings :is(.spatial-layout-choices :where(button), .spatial-option):hover {
+  background: var(--accent);
+  border-color: var(--muted-foreground);
+}
+
+.spatial-settings
+  :is(.spatial-layout-choices :where(button), .spatial-option)[aria-pressed="true"] {
+  background: var(--option-fill);
+  border-color: var(--option-edge);
+}
+
+.spatial-settings
+  :is(.spatial-layout-choices :where(button), .spatial-option)[aria-pressed="true"]
+  svg {
+  color: var(--option-ink);
+}
+
+.spatial-settings
+  :is(.spatial-layout-choices :where(button), .spatial-option)[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 8px 9px auto auto;
+  width: 5px;
+  height: 9px;
+  border: solid var(--option-ink);
+  border-width: 0 1.6px 1.6px 0;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.spatial-settings button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.spatial-settings-row,
+.spatial-settings-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.spatial-settings-layout,
+.spatial-settings-sizes {
+  display: grid;
+  gap: 12px;
+}
+
+.spatial-settings-sizes {
+  padding-block: 16px;
+  border-block: 1px solid var(--border);
+}
+
+.spatial-settings .spatial-settings-row [data-slot="toggle-group"] {
+  width: 240px;
+}
+
+.spatial-settings-row [data-slot="toggle"] {
+  flex: 1;
+  height: 28px;
+  font-size: 12px;
+  padding-inline: 6px;
+}
+
+.spatial-settings-sizes .spatial-settings-row {
+  column-gap: 18px;
+}
+
+.spatial-settings-footer {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.spatial-settings-footer button {
+  margin-inline-start: -6px;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .spatial-settings [data-slot="dialog-header"],
+  .spatial-settings [data-slot="dialog-panel"] {
+    padding-inline: 16px;
+  }
+  .spatial-settings [data-slot="dialog-header"] {
+    padding-block-start: 16px;
+  }
+  .spatial-settings-layout,
+  .spatial-settings-sizes {
+    gap: 8px;
+  }
+  .spatial-settings-sizes {
+    padding-block: 12px;
+  }
+  .spatial-settings-sizes .spatial-settings-row {
+    column-gap: 10px;
+  }
+  .spatial-settings .spatial-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spatial-settings .spatial-option {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding-inline: 10px 18px;
+    height: 46px;
+  }
+  .spatial-settings .spatial-option svg {
+    width: 17px;
+    height: 17px;
+  }
+  .spatial-settings .spatial-workspace-controls__field {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .spatial-settings .spatial-workspace-controls__field:has(input[type="range"]) {
+    min-width: 190px;
+  }
+  .spatial-settings .spatial-workspace-controls__field:has(input[type="range"]) > span:first-child {
+    width: 84px;
+  }
+  .spatial-settings .spatial-settings-row [data-slot="toggle-group"] {
+    width: min(100%, 218px);
+  }
+  .spatial-settings .spatial-settings-footer span {
+    max-width: 55%;
+    text-align: right;
+  }
+}
+
+@media (max-width: 365px) {
+  .spatial-settings .spatial-option {
+    gap: 5px;
+    padding-inline: 6px 14px;
+    font-size: 11px;
+  }
+  .spatial-settings .spatial-settings-row [data-slot="toggle-group"] {
+    width: 100%;
+  }
+}

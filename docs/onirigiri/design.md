@@ -366,6 +366,9 @@ app keeps one routed thread.
 - Advanced settings use the T3 dialog portal outside the hover controls. The active layout stays
   mounted until the dialog closes so switching direction preserves focus. The toolbar remembers
   the last grid layout and the dialog remembers the last group direction independently.
+  Layout previews and labeled icon buttons keep the common choices visible together. Checkmarks
+  indicate enabled options. Longer explanations appear on hover or keyboard focus, while the
+  warning that changing pane pictures reloads the app stays visible below the buttons.
 - The full-screen toggle never animates live content. Animating pane width and height made every
   warm chat lay out on each frame, which stalled frames for 300 to 500 ms on a 2560 px stage.
   `useFullScreenTransition` fades the whole engine workspace out, swaps the layout while it is
