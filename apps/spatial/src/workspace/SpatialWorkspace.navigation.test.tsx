@@ -1097,7 +1097,7 @@ it("splits a new pane below, pulls panes into and out of columns, and cycles a c
 });
 
 it("applies sidebar order that arrives between catalog readiness and first workspace mount", async () => {
-  localStorage.setItem("onirigiri-t3:layout-mode", "group-rows");
+  window.history.replaceState(null, "", "/?layout=group-rows");
   fixture.loaded = false;
   await render();
   fixture.panes = [pane("origin", 0, 0), pane("right", 0, 1)];

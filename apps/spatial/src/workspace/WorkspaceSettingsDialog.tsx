@@ -67,9 +67,11 @@ function Setting({
 }
 
 const layoutDescriptions = {
-  "group-rows": "One row per thread group. Ungrouped chats appear at the bottom.",
-  "group-columns": "One column per thread group. Ungrouped chats appear on the right.",
-  rows: "Each project gets its own row.",
+  "group-rows":
+    "Each sidebar group gets a row, with conversations side by side. Ungrouped chats appear below.",
+  "group-columns":
+    "Each sidebar group gets a column, with conversations stacked vertically. Ungrouped chats appear on the right.",
+  rows: "Each project in the Projects menu gets a row, combining its sidebar groups.",
   strip: "All chats share one horizontal row.",
 };
 

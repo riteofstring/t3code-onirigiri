@@ -106,6 +106,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
+  window.history.replaceState(null, "", "/");
   localStorage.clear();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -547,4 +548,38 @@ it("saves whether a pane's maximize button maximizes that pane alone", async () 
   expect(
     JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!).maximizeOnePane,
   ).toBe(true);
+});
+
+it("opens a sidebar rows link over saved project rows and remembers a later manual change", async () => {
+  const mode = () => host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode");
+  const reload = async () => {
+    await act(() => root.unmount());
+    root = createRoot(host);
+    await act(() => root.render(<Workspace />));
+  };
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("rows");
+  window.history.replaceState({ key: "chat" }, "", "/chat?layout=group-rows&view=files#readme");
+  await reload();
+  expect(mode()).toBe("group-rows");
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("group-rows");
+  expect(window.location.search).toBe("?view=files");
+  expect(window.location.hash).toBe("#readme");
+  expect(window.history.state).toEqual({ key: "chat" });
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("Columns");
+  await click("Close");
+  await reload();
+  expect(mode()).toBe("group-columns");
+});
+
+it("keeps the saved layout when a link has an unknown layout", async () => {
+  await act(() => root.unmount());
+  localStorage.setItem("onirigiri-t3:layout-mode", "group-columns");
+  window.history.replaceState(null, "", "/?layout=unknown");
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
+  expect(host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode")).toBe(
+    "group-columns",
+  );
 });

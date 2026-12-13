@@ -103,8 +103,10 @@ This page records constraints that span files and are easy to break without noti
   threads first without removing other panes. Group membership takes priority over saved positions.
   For group columns the bridge swaps row and column coordinates during reconciliation, keeping
   the engine's spatial axes and pane identities intact. Streaming ticks do not determine the order.
-- Each layout mode keeps its own saved layout and switching remounts the workspace. A stored mode wins
-  over `?layout=`. Persisted state uses the `onirigiri-t3:*` local storage keys and the
+- Each layout mode keeps its own saved layout and switching remounts the workspace. A valid
+  `?layout=` link selects the initial layout even when the browser remembers another mode. The
+  workspace removes the parameter after applying it so a reload honors later manual choices.
+  Persisted state uses the `onirigiri-t3:*` local storage keys and the
   `onirigiri-t3-pane-pictures` database; renaming either drops users' saved state.
 
 ## Thread panes and focus

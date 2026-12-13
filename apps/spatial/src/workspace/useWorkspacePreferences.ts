@@ -177,7 +177,7 @@ export function useLayoutModePreference() {
   const [layoutMode, setLayoutMode] = useState((): WorkspaceLayoutMode => {
     const stored = readItem(LAYOUT_MODE_KEY);
     const requested = new URLSearchParams(window.location.search).get("layout");
-    return isLayoutMode(stored) ? stored : isLayoutMode(requested) ? requested : "rows";
+    return isLayoutMode(requested) ? requested : isLayoutMode(stored) ? stored : "rows";
   });
   const [layoutAtOpen, setLayoutAtOpen] = useState<WorkspaceLayoutMode | null>(null);
   const [gridMode, setGridMode] = useState(() => {
@@ -192,6 +192,11 @@ export function useLayoutModePreference() {
     if (layoutMode !== "strip") writeItem(GRID_MODE_KEY, layoutMode);
     if (layoutMode === "group-rows" || layoutMode === "group-columns")
       writeItem(GROUP_MODE_KEY, layoutMode);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("layout") === layoutMode) {
+      url.searchParams.delete("layout");
+      window.history.replaceState(window.history.state, "", url);
+    }
   }, [layoutMode]);
   const onLayoutModeChange = (next: WorkspaceLayoutMode) => {
     if (layoutMode !== "strip") setGridMode(layoutMode);
