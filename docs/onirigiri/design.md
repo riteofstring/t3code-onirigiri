@@ -106,6 +106,14 @@ This page records constraints that span files and are easy to break without noti
   threads first without removing other panes. Group membership takes priority over saved positions.
   For group columns the bridge swaps row and column coordinates during reconciliation, keeping
   the engine's spatial axes and pane identities intact. Streaming ticks do not determine the order.
+- In Groups mode, a move across rows (or across columns in Columns mode) sends the selected
+  pane's chats to the destination group through T3. Sending each thread's current group as
+  `expectedGroup` protects concurrent sidebar edits. Drafts use the same project and draft ID.
+  T3's response drives the layout, leaving other conversations in their groups even when the
+  target cell was occupied. Moving between splits within a group still uses the engine.
+- The workspace draws one group name per visible row or column, including Ungrouped.
+  Labels use the same settled pane measurements as the empty grid cells. The world transform
+  moves them with the panes, and the inverse scale keeps the text readable in overview.
 - Each layout mode keeps its own saved layout and switching remounts the workspace. A valid
   `?layout=` link selects the initial layout even when the browser remembers another mode. The
   workspace removes the parameter after applying it so a reload honors later manual choices.

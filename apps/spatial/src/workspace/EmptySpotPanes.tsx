@@ -2,6 +2,8 @@ import type { OnirigiriLayout } from "@riteofstring/onirigiri";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 
+import { groupLabelAnchors, type GroupAnchor } from "./GroupLabels";
+import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 import type { PanePlacement } from "./workspaceLayout";
 
 const DRAG_TOLERANCE_PX = 4;
@@ -53,7 +55,7 @@ function bands(
 ): Map<number, Band> {
   const indexes = [...known.keys()].toSorted((a, b) => a - b);
   const result = new Map(known);
-  if (size <= 0) return result;
+  if (Math.min(size, size + gap) <= 0) return result;
   for (let index = indexes[0]! - 1; ; index -= 1) {
     const next = result.get(index + 1)!;
     const band = { start: next.start - gap - size, size };
@@ -74,16 +76,22 @@ function nearest(panes: readonly Placed[], slot: number): Placed | undefined {
   return panes.toSorted((a, b) => Math.abs(a.slot - slot) - Math.abs(b.slot - slot))[0];
 }
 
-function emptyCells(
+interface Measurements {
+  cells: readonly EmptySpot[];
+  anchors: readonly GroupAnchor[];
+}
+const empty: Measurements = { cells: [], anchors: [] };
+
+function measureGrid(
   stage: HTMLElement,
   world: HTMLElement,
   layout: OnirigiriLayout | null,
-  allowNewRows: boolean,
   focusedPaneId: string | null,
   defaultRowHeight: number | null,
-): EmptySpot[] {
+  mode: WorkspaceLayoutMode,
+): Measurements {
   const viewElement = stage.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
-  if (!viewElement || !layout || world.offsetWidth === 0) return [];
+  if (!viewElement || !layout || world.offsetWidth === 0) return empty;
   const origin = world.getBoundingClientRect();
   const scale = origin.width / world.offsetWidth || 1;
   if (scale < 0.99) stage.style.setProperty("--spatial-overview-scale", String(scale));
@@ -125,7 +133,7 @@ function emptyCells(
       ...place,
     });
   }
-  if (placed.length === 0) return [];
+  if (placed.length === 0) return empty;
   const slots = new Map<number, Band>();
   const planes = new Map<number, Placed[]>();
   for (const pane of placed) {
@@ -171,7 +179,7 @@ function emptyCells(
   const cells: EmptySpot[] = [];
   for (const [plane, row] of rows) {
     const panes = planes.get(plane);
-    if (!panes && !allowNewRows) continue;
+    if (!panes && mode === "strip") continue;
     for (const [slot, column] of columns) {
       if (column.start + column.size < topLeft.x || column.start > bottomRight.x) continue;
       if (occupied.has(`${plane}|${slot}`)) continue;
@@ -197,20 +205,31 @@ function emptyCells(
       });
     }
   }
-  return cells;
+  const anchors = groupLabelAnchors(
+    placed,
+    mode,
+    {
+      left: (screen.left - origin.left) / scale,
+      top: (screen.top - origin.top) / scale,
+      right: (screen.right - origin.left) / scale,
+      bottom: (screen.bottom - origin.top) / scale,
+    },
+    scale,
+  );
+  return { cells, anchors };
 }
 
 export function useEmptySpots(
   stage: HTMLElement | null,
   enabled: boolean,
   moving: boolean,
-  allowNewRows: boolean,
   getLayout: () => OnirigiriLayout | null,
   getFocusedPaneId: () => string | null,
   defaultRowHeight: number | null,
   revision: unknown,
-): { cells: readonly EmptySpot[]; container: HTMLElement | null } {
-  const [cells, setCells] = useState<readonly EmptySpot[]>([]);
+  mode: WorkspaceLayoutMode,
+) {
+  const [grid, setGrid] = useState(empty);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const latest = useRef({ getLayout, getFocusedPaneId });
   // oxlint-disable-next-line react/refs -- The settle timer reads the latest layout getters without restarting when they change.
@@ -264,20 +283,20 @@ export function useEmptySpots(
     const world = stage?.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
     if (!stage || !world || !enabled) {
       // oxlint-disable-next-line react/set-state-in-effect -- Clears the measured cells when there is no world surface to measure.
-      setCells([]);
+      setGrid(empty);
       return;
     }
     if (moving) return;
     const measure = () => {
       if (container) delete container.dataset.resizing;
-      setCells(
-        emptyCells(
+      setGrid(
+        measureGrid(
           stage,
           world,
           latest.current.getLayout(),
-          allowNewRows,
           latest.current.getFocusedPaneId(),
           defaultRowHeight,
+          mode,
         ),
       );
     };
@@ -292,8 +311,8 @@ export function useEmptySpots(
       resize.disconnect();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new layout revision measures the empty cells again.
-  }, [allowNewRows, container, defaultRowHeight, enabled, moving, revision, stage]);
-  return { cells: enabled ? cells : [], container };
+  }, [container, defaultRowHeight, enabled, mode, moving, revision, stage]);
+  return { ...(enabled ? grid : empty), container };
 }
 
 export function EmptySpotGrid({

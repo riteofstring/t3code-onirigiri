@@ -13,6 +13,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
+import type { WorkspacePaneDefinition } from "./useWorkspacePanes";
 import { SpatialWorkspace } from "./SpatialWorkspace";
 import {
   createPaneLifecycleStore,
@@ -20,7 +21,12 @@ import {
   type PaneLifecycleStore,
   usePaneMounted,
 } from "./paneLifecycle";
-import { readPaneLayout, threadLayoutPositions, writePaneLayout } from "./workspaceLayout";
+import {
+  placePaneInSplit,
+  readPaneLayout,
+  threadLayoutPositions,
+  writePaneLayout,
+} from "./workspaceLayout";
 import {
   bindWorkspace,
   pictureLayoutChanged,
@@ -32,7 +38,7 @@ type RouteLocation = { environmentId: string; threadId: string };
 type NavigationEvent = { toLocation: RouteLocation };
 
 const fixture = vi.hoisted(() => ({
-  panes: [] as OnirigiriPaneDefinition[],
+  panes: [] as WorkspacePaneDefinition[],
   loaded: true,
   pendingOrder: null as OnirigiriPaneDefinition[] | null,
   routeListeners: new Set<(event: NavigationEvent) => void>(),
@@ -40,6 +46,7 @@ const fixture = vi.hoisted(() => ({
   browserProjection: null as BrowserSurfaceProjectionPolicy | null,
   addEmpty: vi.fn(),
   newThread: vi.fn(),
+  setGroup: vi.fn(),
   threadRenders: [] as string[],
   shells: [] as {
     environmentId: string;
@@ -65,8 +72,10 @@ vi.mock("@tanstack/react-router", () => {
   };
   return { useRouter: () => router };
 });
-vi.mock("@t3tools/web/src/state/terminal", () => ({ terminalEnvironment: { close: {} } }));
 vi.mock("@t3tools/web/src/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+vi.mock("@t3tools/web/src/state/use-orchestration-command", () => ({
+  useOrchestrationCommand: () => fixture.setGroup,
+}));
 vi.mock("./useWorkspacePanes", () => ({
   useWorkspacePanes: () => {
     if (!fixture.loaded) return null;
@@ -120,7 +129,9 @@ vi.mock("./DraftPane", () => ({
 }));
 vi.mock("@t3tools/web/src/state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@t3tools/web/src/state/entities")>()),
+  readEnvironmentThreadGroupsEnabled: () => true,
   readThreadShells: () => fixture.shells,
+  useThreadShells: () => fixture.shells,
   readThreadShell: (ref: { environmentId: string; threadId: string }) =>
     fixture.shells.find(
       (thread) => thread.id === ref.threadId && thread.environmentId === ref.environmentId,
@@ -320,6 +331,7 @@ beforeEach(() => {
   fixture.browserProjection = null;
   fixture.addEmpty.mockReset();
   fixture.newThread.mockReset();
+  fixture.setGroup.mockReset().mockResolvedValue({ _tag: "Success" });
   fixture.shells = [];
   fixture.threadRenders = [];
   fixture.lifecycle = null;
@@ -1231,3 +1243,212 @@ it.each(["thread", "draft"])(
     );
   },
 );
+
+it.each([
+  ["group-rows", "ArrowDown", 1, 0],
+  ["group-columns", "ArrowRight", 0, 1],
+] as const)(
+  "moves only the selected chat to the occupied group in %s",
+  async (mode, arrow, row, slot) => {
+    window.history.replaceState(null, "", "/?layout=" + mode);
+    const first = { id: "g1", name: "Playlists" };
+    const second = { id: "g2", name: "Playback" };
+    fixture.shells = [first, second].map((group, i) => ({
+      environmentId: "e",
+      id: i ? "right" : "origin",
+      group,
+      projectId: i ? "other" : "music",
+      archivedAt: null,
+      updatedAt: "1",
+    }));
+    const a = { ...pane("origin", 0, 0), laneGroup: first };
+    const b = { ...pane("right", row, slot), laneGroup: second };
+    fixture.panes = [a, b];
+    await render();
+    await key("o");
+    await key(arrow);
+    expect(fixture.setGroup).not.toHaveBeenCalled();
+    await key(row ? "ArrowUp" : "ArrowLeft");
+    await key(arrow, true);
+    expect(fixture.setGroup).toHaveBeenCalledTimes(1);
+    expect(fixture.setGroup).toHaveBeenCalledWith({
+      environmentId: "e",
+      input: { threadId: "origin", group: second, expectedGroup: first },
+    });
+    fixture.panes = [
+      { ...a, laneGroup: second },
+      { ...b, planeIndex: slot, slotIndex: row },
+    ];
+    await render();
+    await act(() => vi.advanceTimersByTime(500));
+    expect(status()).toContain("Grid cell (0, 0), split 1: origin");
+    expect(fixture.setGroup).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("moves a chat into an open spot in Ungrouped and restores the sidebar layout on failure", async () => {
+  window.history.replaceState(null, "", "/?layout=group-rows");
+  const group = { id: "g1", name: "Playlists" };
+  fixture.shells = [
+    { environmentId: "e", id: "origin", projectId: "p1", group, archivedAt: null, updatedAt: "1" },
+  ];
+  const a = { ...pane("origin", 0, 0), laneGroup: group };
+  const b = { ...pane("right", 1, 1), laneGroup: null };
+  fixture.panes = [a, b];
+  fixture.setGroup.mockResolvedValue({ _tag: "Failure" });
+  await render();
+  await key("ArrowDown", true);
+  expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "e",
+    input: { threadId: "origin", group: null, expectedGroup: group },
+  });
+  await act(() => vi.advanceTimersByTime(500));
+  expect(status()).toContain("Grid cell (0, 0), split 1: origin");
+});
+
+it.each(["group-rows", "group-columns"])(
+  "labels each group once at a readable scale in %s overview",
+  async (mode) => {
+    window.history.replaceState(null, "", "/?layout=" + mode);
+    const columns = mode === "group-columns";
+    const first = { id: "a", name: "Playlists" };
+    const second = { id: "b", name: "Playback" };
+    const a = { ...pane("origin", 0, 0), laneGroup: first };
+    const b = { ...pane("right", columns ? 1 : 0, columns ? 0 : 1), laneGroup: first };
+    const c = { ...pane("lower", columns ? 0 : 1, columns ? 1 : 0), laneGroup: second };
+    fixture.panes = [a, b, c];
+    await render();
+    const world = host.querySelector<HTMLElement>("[data-onirigiri-world-surface]")!;
+    Object.defineProperty(world, "offsetWidth", { value: 2400 });
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const pane = fixture.panes.find((p) => p.paneId === this.dataset.onirigiriPaneId);
+      if (!pane) return new DOMRect(0, 0, 1200, 900);
+      const x = (pane.slotIndex ?? 0) * 210 + 150;
+      const y = (pane.planeIndex ?? 0) * 310 + 50;
+      return new DOMRect(x, y, 200, 300);
+    });
+    await key("o");
+    await act(() => vi.advanceTimersByTime(1500));
+    const labels = [...world.querySelectorAll<HTMLElement>(".spatial-group-label")];
+    expect(labels.map((l) => l.textContent).sort()).toEqual(["Playback", "Playlists"]);
+    expect(labels[0]?.style.transform).toContain("scale(2)");
+    const positions = labels.map((label) => (columns ? label.style.left : label.style.top));
+    expect(positions.sort()).toEqual(columns ? ["500px", "920px"] : ["1020px", "400px"]);
+  },
+);
+
+it("moves up into the previous group and follows the conversation after sidebar reconciliation", async () => {
+  window.history.replaceState(null, "", "/?layout=group-rows");
+  const above = { id: "g1", name: "Playlists" };
+  const below = { id: "g2", name: "Playback" };
+  fixture.shells = [
+    {
+      environmentId: "e",
+      id: "origin",
+      projectId: "music",
+      group: below,
+      archivedAt: null,
+      updatedAt: "1",
+    },
+  ];
+  const a = { ...pane("right", 0, 0), laneGroup: above };
+  const b = { ...pane("origin", 1, 0), laneGroup: below };
+  const c = { ...pane("lower", 1, 1), laneGroup: below };
+  fixture.panes = [a, b, c];
+  await render();
+  await key("ArrowUp", true);
+  expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "e",
+    input: { threadId: "origin", group: above, expectedGroup: below },
+  });
+  fixture.panes = [
+    a,
+    { ...b, planeIndex: 0, slotIndex: 1, laneGroup: above },
+    { ...c, slotIndex: 0 },
+  ];
+  await render();
+  await act(() => vi.advanceTimersByTime(600));
+  expect(status()).toContain("Grid cell (1, 0), split 1: origin");
+  await key("ArrowUp", true);
+  expect(fixture.setGroup).toHaveBeenCalledTimes(1);
+});
+
+it("reorders a split within its group before moving across a row boundary", async () => {
+  window.history.replaceState(null, "", "/?layout=group-rows");
+  const first = { id: "a", name: "Playlists" };
+  const second = { id: "b", name: "Playback" };
+  fixture.shells = [
+    {
+      environmentId: "e",
+      id: "origin",
+      projectId: "music",
+      group: first,
+      archivedAt: null,
+      updatedAt: "1",
+    },
+  ];
+  fixture.panes = [
+    { ...pane("origin", 0, 0), laneGroup: first },
+    { ...pane("right", 0, 1), laneGroup: first },
+    { ...pane("lower", 1, 0), laneGroup: second },
+  ];
+  const { scene, cursor } = createWorkspaceScene({
+    id: "onirigiri-t3",
+    gridAxes: "spatial",
+    panes: fixture.panes,
+  });
+  writePaneLayout(
+    "group-rows",
+    placePaneInSplit(serializeWorkspaceLayout(scene, cursor), "thread:e:right", {
+      anchorPaneId: "thread:e:origin",
+      position: "below",
+    }),
+  );
+  await render();
+  await key("ArrowDown", true);
+  expect(status()).toContain("split 2: origin");
+  expect(fixture.setGroup).not.toHaveBeenCalled();
+  await key("ArrowDown", true);
+  expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "e",
+    input: { threadId: "origin", expectedGroup: first, group: second },
+  });
+});
+
+it("moves the host and all parked tabs with their pane", async () => {
+  window.history.replaceState(null, "", "/?layout=group-rows");
+  const first = { id: "a", name: "Playlists" };
+  const second = { id: "b", name: "Playback" };
+  localStorage.setItem(
+    "onirigiri-t3:chat-tabs",
+    JSON.stringify([
+      {
+        hostId: "thread:e:parked",
+        activeId: "thread:e:origin",
+        tabs: [{ id: "thread:e:parked" }, { id: "thread:e:origin" }],
+      },
+    ]),
+  );
+  fixture.shells = ["parked", "origin"].map((id) => ({
+    environmentId: "e",
+    id,
+    projectId: id,
+    group: first,
+    archivedAt: null,
+    updatedAt: "1",
+  }));
+  fixture.panes = [
+    { ...pane("origin", 0, 0), laneGroup: first },
+    { ...pane("right", 1, 0), laneGroup: second },
+  ];
+  await render();
+  await key("ArrowDown", true);
+  expect(fixture.setGroup).toHaveBeenCalledTimes(2);
+  for (const threadId of ["origin", "parked"])
+    expect(fixture.setGroup).toHaveBeenCalledWith({
+      environmentId: "e",
+      input: { threadId, group: second, expectedGroup: first },
+    });
+});

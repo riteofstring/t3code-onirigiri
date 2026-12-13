@@ -563,3 +563,28 @@
   > .absolute.top-2.right-2 {
   right: 1rem;
 }
+
+.spatial-group-label {
+  position: absolute;
+  z-index: 32;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: top left;
+  inline-size: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 16px;
+}
+
+.spatial-group-label[data-vertical="true"] {
+  writing-mode: vertical-rl;
+  padding: 8px 2px;
+}

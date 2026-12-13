@@ -55,13 +55,17 @@ function scopedKey(environmentId: string, id: string) {
   return `${environmentId}:${id}`;
 }
 
+export type WorkspacePaneDefinition = OnirigiriPaneDefinition & {
+  readonly laneGroup?: ThreadGroup | null;
+};
+
 export function useWorkspacePanes(
   layoutMode: WorkspaceLayoutMode,
   toolPanes: readonly ToolPane[],
   dismissedPaneIds: ReadonlySet<string>,
   drafts: readonly WorkspaceDraft[] = [],
   chatTabs: ChatTabGroups = [],
-): readonly OnirigiriPaneDefinition[] | null {
+): readonly WorkspacePaneDefinition[] | null {
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom).isReady;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -202,7 +206,10 @@ export function useWorkspacePanes(
         ];
       }),
     ]);
-    const rows = placeChatTabs(allRows, chatTabs).filter((row) => row.length > 0);
+    const projected = placeChatTabs(allRows, chatTabs);
+    const rows = grouped
+      ? withLaneGroups(projected, ordered, threads, drafts)
+      : projected.filter((row) => row.length > 0);
     const planes = layoutMode === "strip" ? [rows.flat()] : rows;
     const panes = planes.flatMap((plane, planeIndex) =>
       plane.map((pane, slotIndex) =>
@@ -224,6 +231,24 @@ export function useWorkspacePanes(
     threads,
     toolPanes,
   ]);
+}
+
+function withLaneGroups(
+  rows: OnirigiriPaneDefinition[][],
+  order: readonly { projectId: string }[],
+  threads: ReturnType<typeof useQuietThreadShells>,
+  drafts: readonly WorkspaceDraft[],
+) {
+  const byKey = new Map<string, ThreadGroup>();
+  for (const thread of threads) if (thread.group) byKey.set(groupKey(thread.group), thread.group);
+  for (const draft of drafts)
+    if (draft.group && !byKey.has(groupKey(draft.group)))
+      byKey.set(groupKey(draft.group), draft.group);
+  return rows.flatMap((row, index) => {
+    if (!row.length) return [];
+    const laneGroup = byKey.get(order[index]!.projectId) ?? null;
+    return [row.map((pane) => ({ ...pane, laneGroup }))];
+  });
 }
 
 function placeChatTabs(rows: OnirigiriPaneDefinition[][], groups: ChatTabGroups) {

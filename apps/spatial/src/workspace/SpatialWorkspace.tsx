@@ -91,6 +91,7 @@ import {
   type SplitPlacement,
 } from "./workspaceLayout";
 import { workspaceCommandForKey, type WorkspaceCommand } from "./workspaceCommands";
+import { groupShortcuts, usePaneGroups } from "./usePaneGroups";
 import { useChatTabs } from "./useChatTabs";
 import { beginTabDrag, type TabDragHandlers, type TabDragSource } from "./tabDrag";
 import { TabDragOverlay } from "./TabDragOverlay";
@@ -127,6 +128,7 @@ import {
   type WorkspaceDraft,
 } from "./useWorkspacePanes";
 import { DraftPane } from "./DraftPane";
+import { GroupLabels } from "./GroupLabels";
 import { EmptySpotGrid, useEmptySpots, type EmptySpot } from "./EmptySpotPanes";
 
 import { installComposerNavigation } from "./composerNavigation";
@@ -331,6 +333,8 @@ function SpatialWorkspaceView({
     });
   }, []);
   const panes = useWorkspacePanes(layoutMode, toolPanes, dismissedPaneIds, drafts, chatTabs.groups);
+  const { move, onDock, labels } = usePaneGroups(layoutMode, panes, drafts, chatTabs.groups);
+  const shortcuts = useMemo(() => groupShortcuts(layoutMode, SHORTCUTS), [layoutMode]);
   const draftIdByPaneIdRef = useRef(new Map<string, string>());
   useLayoutEffect(() => {
     draftIdByPaneIdRef.current = new Map(
@@ -1592,7 +1596,11 @@ function SpatialWorkspaceView({
     (source: Pick<TabDragSource, "kind" | "tabId" | "paneId">, anchor: string, side: DockSide) => {
       if (source.kind === "chat") {
         const change = applyChatTabs((groups) => detachChat(groups, source.tabId));
-        const anchorPaneId = change.swaps.find((swap) => swap.from === source.tabId)?.to ?? anchor;
+        const anchorPaneId =
+          anchor === source.paneId
+            ? (change.swaps.find((swap) => swap.from === source.tabId)?.to ?? anchor)
+            : anchor;
+        if (anchor !== source.paneId) onDock(source.tabId, anchor);
         pendingDockRef.current.set(source.tabId, { anchorPaneId, side });
         pendingFocusPaneIdRef.current = source.tabId;
         return;
@@ -1602,7 +1610,7 @@ function SpatialWorkspaceView({
       pendingDockRef.current.set(added, { anchorPaneId: anchor, side });
       pendingFocusPaneIdRef.current = added;
     },
-    [applyChatTabs, transferTab],
+    [applyChatTabs, onDock, transferTab],
   );
   const openTabMenu = useCallback(
     async (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => {
@@ -1765,14 +1773,20 @@ function SpatialWorkspaceView({
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
       const command = workspaceCommandForKey(event);
-      if (!command || event.defaultPrevented || event.isComposing) return;
+      if (!command && !(event.ctrlKey && event.altKey)) return;
+      if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       const target = event.target;
       const editing =
         target instanceof HTMLElement &&
         (target.isContentEditable || target.closest("input, textarea, select") !== null);
+      if (!command) {
+        if (editing && !event.code.startsWith("Arrow")) return;
+        if (workspaceRef.current && move(workspaceRef.current, event)) event.preventDefault();
+        return;
+      }
       if (editing && !COMMANDS_WHILE_TYPING.has(command)) return;
-      if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       const focused =
         (target instanceof Element
           ? target.closest<HTMLElement>(
@@ -1819,6 +1833,7 @@ function SpatialWorkspaceView({
     addPaneBelow,
     chatPane,
     cycleFocusedColumnWidth,
+    move,
     newChatTab,
     pullFocusedPane,
     runPaneTabCommand,
@@ -2067,13 +2082,13 @@ function SpatialWorkspaceView({
       initialPanes !== null &&
       (alwaysLive || lifecycle !== null),
     cameraMoving,
-    layoutMode !== "strip",
     getLayout,
     getFocusedPaneId,
     typeof preferences.rowHeight === "number"
       ? Math.min(preferences.rowHeight, rowHeightLimit ?? preferences.rowHeight)
       : rowHeightLimit,
     `${layoutRevision}|${panes?.length ?? 0}|${overview}|${preferences.showGrid}`,
+    layoutMode,
   );
 
   useEffect(() => {
@@ -2195,7 +2210,7 @@ function SpatialWorkspaceView({
                     restPictureFade={!alwaysLive}
                     focusPaneOnPointer={preferences.focusOnClick}
                     shortcutScope={active ? "application" : "workspace"}
-                    shortcuts={SHORTCUTS}
+                    shortcuts={shortcuts}
                     workspaceId={WORKSPACE_ID}
                   />
                 </BrowserSurfaceProjectionContext>
@@ -2203,6 +2218,13 @@ function SpatialWorkspaceView({
             </PaneLifecycleContext>
           </SpatialWorkspaceActiveContext>
         ) : null}
+        <GroupLabels
+          container={emptySpots.container}
+          anchors={emptySpots.anchors}
+          labels={labels}
+          columns={layoutMode === "group-columns"}
+          overview={overview}
+        />
         <EmptySpotGrid
           cells={emptySpots.cells}
           container={emptySpots.container}

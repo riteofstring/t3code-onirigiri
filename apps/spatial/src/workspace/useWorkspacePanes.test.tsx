@@ -268,6 +268,7 @@ it("uses groups across projects, keeps tools with their owner and puts ungrouped
     [id("two"), 1, 0],
   ]);
   expect(panes?.map((pane) => pane.subtitle)).toEqual(["Design", "Design", "Ungrouped"]);
+  expect(panes?.map((pane) => pane.laneGroup?.id ?? null)).toEqual(["g", "g", null]);
   let tool = "";
   await act(() => {
     tool = tools.addEmpty(
@@ -288,6 +289,7 @@ it("uses groups across projects, keeps tools with their owner and puts ungrouped
       t.id === "three" ? { ...t, group: { id: "other", name: "Design" } } : t,
     );
     await render("group-columns");
+    expect(panes?.map((pane) => pane.laneGroup?.id ?? null)).toEqual(["g", "g", "other", null]);
     expect(positions()).toEqual([
       [id("one"), 0, 0],
       [tool, 1, 0],
@@ -403,6 +405,7 @@ it("keeps a cross-group tab in its target cell after reordering tabs and reloadi
   tabs = joinChat([], id("three"), id("two")).groups;
   tabs = readChatTabGroups(JSON.parse(JSON.stringify(moveChatTab(tabs, id("two"), 0))));
   await render("group-rows");
+  expect(panes?.find((p) => p.paneId === id("two"))?.laneGroup?.id).toBe("g");
   expect(positions()).toEqual([
     [id("one"), 0, 0],
     [id("two"), 0, 1],
