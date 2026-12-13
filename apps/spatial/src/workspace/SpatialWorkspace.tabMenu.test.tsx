@@ -9,6 +9,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { parkedChatIds, type ChatTabGroups } from "./chatTabs";
 import { SpatialWorkspace } from "./SpatialWorkspace";
 import type { ToolPaneController } from "./SpatialSurfaceHost";
 import { toolPaneSurfaces, type ToolPane } from "./useToolPanes";
@@ -52,8 +53,15 @@ vi.mock("./useWorkspacePanes", async () => {
   return {
     threadPaneId: (environmentId: string, threadId: string) =>
       `thread:${environmentId}:${threadId}`,
-    useWorkspacePanes: (_mode: string, tools: ToolPane[], hidden: ReadonlySet<string>) =>
+    useWorkspacePanes: (
+      _mode: string,
+      tools: ToolPane[],
+      dismissed: ReadonlySet<string>,
+      _drafts: unknown,
+      tabs: ChatTabGroups,
+    ) =>
       useMemo(() => {
+        const hidden = new Set([...dismissed, ...parkedChatIds(tabs)]);
         fixture.panes = [
           {
             paneId: "thread:e:owner",
@@ -83,7 +91,7 @@ vi.mock("./useWorkspacePanes", async () => {
           })),
         ];
         return fixture.panes;
-      }, [tools, hidden]),
+      }, [tools, dismissed, tabs]),
   };
 });
 vi.mock("@riteofstring/onirigiri", async (importOriginal) => {
@@ -417,5 +425,9 @@ it("closes every chat tab in a group without leaving a pending swap behind", asy
   await act(() => vi.runAllTimersAsync());
   expect(fixture.panes.map((pane) => pane.paneId)).toEqual(["thread:e:owner", "tool-group"]);
   expect(columns()).toEqual([["thread:e:owner"], ["tool-group"]]);
-  expect(host.querySelector('[data-onirigiri-pane-id^="thread:e:"]:not([data-onirigiri-pane-id="thread:e:owner"])')).toBeNull();
+  expect(
+    host.querySelector(
+      '[data-onirigiri-pane-id^="thread:e:"]:not([data-onirigiri-pane-id="thread:e:owner"])',
+    ),
+  ).toBeNull();
 });

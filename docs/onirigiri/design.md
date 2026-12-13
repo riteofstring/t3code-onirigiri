@@ -86,11 +86,14 @@ This page records constraints that span files and are easy to break without noti
   because closing them ends a session and needs confirmation. Surface lookups search every tab, so
   opening a surface that is already open in a background tab shows that tab instead of a copy.
 - Chat tabs are groups of thread panes in `chatTabs.ts`, saved under `onirigiri-t3:chat-tabs`. Only
-  a group's active chat is a workspace pane; the others are hidden like dismissed chats, so they hold
-  no mounted tree, picture slot or lifecycle entry. Every group change reports which chat takes
-  which cell, and the pane reconciliation puts the incoming chat in the outgoing chat's cell
-  (`replacePane`), so a chat keeps its own pane ID, picture and scroll state across tab switches.
-  Groups drop chats that no longer exist; one left with a single chat dissolves.
+  the active tab mounts in the workspace. The original host chat determines the cell even after
+  reordering tabs. Before assigning grid coordinates, `useWorkspacePanes` puts the active chat at
+  the host's position and removes the other tabs from the grid. This keeps group sorting from
+  moving the pane or breaking a split when a draft or a chat from another group becomes active.
+  `replacePane` preserves the cell while each tab keeps its own ID, picture and scroll state.
+  New tabs inherit the current chat's project and sidebar group. Joining existing chats as tabs
+  leaves their sidebar groups unchanged. If the host leaves, the active chat takes its place.
+  A single remaining chat becomes a standalone pane.
 - Tab dragging is pointer-based (`tabDrag.ts`), like the upstream layout redesign: a 6 px
   threshold, Escape to cancel, and targets read from the engine's `data-onirigiri-pane-id`
   elements. The top 48 px of a pane adds the tab there; the rest of the pane docks it on the

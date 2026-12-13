@@ -268,13 +268,6 @@ function SpatialWorkspaceView({
     takeSwaps: takeChatSwaps,
     dropSwapsTo: dropChatSwapsTo,
   } = chatTabs;
-  const hiddenPaneIds = useMemo(
-    () =>
-      parkedChatPaneIds.size === 0
-        ? dismissedPaneIds
-        : new Set([...dismissedPaneIds, ...parkedChatPaneIds]),
-    [dismissedPaneIds, parkedChatPaneIds],
-  );
   const [draftIds, setDraftIds] = useState<readonly DraftId[]>([]);
   const targetDraftId = target?.kind === "draft" ? target.draftId : null;
   if (targetDraftId !== null && !draftIds.includes(targetDraftId))
@@ -310,7 +303,7 @@ function SpatialWorkspaceView({
     const open = (JSON.parse(draftKey) as (WorkspaceDraft & { promoted: boolean })[]).flatMap(
       ({ promoted, ...draft }) => {
         const promotedId = threadPaneId(draft.environmentId, draft.threadId);
-        if (hiddenPaneIds.has(draftPaneId(draft))) return [];
+        if (dismissedPaneIds.has(draftPaneId(draft))) return [];
         if (promoted && shown.has(promotedId)) {
           if (heldDraftPaneIds.has(promotedId)) {
             sentHeld.add(promotedId);
@@ -323,7 +316,7 @@ function SpatialWorkspaceView({
       },
     );
     return { drafts: open, sentDraftPaneIds: sent, sentHeldDraftPaneIds: sentHeld };
-  }, [hiddenPaneIds, draftKey, heldDraftPaneIds, shownThreadKey]);
+  }, [dismissedPaneIds, draftKey, heldDraftPaneIds, shownThreadKey]);
   const unsentDraftPaneIds = (JSON.parse(draftKey) as (WorkspaceDraft & { promoted: boolean })[])
     .filter((draft) => !draft.promoted)
     .map((draft) => draftPaneId(draft));
@@ -337,7 +330,7 @@ function SpatialWorkspaceView({
       return next;
     });
   }, []);
-  const panes = useWorkspacePanes(layoutMode, toolPanes, hiddenPaneIds, drafts);
+  const panes = useWorkspacePanes(layoutMode, toolPanes, dismissedPaneIds, drafts, chatTabs.groups);
   const draftIdByPaneIdRef = useRef(new Map<string, string>());
   useLayoutEffect(() => {
     draftIdByPaneIdRef.current = new Map(
@@ -1482,15 +1475,17 @@ function SpatialWorkspaceView({
     async (paneId: string) => {
       const pane = chatPane(paneId);
       if (!pane) return;
-      const data = pane.data as ThreadPaneData & { projectId?: WorkspaceDraft["projectId"] };
-      const projectId =
-        data.projectId ??
-        readThreadShell(scopeThreadRef(data.environmentId, data.threadId))?.projectId;
-      if (!projectId) return;
+      const data = pane.data as ThreadPaneData;
+      const owner =
+        pane.surfaceKind === "draft"
+          ? (pane.data as WorkspaceDraft)
+          : readThreadShell(scopeThreadRef(data.environmentId, data.threadId));
+      if (!owner) return;
       const host = chatTabGroupOf(chatTabs.groupsRef.current, paneId)?.activeId ?? paneId;
       newTabHostRef.current = host;
-      const draft = await newThread(scopeProjectRef(data.environmentId, projectId), {
+      const draft = await newThread(scopeProjectRef(data.environmentId, owner.projectId), {
         fresh: true,
+        ...(owner.group ? { group: owner.group } : {}),
       });
       if (newTabHostRef.current !== host) return;
       newTabHostRef.current = null;

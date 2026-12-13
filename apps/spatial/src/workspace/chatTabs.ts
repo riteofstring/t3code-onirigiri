@@ -7,7 +7,7 @@ import {
   type PaneTabs,
 } from "@riteofstring/onirigiri-t3";
 
-export type ChatTabGroup = PaneTabs<PaneTab>;
+export type ChatTabGroup = PaneTabs<PaneTab> & { readonly hostId: string };
 export type ChatTabGroups = readonly ChatTabGroup[];
 
 export interface ChatTabSwap {
@@ -51,11 +51,11 @@ export function parkedChatIds(groups: ChatTabGroups): ReadonlySet<string> {
 function replaceGroup(
   groups: ChatTabGroups,
   group: ChatTabGroup,
-  next: ChatTabGroup | null,
+  next: PaneTabs<PaneTab> | null,
 ): ChatTabGroups {
-  return groups.flatMap((candidate) =>
-    candidate !== group ? [candidate] : next && next.tabs.length > 1 ? [next] : [],
-  );
+  if (!next || next.tabs.length < 2) return groups.filter((candidate) => candidate !== group);
+  const hostId = next.tabs.some((tab) => tab.id === group.hostId) ? group.hostId : next.activeId;
+  return groups.map((candidate) => (candidate === group ? { ...next, hostId } : candidate));
 }
 
 export function detachChat(groups: ChatTabGroups, paneId: string): ChatTabChange {
@@ -82,7 +82,7 @@ export function joinChat(
       ? tabs.findIndex((tab) => tab.id === shownId) + 1
       : Math.max(0, Math.min(tabs.length, Math.trunc(index)));
   tabs.splice(at, 0, { id: paneId });
-  const next: ChatTabGroup = { tabs, activeId: paneId };
+  const next: ChatTabGroup = { tabs, activeId: paneId, hostId: host?.hostId ?? hostPaneId };
   const joined = host ? replaceGroup(detached.groups, host, next) : [...detached.groups, next];
   return {
     groups: joined,
@@ -131,7 +131,11 @@ export function readChatTabGroups(value: unknown): ChatTabGroups {
   const seen = new Set<string>();
   return value.flatMap((entry): ChatTabGroup[] => {
     if (typeof entry !== "object" || entry === null) return [];
-    const { tabs, activeId } = entry as { tabs?: unknown; activeId?: unknown };
+    const { tabs, activeId, hostId } = entry as {
+      tabs?: unknown;
+      activeId?: unknown;
+      hostId?: unknown;
+    };
     if (!Array.isArray(tabs) || typeof activeId !== "string") return [];
     const ids = tabs.flatMap((tab) =>
       typeof tab === "object" &&
@@ -143,8 +147,13 @@ export function readChatTabGroups(value: unknown): ChatTabGroups {
     );
     for (const id of ids) seen.add(id);
     if (ids.length < 2) return [];
+    const memberId = (id: unknown) => (typeof id === "string" && ids.includes(id) ? id : ids[0]!);
     return [
-      { tabs: ids.map((id) => ({ id })), activeId: ids.includes(activeId) ? activeId : ids[0]! },
+      {
+        tabs: ids.map((id) => ({ id })),
+        activeId: memberId(activeId),
+        hostId: memberId(hostId),
+      },
     ];
   });
 }

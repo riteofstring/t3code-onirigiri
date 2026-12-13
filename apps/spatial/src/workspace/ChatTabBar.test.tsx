@@ -35,7 +35,11 @@ it("opens a tab's menu with its thread link, the pane's tabs, and no browser men
   await act(() =>
     root.render(
       <ChatTabBar
-        group={{ tabs: [{ id: "thread:env 1:t/1" }, { id: "draft:x" }], activeId: "draft:x" }}
+        group={{
+          hostId: "thread:env 1:t/1",
+          tabs: [{ id: "thread:env 1:t/1" }, { id: "draft:x" }],
+          activeId: "draft:x",
+        }}
         paneId="draft:x"
         onSelect={vi.fn()}
         onClose={vi.fn()}

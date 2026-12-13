@@ -22,6 +22,7 @@ import {
 } from "@t3tools/web/src/state/entities";
 import { usePrimaryEnvironmentId } from "@t3tools/web/src/state/environments";
 
+import type { ChatTabGroups } from "./chatTabs";
 import type { ToolPane } from "./useToolPanes";
 
 export interface ThreadPaneData {
@@ -59,6 +60,7 @@ export function useWorkspacePanes(
   toolPanes: readonly ToolPane[],
   dismissedPaneIds: ReadonlySet<string>,
   drafts: readonly WorkspaceDraft[] = [],
+  chatTabs: ChatTabGroups = [],
 ): readonly OnirigiriPaneDefinition[] | null {
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom).isReady;
@@ -164,44 +166,43 @@ export function useWorkspacePanes(
         (a, b) =>
           (groupOrder.get(a.projectId) ?? Infinity) - (groupOrder.get(b.projectId) ?? Infinity),
       );
-    const rows = ordered
-      .map((row) => [
-        ...(draftPanes.get(row.projectId) ?? []),
-        ...row.panes.flatMap((pane) => {
-          const thread = threadByKey.get(pane.threadId);
-          if (!thread) return [];
-          const data: ThreadPaneData = { environmentId: thread.environmentId, threadId: thread.id };
-          const paneId = threadPaneId(thread.environmentId, thread.id);
-          if (draftPaneIds.has(paneId)) return [];
-          const threadPane = {
-            paneId,
-            surfaceId: `surface:${paneId}`,
-            surfaceKind: "thread",
-            title: thread.title,
-            subtitle: grouped
-              ? (thread.group?.name ?? "Ungrouped")
-              : (titleByGroup.get(row.projectId) ?? ""),
-            data,
-          };
-          const added = toolPanesByThread.get(pane.threadId) ?? [];
-          return [
-            ...(dismissedPaneIds.has(paneId) ? [] : [threadPane]),
-            ...added.map((tool) =>
-              toolPaneDefinition(
-                tool,
-                tool.kind !== "empty"
-                  ? thread.title
-                  : (titleByProject.get(
-                      scopedKey(tool.environmentId, tool.projectId ?? thread.projectId),
-                    ) ??
-                      titleByGroup.get(row.projectId) ??
-                      ""),
-              ),
+    const allRows = ordered.map((row) => [
+      ...(draftPanes.get(row.projectId) ?? []),
+      ...row.panes.flatMap((pane) => {
+        const thread = threadByKey.get(pane.threadId);
+        if (!thread) return [];
+        const data: ThreadPaneData = { environmentId: thread.environmentId, threadId: thread.id };
+        const paneId = threadPaneId(thread.environmentId, thread.id);
+        if (draftPaneIds.has(paneId)) return [];
+        const threadPane = {
+          paneId,
+          surfaceId: `surface:${paneId}`,
+          surfaceKind: "thread",
+          title: thread.title,
+          subtitle: grouped
+            ? (thread.group?.name ?? "Ungrouped")
+            : (titleByGroup.get(row.projectId) ?? ""),
+          data,
+        };
+        const added = toolPanesByThread.get(pane.threadId) ?? [];
+        return [
+          ...(dismissedPaneIds.has(paneId) ? [] : [threadPane]),
+          ...added.map((tool) =>
+            toolPaneDefinition(
+              tool,
+              tool.kind !== "empty"
+                ? thread.title
+                : (titleByProject.get(
+                    scopedKey(tool.environmentId, tool.projectId ?? thread.projectId),
+                  ) ??
+                    titleByGroup.get(row.projectId) ??
+                    ""),
             ),
-          ];
-        }),
-      ])
-      .filter((row) => row.length > 0);
+          ),
+        ];
+      }),
+    ]);
+    const rows = placeChatTabs(allRows, chatTabs).filter((row) => row.length > 0);
     const planes = layoutMode === "strip" ? [rows.flat()] : rows;
     const panes = planes.flatMap((plane, planeIndex) =>
       plane.map((pane, slotIndex) =>
@@ -213,6 +214,7 @@ export function useWorkspacePanes(
     return panes;
   }, [
     arrangement.layout,
+    chatTabs,
     dismissedPaneIds,
     drafts,
     grouped,
@@ -222,6 +224,28 @@ export function useWorkspacePanes(
     threads,
     toolPanes,
   ]);
+}
+
+function placeChatTabs(rows: OnirigiriPaneDefinition[][], groups: ChatTabGroups) {
+  if (!groups.length) return rows;
+  const byId = new Map<string, OnirigiriPaneDefinition>();
+  for (const row of rows) row.forEach((pane) => byId.set(pane.paneId, pane));
+  const slots = new Map<string, OnirigiriPaneDefinition | null>();
+  for (const { tabs, activeId, hostId } of groups) {
+    const active =
+      byId.get(activeId) ?? byId.get(hostId) ?? tabs.map((tab) => byId.get(tab.id)).find(Boolean);
+    if (!active) continue;
+    for (const tab of tabs) slots.set(tab.id, null);
+    slots.set(byId.has(hostId) ? hostId : active.paneId, active);
+  }
+  return rows.map((row) => {
+    const visible: OnirigiriPaneDefinition[] = [];
+    for (const pane of row) {
+      const replacement = slots.get(pane.paneId);
+      if (replacement !== null) visible.push(replacement ?? pane);
+    }
+    return visible;
+  });
 }
 
 function draftsByRow(

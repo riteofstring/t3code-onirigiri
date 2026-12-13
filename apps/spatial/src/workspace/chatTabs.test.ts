@@ -19,11 +19,13 @@ const ids = (groups: ReturnType<typeof joinChat>["groups"]) =>
 it("joins chats into a pane as tabs and reports which chat takes each cell", () => {
   const first = joinChat([], "a", "b");
   expect(ids(first.groups)).toEqual([[["a", "b"], "b"]]);
+  expect(first.groups[0]?.hostId).toBe("a");
   expect(first.swaps).toEqual([{ from: "a", to: "b" }]);
   expect(parkedChatIds(first.groups)).toEqual(new Set(["a"]));
 
   const second = joinChat(first.groups, "b", "c", 0);
   expect(ids(second.groups)).toEqual([[["c", "a", "b"], "c"]]);
+  expect(second.groups[0]?.hostId).toBe("a");
   expect(second.swaps).toEqual([{ from: "b", to: "c" }]);
 
   const moved = joinChat(second.groups, "x", "c");
@@ -51,6 +53,7 @@ it("selects, steps, reorders and detaches tabs, dissolving a group left with one
 
   const parked = detachChat(groups, "a");
   expect(ids(parked.groups)).toEqual([[["b", "c"], "c"]]);
+  expect(parked.groups[0]?.hostId).toBe("c");
   expect(parked.swaps).toEqual([]);
   const shown = detachChat(parked.groups, "c");
   expect(shown.groups).toEqual([]);

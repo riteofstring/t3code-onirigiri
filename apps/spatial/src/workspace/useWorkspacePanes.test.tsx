@@ -1,11 +1,29 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
+import {
+  createWorkspaceScene,
+  serializeWorkspaceLayout,
+  assertOnirigiriLayout,
+} from "@riteofstring/onirigiri";
+import { reconcilePaneLayout, replacePane, placePaneInSplit } from "./workspaceLayout";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { threadPaneId, useWorkspacePanes, type WorkspaceLayoutMode } from "./useWorkspacePanes";
+import {
+  joinChat,
+  moveChatTab,
+  readChatTabGroups,
+  selectChatTab,
+  type ChatTabGroups,
+} from "./chatTabs";
+import {
+  threadPaneId,
+  useWorkspacePanes,
+  type WorkspaceDraft,
+  type WorkspaceLayoutMode,
+} from "./useWorkspacePanes";
 import { useToolPanes } from "./useToolPanes";
 
 const data = vi.hoisted(() => ({
@@ -71,9 +89,11 @@ vi.mock("@t3tools/web/src/uiStateStore", () => ({
 let tools: ReturnType<typeof useToolPanes>;
 let panes: ReturnType<typeof useWorkspacePanes>;
 let renderer: ReactTestRenderer | undefined;
+let tabs: ChatTabGroups = [];
+let drafts: WorkspaceDraft[] = [];
 function Probe({ mode, dismissed }: { mode: WorkspaceLayoutMode; dismissed: ReadonlySet<string> }) {
   const currentTools = useToolPanes();
-  const currentPanes = useWorkspacePanes(mode, currentTools.toolPanes, dismissed);
+  const currentPanes = useWorkspacePanes(mode, currentTools.toolPanes, dismissed, drafts, tabs);
   useEffect(() => {
     tools = currentTools;
     panes = currentPanes;
@@ -116,6 +136,8 @@ it("waits for the environment catalog before providing an initial pane layout", 
 afterEach(async () => {
   if (renderer) await act(() => renderer!.unmount());
   renderer = undefined;
+  tabs = [];
+  drafts = [];
   useWorkspaceFocusedThreadStore.getState().setSidebarThreadKeys([]);
   vi.unstubAllGlobals();
 });
@@ -332,5 +354,140 @@ it("orders the visible part of a filtered list and retains off-list chats", asyn
     [id("three"), 0, 0],
     [id("one"), 0, 1],
     [id("two"), 1, 0],
+  ]);
+});
+
+it.each(["group-rows", "group-columns"] as const)(
+  "keeps a new draft tab in the second chat's slot through switching and sending in %s",
+  async (mode) => {
+    await render(mode);
+    const original = positions();
+    const active = original.map(([name, ...rest]) => [
+      name === id("three") ? id("fresh") : name,
+      ...rest,
+    ]);
+    const initial = data.threads;
+    try {
+      drafts = [
+        {
+          environmentId: "e",
+          projectId: "p2",
+          threadId: "fresh",
+          draftId: "d1",
+          group: null,
+        } as WorkspaceDraft,
+      ];
+      tabs = joinChat([], id("three"), id("fresh")).groups;
+      await render(mode);
+      expect(positions()).toEqual(active);
+      expect(panes?.find((p) => p.paneId === id("fresh"))?.surfaceKind).toBe("draft");
+      drafts = [{ ...drafts[0]!, group: data.threads[0]!.group! }];
+      tabs = selectChatTab(tabs, id("three")).groups;
+      await render(mode);
+      expect(positions()).toEqual(original);
+      tabs = selectChatTab(tabs, id("fresh")).groups;
+      await render(mode);
+      expect(positions()).toEqual(active);
+      drafts = [];
+      data.threads = [{ ...initial[2]!, id: "fresh", updatedAt: "4" }, ...initial];
+      await render(mode);
+      expect(positions()).toEqual(active);
+      expect(panes?.find((p) => p.paneId === id("fresh"))?.surfaceKind).toBe("thread");
+    } finally {
+      data.threads = initial;
+    }
+  },
+);
+
+it("keeps a cross-group tab in its target cell after reordering tabs and reloading", async () => {
+  tabs = joinChat([], id("three"), id("two")).groups;
+  tabs = readChatTabGroups(JSON.parse(JSON.stringify(moveChatTab(tabs, id("two"), 0))));
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [id("two"), 0, 1],
+  ]);
+  tabs = selectChatTab(tabs, id("three")).groups;
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [id("three"), 0, 1],
+  ]);
+});
+
+it.each(["group-rows", "group-columns"] as const)(
+  "keeps the focused split and the rest of the layout through a tab round trip in %s",
+  async (mode) => {
+    const layout = () => {
+      const { scene, cursor } = createWorkspaceScene({
+        id: "onirigiri-t3",
+        gridAxes: "spatial",
+        panes: [...panes!],
+      });
+      return serializeWorkspaceLayout(scene, cursor);
+    };
+    await render(mode);
+    const original = placePaneInSplit(layout(), id("three"), {
+      anchorPaneId: id("one"),
+      position: "below",
+    });
+    tabs = joinChat([], id("three"), id("fresh")).groups;
+    drafts = [
+      { environmentId: "e", projectId: "p2", threadId: "fresh", draftId: "d1" } as WorkspaceDraft,
+    ];
+    await render(mode);
+    const swapped = replacePane(original, id("three"), id("fresh"));
+    const updated = reconcilePaneLayout(layout(), swapped, id("fresh"), 0, mode);
+    assertOnirigiriLayout(updated);
+    expect(updated.columns).toEqual(swapped.columns);
+    expect(updated.cursor).toEqual(original.cursor);
+    tabs = selectChatTab(tabs, id("three")).groups;
+    await render(mode);
+    const restored = reconcilePaneLayout(
+      layout(),
+      replacePane(updated, id("fresh"), id("three")),
+      id("three"),
+      0,
+      mode,
+    );
+    assertOnirigiriLayout(restored);
+    expect(restored.columns).toEqual(original.columns);
+    expect(restored.cursor).toEqual(original.cursor);
+  },
+);
+
+it("keeps one visible tab when the host or selected thread is unavailable", async () => {
+  tabs = joinChat([], id("missing"), id("three")).groups;
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [id("three"), 0, 1],
+    [id("two"), 1, 0],
+  ]);
+  tabs = joinChat(joinChat([], id("one"), id("three")).groups, id("three"), id("missing")).groups;
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [id("two"), 1, 0],
+  ]);
+});
+
+it("keeps a draft host's position when a tab from another group is selected", async () => {
+  drafts = [
+    { environmentId: "e", projectId: "p1", threadId: "fresh", draftId: "d1" } as WorkspaceDraft,
+  ];
+  tabs = joinChat([], id("fresh"), id("three")).groups;
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [id("three"), 1, 0],
+    [id("two"), 1, 1],
+  ]);
+  tabs = selectChatTab(tabs, id("fresh")).groups;
+  await render("group-rows");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [id("fresh"), 1, 0],
+    [id("two"), 1, 1],
   ]);
 });

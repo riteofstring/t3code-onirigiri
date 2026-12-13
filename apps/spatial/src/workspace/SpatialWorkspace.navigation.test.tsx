@@ -39,11 +39,13 @@ const fixture = vi.hoisted(() => ({
   navigate: vi.fn<(input: { params: RouteLocation }) => Promise<void>>(),
   browserProjection: null as BrowserSurfaceProjectionPolicy | null,
   addEmpty: vi.fn(),
+  newThread: vi.fn(),
   threadRenders: [] as string[],
   shells: [] as {
     environmentId: string;
     id: string;
     projectId: string;
+    group?: { id: string; name: string };
     archivedAt: null;
     updatedAt: string;
   }[],
@@ -119,10 +121,13 @@ vi.mock("./DraftPane", () => ({
 vi.mock("@t3tools/web/src/state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@t3tools/web/src/state/entities")>()),
   readThreadShells: () => fixture.shells,
+  readThreadShell: (ref: { environmentId: string; threadId: string }) =>
+    fixture.shells.find(
+      (thread) => thread.id === ref.threadId && thread.environmentId === ref.environmentId,
+    ),
 }));
 vi.mock("@t3tools/web/src/hooks/useHandleNewThread", () => {
-  const newThread = vi.fn();
-  return { useNewThreadHandler: () => newThread };
+  return { useNewThreadHandler: () => fixture.newThread };
 });
 vi.mock("./ThreadPane", async () => {
   const { createContext, use } = await import("react");
@@ -314,6 +319,7 @@ beforeEach(() => {
   pictureLayoutChanged.mockClear();
   fixture.browserProjection = null;
   fixture.addEmpty.mockReset();
+  fixture.newThread.mockReset();
   fixture.shells = [];
   fixture.threadRenders = [];
   fixture.lifecycle = null;
@@ -1185,3 +1191,43 @@ it("highlights tool owners and drafts and clears the overview highlight over gap
   await act(() => root.render(null));
   expect(selected()).toBeUndefined();
 });
+
+it.each(["thread", "draft"])(
+  "starts a new tab in its %s's project and sidebar group",
+  async (kind) => {
+    const group = { id: "playlists", name: "Playlists" };
+    fixture.shells = [
+      {
+        environmentId: "e",
+        id: "origin",
+        projectId: "music",
+        group,
+        updatedAt: "1",
+        archivedAt: null,
+      },
+    ];
+    const host = pane("origin", 0, 0);
+    fixture.panes =
+      kind === "thread"
+        ? [host]
+        : [
+            {
+              ...host,
+              surfaceKind: "draft",
+              data: {
+                draftId: "d1",
+                environmentId: "e",
+                threadId: "origin",
+                projectId: "music",
+                group,
+              },
+            },
+          ];
+    await render();
+    await command("KeyT");
+    expect(fixture.newThread).toHaveBeenCalledExactlyOnceWith(
+      { environmentId: "e", projectId: "music" },
+      { fresh: true, group },
+    );
+  },
+);
