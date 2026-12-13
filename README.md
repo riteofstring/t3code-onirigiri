@@ -29,7 +29,10 @@ Look for **Try** or **Use-T3** in the filename. Older releases without those lab
 | Ubuntu or Debian, x64 | Open the `.deb` in the software installer, choose **Install**, then launch from the app menu. |
 | Other Linux, x64      | In the `.AppImage` file’s properties, allow running it as a program, then double-click it.    |
 
-These alpha builds are unsigned. macOS or Windows may prompt you or prevent launch. They do not update automatically.
+These alpha builds are unsigned and do not update automatically. Only continue if you trust the download and have checked that it came from this repository’s Releases page.
+
+- [macOS](https://support.apple.com/en-us/102445) may ask you to confirm the first launch. After trying to open the app, go to **System Settings → Privacy & Security → Open Anyway**.
+- [Windows SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app) may show **Windows protected your PC**. Select **More info → Run anyway** if available. If your device blocks the app, leave its security settings in place.
 
 Unlike T3 Code, this fork sends no product usage data unless you set
 `T3CODE_TELEMETRY_ENABLED=true`. [Product usage data](docs/user/telemetry.md) lists what T3 Code
