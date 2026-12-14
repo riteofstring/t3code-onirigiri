@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@t3tools/web/src/components/ui/button";
 import { Input } from "@t3tools/web/src/components/ui/input";
-import { WorkspaceOptions } from "./WorkspaceOptions";
+import { Option, WorkspaceOptions } from "./WorkspaceOptions";
 import { isGroupGrid } from "./workspaceLayout";
 import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group";
 
@@ -92,8 +92,8 @@ function LayoutChoices({
           <Toggle value="freeform" data-layout-choice="freeform">
             Freeform
           </Toggle>
-          <Toggle value="groups" data-layout-choice="groups">
-            Sidebar groups
+          <Toggle value="groups" data-layout-choice="groups" aria-label="Sidebar groups">
+            Groups
           </Toggle>
         </ToggleGroup>
       </div>
@@ -106,6 +106,7 @@ function LayoutChoices({
             ? "Reordering leaves sidebar groups unchanged."
             : "Moves leave sidebar groups unchanged."}
       </small>
+      <small>Freeform and Groups each remember their layout.</small>
       {grouped && !strip && (
         <div className="spatial-settings-row">
           <span>Direction</span>
@@ -207,10 +208,11 @@ function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
   const position = focusAnchor === "start" ? "Left" : "Center";
   return (
     <div className="spatial-settings-row spatial-alignment">
-      <span>
-        Alignment{automatic && <span className="spatial-alignment-result"> · {position}</span>}
-      </span>
-      <small>Auto centers in workspaces {AUTO_CENTER_WIDTH} px or wider.</small>
+      <span>Alignment</span>
+      <small>
+        {automatic && <span className="spatial-alignment-result">Currently {position}. </span>}Auto
+        centers in workspaces {AUTO_CENTER_WIDTH} px or wider.
+      </small>
       <ToggleGroup
         aria-label="Pane alignment"
         aria-description={`Auto aligns left below ${AUTO_CENTER_WIDTH} pixels of workspace width and centers on wider workspaces.`}
@@ -233,31 +235,33 @@ function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
   );
 }
 
-function OverviewToggle({
+function Choice({
   label,
-  enabled,
+  choices,
+  second,
   onChange,
-  children,
 }: {
   label: string;
-  enabled: boolean;
-  onChange: (enabled: boolean) => void;
-  children: React.ReactNode;
+  choices: readonly [string, string];
+  second: boolean;
+  onChange: (next: boolean) => void;
 }) {
   return (
     <div className="spatial-settings-row">
-      <span>{label === "Overview statuses" ? "Chat statuses" : "Minimap"}</span>
+      <span>{label}</span>
       <ToggleGroup
         aria-label={label}
-        value={[enabled ? "on" : "off"]}
+        value={[second ? choices[1] : choices[0]]}
         onValueChange={([value]) => {
-          if (value) onChange(value === "on");
+          if (value) onChange(value === choices[1]);
         }}
       >
-        <Toggle value="off">Off</Toggle>
-        <Toggle value="on">On</Toggle>
+        {choices.map((choice) => (
+          <Toggle key={choice} value={choice}>
+            {choice}
+          </Toggle>
+        ))}
       </ToggleGroup>
-      {children}
     </div>
   );
 }
@@ -374,9 +378,6 @@ export function WorkspaceSettingsPane({
             groupMode={groupMode}
             onGridModeChange={onGridModeChange}
           />
-          {showHints && (
-            <small>Each view remembers separate layouts for Freeform and Sidebar groups.</small>
-          )}
         </section>
         <section className="spatial-settings-sizes" aria-label="Pane size">
           <div className="spatial-settings-layout">
@@ -465,18 +466,20 @@ export function WorkspaceSettingsPane({
                   onChange={(maxColumnWidth) => update({ maxColumnWidth })}
                 />
               </div>
-              <small className="spatial-size-hint">
-                {showHints
-                  ? "Max caps the pane size on large screens. Enter 0 for no limit."
-                  : "0 = no limit"}
-              </small>
+              {showHints && (
+                <small className="spatial-size-hint">
+                  Max caps the pane size on large screens. Enter 0 for no limit.
+                </small>
+              )}
             </>
           )}
         </section>
-        <section className="spatial-settings-layout">
-          <h3>Focus</h3>
-          <FocusCamera alignment={alignment} fitting={preferences.fitWindow} />
-        </section>
+        {!preferences.maximizeAll && (
+          <section className="spatial-settings-layout">
+            <h3>Focus</h3>
+            <FocusCamera alignment={alignment} fitting={preferences.fitWindow} />
+          </section>
+        )}
         <section className="spatial-settings-layout">
           <h3>Overview</h3>
           <div className="spatial-settings-row">
@@ -496,27 +499,49 @@ export function WorkspaceSettingsPane({
               ))}
             </ToggleGroup>
           </div>
-          <OverviewToggle
-            label="Overview statuses"
-            enabled={preferences.overviewStatuses}
-            onChange={(overviewStatuses) => update({ overviewStatuses })}
-          >
-            {showHints && (
-              <small>Show the status icon and label in the center of each chat in overview.</small>
-            )}
-          </OverviewToggle>
-          <OverviewToggle
-            label="Overview minimap"
-            enabled={preferences.overviewMinimap}
-            onChange={(overviewMinimap) => update({ overviewMinimap })}
-          >
-            {showHints && (
-              <small>Show the minimap in overview. Normal view keeps its own setting.</small>
-            )}
-          </OverviewToggle>
+          <div className="spatial-options" data-hints={showHints}>
+            <Option
+              label="Chat statuses"
+              hint="Center of each chat"
+              detail="Show the status of each chat in overview."
+              active={preferences.overviewStatuses}
+              onChange={(overviewStatuses) => update({ overviewStatuses })}
+            >
+              <circle cx="8" cy="8" r="6" />
+              <path d="M8 4v4l3 2" />
+            </Option>
+            <Option
+              label="Minimap"
+              hint="In overview"
+              detail="Show the minimap in overview."
+              active={preferences.overviewMinimap}
+              onChange={(overviewMinimap) => update({ overviewMinimap })}
+            >
+              <rect x="2" y="2" width="12" height="12" rx="2" />
+              <rect x="7" y="7" width="5" height="5" rx="1" />
+            </Option>
+          </div>
         </section>
         <section className="spatial-settings-layout">
           <h3>Options</h3>
+          <Choice
+            label="Maximize button"
+            choices={["All panes", "One pane"]}
+            second={preferences.maximizeOnePane}
+            onChange={(maximizeOnePane) => update({ maximizeOnePane })}
+          />
+          <Choice
+            label="Terminal"
+            choices={["Beside", "Below"]}
+            second={preferences.terminalBelow}
+            onChange={(terminalBelow) => update({ terminalBelow })}
+          />
+          <Choice
+            label="Keep loaded"
+            choices={["Nearby", "8 recent"]}
+            second={preferences.keepRecentChats}
+            onChange={(keepRecentChats) => update({ keepRecentChats })}
+          />
           <WorkspaceOptions
             preferences={preferences}
             onPreferencesChange={update}
@@ -553,7 +578,7 @@ function RowHeightControl({
   onChange: (height: WorkspacePreferences["rowHeight"]) => void;
 }) {
   const { min, max, value } = rowHeightRange(height, maximum);
-  const progress = max === min ? 100 : ((value - min) / (max - min)) * 100;
+  const progress = max === min ? 0 : ((value - min) / (max - min)) * 100;
   return (
     <label
       className="spatial-workspace-controls__field"
@@ -586,7 +611,7 @@ function RowHeightControl({
         />
       </span>
       <span className="spatial-workspace-controls__height-value" aria-hidden="true">
-        {value === max && !capped ? "Full view" : `${value}px`}
+        {value === max && !capped ? "Fit height" : `${value} px`}
       </span>
     </label>
   );
@@ -669,7 +694,7 @@ function ColumnWidthControl({
   const max = Math.max(MIN_COLUMN_WIDTH, maximum ?? MIN_COLUMN_WIDTH);
   const value = clampColumnWidth(width, maximum);
   const progress =
-    max === MIN_COLUMN_WIDTH ? 100 : ((value - MIN_COLUMN_WIDTH) / (max - MIN_COLUMN_WIDTH)) * 100;
+    max === MIN_COLUMN_WIDTH ? 0 : ((value - MIN_COLUMN_WIDTH) / (max - MIN_COLUMN_WIDTH)) * 100;
   return (
     <label
       className="spatial-workspace-controls__field"
@@ -702,7 +727,7 @@ function ColumnWidthControl({
         />
       </span>
       <span className="spatial-workspace-controls__height-value" aria-hidden="true">
-        {`${value}px`}
+        {`${value} px`}
       </span>
     </label>
   );

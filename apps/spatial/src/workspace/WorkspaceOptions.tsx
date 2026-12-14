@@ -14,7 +14,7 @@ import { WorkspaceTooltipButton } from "./WorkspaceTooltips";
 import { panePicturesEnabled, setPanePicturesEnabled } from "./useWorkspacePreferences";
 import type { WorkspaceSettings } from "./WorkspaceSettingsPane";
 
-function Option({
+export function Option({
   label,
   detail,
   hint,
@@ -101,16 +101,6 @@ export function WorkspaceOptions({
         <path d="m7.5 7.5 7 2.5-3.3 1.2-1.2 3.3z" />
       </Option>
       <Option
-        label="Maximize one"
-        hint="Selected pane only"
-        detail="When maximizing, resize only the selected pane. Turn off to maximize all panes."
-        active={preferences.maximizeOnePane}
-        onChange={(maximizeOnePane) => update({ maximizeOnePane })}
-      >
-        <rect x="1.5" y="2" width="13" height="12" rx="1.5" />
-        <path d="m5.5 10.5 5-5M7 5.5h3.5V9" />
-      </Option>
-      <Option
         label="Tool tabs"
         hint="Files, diffs, PRs"
         detail="Open files, diffs and pull requests as tabs beside their chat."
@@ -119,26 +109,6 @@ export function WorkspaceOptions({
       >
         <rect x="1.5" y="2" width="13" height="12" rx="1.5" />
         <path d="M1.5 6.5H6V2m4.25 0v4.5h4.25" />
-      </Option>
-      <Option
-        label="Terminal below"
-        hint="Under its chat"
-        detail="Open terminals below their chat."
-        active={preferences.terminalBelow}
-        onChange={(terminalBelow) => update({ terminalBelow })}
-      >
-        <rect x="1.5" y="2" width="13" height="12" rx="1.5" />
-        <path d="M1.5 7h13M4 9l1.5 1.5L4 12m4 0h3" />
-      </Option>
-      <Option
-        label="8 recent chats"
-        hint="Keep loaded"
-        detail="Keep the eight most recent chats loaded. Turn off to load nearby chats."
-        active={preferences.keepRecentChats}
-        onChange={(keepRecentChats) => update({ keepRecentChats })}
-      >
-        <circle cx="8" cy="8" r="6.25" />
-        <path d="M8 4.5V8l2.5 1.5" />
       </Option>
       <Option
         label="Pane snapshots"
@@ -170,7 +140,7 @@ export function WorkspaceOptions({
           <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
           <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" />
         </svg>
-        Shortcuts
+        Keyboard shortcuts
         <svg
           aria-hidden="true"
           className="spatial-open-dialog"

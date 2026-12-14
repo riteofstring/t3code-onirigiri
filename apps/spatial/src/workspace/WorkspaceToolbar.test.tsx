@@ -646,8 +646,8 @@ it("turns tabs, terminals below their chat and recent chats on and off, and reme
   await click("Advanced workspace controls");
   const toggle = click;
   await toggle("Tool tabs");
-  await toggle("Terminal below");
-  await toggle("8 recent chats");
+  await setSegment("Terminal", "Below");
+  await toggle("8 recent");
   expect(settings()).toMatchObject({
     toolTabs: false,
     terminalBelow: true,
@@ -658,14 +658,14 @@ it("turns tabs, terminals below their chat and recent chats on and off, and reme
     terminalBelow: true,
     keepRecentChats: true,
   });
-  expect(button("8 recent chats").getAttribute("aria-pressed")).toBe("true");
+  expect(button("8 recent").getAttribute("aria-pressed")).toBe("true");
 });
 
 it("saves whether a pane's maximize button maximizes that pane alone", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Maximize one").getAttribute("aria-pressed")).toBe("false");
-  await click("Maximize one");
+  expect(button("All panes").getAttribute("aria-pressed")).toBe("true");
+  await click("One pane");
   expect(settings().maximizeOnePane).toBe(true);
   expect(
     JSON.parse(localStorage.getItem("onirigiri-t3:workspace-preferences")!).maximizeOnePane,
@@ -714,7 +714,7 @@ it("exposes the preferences and keyboard shortcuts as named icon buttons", async
   await click("Advanced workspace controls");
   const dialog = document.querySelector(".spatial-settings")!;
   const options = dialog.querySelectorAll('[aria-label="Workspace options"] button[aria-pressed]');
-  expect(options).toHaveLength(7);
+  expect(options).toHaveLength(4);
   for (const option of options) {
     expect(option.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(option.getAttribute("aria-pressed")).toMatch(/^(true|false)$/);
@@ -729,8 +729,8 @@ it("exposes the preferences and keyboard shortcuts as named icon buttons", async
   const before = settings();
   await click("Option hints");
   expect(grid.getAttribute("data-hints")).toBe("true");
-  expect(button("8 recent chats").querySelector("small")?.textContent).toBe("Keep loaded");
-  expect(dialog.textContent).toContain("Each view remembers separate layouts");
+  expect(button("Navigation bar").querySelector("small")?.textContent).toBe("Bottom controls");
+  expect(dialog.textContent).toContain("Freeform and Groups each remember their layout");
   expect(dialog.textContent).toContain("Max caps the pane size");
   await click("Option hints");
   expect(button("Option hints").getAttribute("aria-pressed")).toBe("false");
@@ -807,7 +807,9 @@ it("keeps overview and normal maps independent across toolbar toggles and reload
   await click("Workspace controls");
   await click("Minimap");
   await click("Advanced workspace controls");
-  await setSegment("Overview minimap", "On");
+  await act(() =>
+    document.querySelector<HTMLButtonElement>('.spatial-settings [aria-label="Minimap"]')!.click(),
+  );
   expect(settings()).toMatchObject({
     showMinimap: false,
     overviewMinimap: true,
@@ -828,7 +830,7 @@ it("keeps overview and normal maps independent across toolbar toggles and reload
 it("remembers overview statuses independently of the minimap", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await setSegment("Overview statuses", "On");
+  await click("Chat statuses");
   expect(settings()).toMatchObject({ overviewStatuses: true, showMinimap: true });
   await act(() => root.unmount());
   root = createRoot(host);
@@ -836,7 +838,7 @@ it("remembers overview statuses independently of the minimap", async () => {
   expect(settings().overviewStatuses).toBe(true);
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await setSegment("Overview statuses", "Off");
+  await click("Chat statuses");
   expect(settings().overviewStatuses).toBe(false);
 });
 
