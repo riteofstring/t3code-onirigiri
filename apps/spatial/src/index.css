@@ -105,6 +105,7 @@
   --onirigiri-toolbar-padding: 0px;
   --onirigiri-compact-toolbar-min-height: var(--spatial-compact-toolbar-height);
   --onirigiri-z-toolbar: 35;
+  --onirigiri-z-minimap: 35;
   --onirigiri-minimap-background: var(--card);
   --onirigiri-minimap-border: var(--border);
   --onirigiri-minimap-pane: color-mix(in oklch, var(--foreground) 20%, transparent);
