@@ -127,8 +127,6 @@ export function createPaneLifecycleStore(
   const admitArrivals = (keep: Set<string>) => {
     if (arrivalTimer !== null) clearTimeout(arrivalTimer);
     arrivalTimer = null;
-    const nearest = (ids: Iterable<string>, wanted: (id: string) => boolean) =>
-      [...ids].filter(wanted).sort((a, b) => distance(a) - distance(b))[0];
     for (;;) {
       const loading = nearest(
         mounted,
@@ -151,12 +149,12 @@ export function createPaneLifecycleStore(
     }
   };
   const reconcile = () => {
-    const keep = retained();
     if (moving || pointers.size > 0) return;
+    const keep = retained();
     for (const id of pendingComposers) if (!keep.has(id)) pendingComposers.delete(id);
     if (focused && keep.has(focused)) mount(focused);
     if (admitArrivals(keep)) return;
-    if (performance.now() - quietSince < QUIET_MS) return;
+    if (mounted.size <= capacity(keep) || performance.now() - quietSince < QUIET_MS) return;
     const recent = recentlyViewed(keep);
     for (const id of [...mounted].sort(evictionOrder)) {
       if (mounted.size <= capacity(keep)) break;
@@ -212,6 +210,19 @@ export function createPaneLifecycleStore(
       Math.abs(pane.plane - (center?.plane ?? 0)) * 1000 + Math.abs(pane.slot - (center?.slot ?? 0))
     );
   };
+  function nearest(ids: Iterable<string>, wanted?: (id: string) => boolean) {
+    let best: string | undefined;
+    let shortest = Infinity;
+    for (const id of ids) {
+      if (wanted && !wanted(id)) continue;
+      const score = distance(id);
+      if (score < shortest) {
+        best = id;
+        shortest = score;
+      }
+    }
+    return best;
+  }
   const nextPicture = () =>
     [...panes.keys()]
       .filter(
@@ -265,18 +276,18 @@ export function createPaneLifecycleStore(
   };
   // A composer that outlasted its wait no longer holds the other chats' timelines or pictures back.
   const awaitsComposer = () => [...pendingComposers].some((id) => !overdue.has(id));
-  const awaitsTimeline = () => {
+  const nextTimeline = () => {
+    if (!deferred.size) return;
     const keep = retained();
-    return [...mounted].filter((id) => deferred.has(id) && keep.has(id));
+    return nearest(mounted, (id) => deferred.has(id) && keep.has(id));
   };
   const revealTimelines = () => {
-    if (awaitsTimeline().length === 0) return;
-    if (moving || awaitsComposer() || arrivalFrame !== null) return;
+    if (moving || arrivalFrame !== null || awaitsComposer() || nextTimeline() === undefined) return;
     arrivalFrame = requestAnimationFrame(() => {
       arrivalFrame = requestAnimationFrame(() => {
         arrivalFrame = null;
         if (moving || awaitsComposer()) return;
-        const next = awaitsTimeline().sort((a, b) => distance(a) - distance(b))[0];
+        const next = nextTimeline();
         if (next !== undefined && deferred.delete(next)) notify(next);
         schedule();
       });
@@ -292,7 +303,7 @@ export function createPaneLifecycleStore(
       revealFrame = requestAnimationFrame(() => {
         revealFrame = null;
         if (moving) return;
-        const next = [...covered].sort((a, b) => distance(a) - distance(b))[0];
+        const next = nearest(covered);
         if (next === undefined) return;
         covered.delete(next);
         revealStep += 1;
@@ -316,7 +327,7 @@ export function createPaneLifecycleStore(
     if (
       awaitsComposer() ||
       arrivalTimer !== null ||
-      awaitsTimeline().length > 0 ||
+      nextTimeline() !== undefined ||
       !backgroundPictures ||
       !picturesReady
     )
@@ -325,9 +336,7 @@ export function createPaneLifecycleStore(
     // A chat loaded in the background mounts its timeline in a later idle period than its
     // composer: both in one step was a single task of several hundred milliseconds.
     // One whose composer never loads is left to the picture timeout below and holds nothing back.
-    const staged = [...mounted]
-      .filter((id) => deferred.has(id) && loaded.has(id))
-      .sort((a, b) => distance(a) - distance(b))[0];
+    const staged = nearest(mounted, (id) => deferred.has(id) && loaded.has(id));
     if (staged !== undefined) {
       const rest = PICTURE_REST_MS - (performance.now() - quietSince);
       if (rest > 0) {

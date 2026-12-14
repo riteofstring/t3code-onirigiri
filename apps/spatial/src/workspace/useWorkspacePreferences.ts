@@ -123,71 +123,32 @@ const defaults: WorkspacePreferences = {
 
 function readPreferences(): WorkspacePreferences {
   try {
-    const value: unknown = JSON.parse(readItem(STORAGE_KEY) ?? "null");
-    if (typeof value !== "object" || value === null) return defaults;
-    const zoom = "overviewZoom" in value ? value.overviewZoom : null;
-    const height = "rowHeight" in value ? value.rowHeight : null;
-    const maxHeight = "maxRowHeight" in value ? value.maxRowHeight : null;
-    const width = "columnWidth" in value ? value.columnWidth : null;
-    const maxWidth = "maxColumnWidth" in value ? value.maxColumnWidth : null;
-    const navigationBar = "navigationBar" in value ? value.navigationBar : null;
-    const maximizeAll = "maximizeAll" in value ? value.maximizeAll : null;
-    const maximizeOnePane = "maximizeOnePane" in value ? value.maximizeOnePane : null;
-    const showGrid = "showGrid" in value ? value.showGrid : null;
-    const focusOnClick = "focusOnClick" in value ? value.focusOnClick : null;
-    const showMinimap = "showMinimap" in value ? value.showMinimap : null;
-    const toolTabs = "toolTabs" in value ? value.toolTabs : null;
-    const terminalBelow = "terminalBelow" in value ? value.terminalBelow : null;
-    const keepRecentChats = "keepRecentChats" in value ? value.keepRecentChats : null;
-    const flyout = "flyout" in value ? value.flyout : null;
+    const value: Record<string, unknown> | null = JSON.parse(readItem(STORAGE_KEY) ?? "null");
+    if (!value || typeof value !== "object") return defaults;
+    const preferences = { ...defaults };
+    for (const key of Object.keys(defaults) as (keyof WorkspacePreferences)[]) {
+      const stored = value[key];
+      if (typeof defaults[key] === "boolean" && typeof stored === "boolean")
+        Object.assign(preferences, { [key]: stored });
+    }
+    if (Array.isArray(value.flyout))
+      preferences.flyout = value.flyout.filter(
+        (item): item is FlyoutItem => typeof item === "string" && Object.hasOwn(flyoutLabels, item),
+      );
+    const dimension = (size: unknown, minimum: number) =>
+      typeof size === "number" && Number.isSafeInteger(size) && size >= minimum ? size : undefined;
+    const limit = (size: unknown, minimum: number) => (size === 0 ? 0 : dimension(size, minimum));
     return {
-      ...(Array.isArray(flyout)
-        ? {
-            flyout: flyout.filter(
-              (item): item is FlyoutItem =>
-                typeof item === "string" && Object.hasOwn(flyoutLabels, item),
-            ),
-          }
-        : {}),
-      fitWindow: "fitWindow" in value && value.fitWindow === true,
-      fitAcross:
-        fitCounts.find((count) => "fitAcross" in value && count === value.fitAcross) ??
-        defaults.fitAcross,
-      fitDown:
-        fitCounts.find((count) => "fitDown" in value && count === value.fitDown) ??
-        defaults.fitDown,
-      overviewZoom: overviewZoomChoices.find((choice) => choice.value === zoom)?.value ?? "auto",
-      rowHeight:
-        typeof height === "number" && Number.isSafeInteger(height) && height >= MIN_ROW_HEIGHT
-          ? height
-          : "viewport",
-      maxRowHeight:
-        typeof maxHeight === "number" &&
-        Number.isSafeInteger(maxHeight) &&
-        (maxHeight === 0 || maxHeight >= MIN_ROW_HEIGHT)
-          ? maxHeight
-          : DEFAULT_MAX_ROW_HEIGHT,
-      columnWidth:
-        typeof width === "number" && Number.isSafeInteger(width) && width >= MIN_COLUMN_WIDTH
-          ? width
-          : DEFAULT_COLUMN_WIDTH,
-      maxColumnWidth:
-        typeof maxWidth === "number" &&
-        Number.isSafeInteger(maxWidth) &&
-        (maxWidth === 0 || maxWidth >= MIN_COLUMN_WIDTH)
-          ? maxWidth
-          : DEFAULT_MAX_COLUMN_WIDTH,
-      navigationBar: navigationBar !== false,
-      maximizeAll: maximizeAll === true,
-      maximizeOnePane: maximizeOnePane === true,
-      showGrid: showGrid === true,
-      focusOnClick: focusOnClick === true,
-      overviewMinimap: "overviewMinimap" in value && value.overviewMinimap === true,
-      overviewStatuses: "overviewStatuses" in value && value.overviewStatuses === true,
-      showMinimap: showMinimap !== false,
-      toolTabs: toolTabs !== false,
-      terminalBelow: terminalBelow === true,
-      keepRecentChats: keepRecentChats === true,
+      ...preferences,
+      fitAcross: fitCounts.find((count) => count === value.fitAcross) ?? defaults.fitAcross,
+      fitDown: fitCounts.find((count) => count === value.fitDown) ?? defaults.fitDown,
+      overviewZoom:
+        overviewZoomChoices.find((choice) => choice.value === value.overviewZoom)?.value ??
+        defaults.overviewZoom,
+      rowHeight: dimension(value.rowHeight, MIN_ROW_HEIGHT) ?? defaults.rowHeight,
+      columnWidth: dimension(value.columnWidth, MIN_COLUMN_WIDTH) ?? defaults.columnWidth,
+      maxRowHeight: limit(value.maxRowHeight, MIN_ROW_HEIGHT) ?? defaults.maxRowHeight,
+      maxColumnWidth: limit(value.maxColumnWidth, MIN_COLUMN_WIDTH) ?? defaults.maxColumnWidth,
     };
   } catch {
     return defaults;

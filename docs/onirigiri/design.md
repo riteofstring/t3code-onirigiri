@@ -318,7 +318,9 @@ projection. A shell card appears only when neither source is available.
   40% of all style work in the rest after a move.
 - Picture URLs are decoded during idle time. Each selected cover retains its decoder so a ready URL
   keeps its loaded image resource when the live view temporarily replaces its image element.
-  Removing the cover releases both the URL and decoder; decoded pixels remain browser-managed.
+  A live chat stays mounted until its replacement has decoded. This also applies when the camera
+  settles or enters overview. A saved URL alone cannot authorize unloading the chat.
+  Removing the cover releases both the URL and decoder. The browser manages decoded pixels.
   `SavedPanePicture` keeps the current cover until a replacement decodes, including same-mode geometry
   changes, since warmed pixels may have been discarded, and shows the thread card until its first
   picture decodes rather than an empty frame. Only the selected cover per pane retains a warmed URL.
