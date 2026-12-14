@@ -130,11 +130,17 @@ it("sets a maximum column width that stays at least the minimum and turns off at
       );
       maximum.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    if (value === "100") {
+      expect(maximum.closest("label")?.querySelector('[role="status"]')?.textContent).toContain(
+        "442",
+      );
+    }
     await key(maximum, "Enter");
     return settings().maxColumnWidth;
   };
   expect(maximum.value).toBe("1100");
   expect(await enter("900")).toBe(900);
+  expect(await enter("3e4")).toBe(900);
   expect(await enter("100")).toBe(442);
   expect(await enter("0")).toBe(0);
   expect(maximum.value).toBe("0");
@@ -272,13 +278,20 @@ it("starts Groups in rows, remembers columns and switches back to project rows",
   await click("Workspace controls");
   await click("Advanced workspace controls");
   const dialog = document.querySelector('[role="dialog"]');
-  await click("Groups");
-  expect(document.activeElement).toBe(button("Groups"));
+  await click("Sidebar groups");
+  expect(document.activeElement).toBe(button("Sidebar groups"));
   expect(button("Rows").getAttribute("aria-pressed")).toBe("true");
   await click("Columns");
   expect(document.activeElement).toBe(button("Columns"));
+  expect(button("Sidebar groups").querySelector("svg")?.dataset.layout).toBe("group-columns");
+  expect(button("Sidebar groups").textContent).toContain("Across projects");
+  expect(document.querySelector('[aria-label="Pane size"]')?.textContent).toContain("0 = no limit");
+  expect(dialog?.querySelector('[role="status"]')?.textContent).toContain(
+    "Layout applies on close.",
+  );
+  expect(button("Projects").textContent).toContain("By folder");
   expect(document.querySelector('[role="dialog"]')).toBe(dialog);
-  await click("Close");
+  await click("Done");
   expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("group-columns");
   await act(() => root.unmount());
   root = createRoot(host);
@@ -289,7 +302,7 @@ it("starts Groups in rows, remembers columns and switches back to project rows",
   await click("Projects");
   expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("rows");
   expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
-  await click("Groups");
+  await click("Sidebar groups");
   expect(button("Columns").getAttribute("aria-pressed")).toBe("true");
   await click("Close");
   await click("Switch to strip layout");
@@ -508,11 +521,19 @@ it("switches pane pictures off for the next load and reloads", async () => {
   vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload });
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Pane pictures").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Pane snapshots").getAttribute("aria-pressed")).toBe("true");
   expect(
-    document.getElementById(button("Pane pictures").getAttribute("aria-describedby")!)?.textContent,
+    document.getElementById(button("Pane snapshots").getAttribute("aria-describedby")!)
+      ?.textContent,
   ).toContain("reloads the app");
-  await click("Pane pictures");
+  await click("Pane snapshots");
+  expect(reload).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("reloads the app");
+  await click("Cancel");
+  expect(localStorage.getItem("onirigiri-t3:pane-pictures")).toBeNull();
+  expect(reload).not.toHaveBeenCalled();
+  await click("Pane snapshots");
+  await click("Reload to apply");
   expect(localStorage.getItem("onirigiri-t3:pane-pictures")).toBe("off");
   expect(reload).toHaveBeenCalledOnce();
   await act(() => root.unmount());
@@ -520,7 +541,7 @@ it("switches pane pictures off for the next load and reloads", async () => {
   await act(() => root.render(<Workspace />));
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(button("Pane pictures").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Pane snapshots").getAttribute("aria-pressed")).toBe("false");
 });
 
 it("turns tabs, terminals below their chat and recent chats on and off, and remembers them", async () => {
@@ -529,7 +550,7 @@ it("turns tabs, terminals below their chat and recent chats on and off, and reme
   const toggle = click;
   await toggle("Tool tabs");
   await toggle("Terminal below");
-  await toggle("Recent chats");
+  await toggle("8 recent chats");
   expect(settings()).toMatchObject({
     toolTabs: false,
     terminalBelow: true,
@@ -540,7 +561,7 @@ it("turns tabs, terminals below their chat and recent chats on and off, and reme
     terminalBelow: true,
     keepRecentChats: true,
   });
-  expect(button("Recent chats").getAttribute("aria-pressed")).toBe("true");
+  expect(button("8 recent chats").getAttribute("aria-pressed")).toBe("true");
 });
 
 it("saves whether a pane's maximize button maximizes that pane alone", async () => {
@@ -588,19 +609,33 @@ it("keeps the saved layout when a link has an unknown layout", async () => {
   );
 });
 
-it("exposes all eight preferences as named icon buttons with keyboard help", async () => {
+it("exposes the preferences and keyboard shortcuts as named icon buttons", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
   const dialog = document.querySelector('[role="dialog"]')!;
-  const options = dialog.querySelectorAll('[aria-label="Workspace options"] button');
-  expect(options).toHaveLength(8);
+  const options = dialog.querySelectorAll('[aria-label="Workspace options"] button[aria-pressed]');
+  expect(options).toHaveLength(7);
   for (const option of options) {
     expect(option.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(option.getAttribute("aria-pressed")).toMatch(/^(true|false)$/);
     const id = option.getAttribute("aria-describedby");
     expect(document.getElementById(id!)?.textContent).toBeTruthy();
-    expect(option.querySelector("span")?.textContent).toBe(option.getAttribute("aria-label"));
+    expect(option.querySelector("span")?.firstChild?.textContent).toBe(
+      option.getAttribute("aria-label"),
+    );
   }
+  const grid = dialog.querySelector('[aria-label="Workspace options"]')!;
+  expect(grid.getAttribute("data-hints")).toBe("false");
+  const before = settings();
+  await click("Option hints");
+  expect(grid.getAttribute("data-hints")).toBe("true");
+  expect(button("8 recent chats").querySelector("small")?.textContent).toBe("Keep loaded");
+  expect(dialog.textContent).toContain("Sidebar groups can mix chats from different projects");
+  expect(dialog.textContent).toContain("Max caps the pane size");
+  await click("Option hints");
+  expect(button("Option hints").getAttribute("aria-pressed")).toBe("false");
+  expect(settings()).toEqual(before);
+  expect(button("Keyboard shortcuts").getAttribute("aria-haspopup")).toBe("dialog");
   await click("Keyboard shortcuts");
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
 });
@@ -616,19 +651,23 @@ it("defaults to auto centering and remembers fixed alignment and returning to au
     await open();
   };
   await open();
-  expect(button("Auto center").getAttribute("aria-pressed")).toBe("true");
-  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
-  await click("Auto center");
+  expect(button("Auto alignment").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector(".spatial-alignment-result")?.textContent).toContain("Left");
+  await click("Left");
   expect(button("Left").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector(".spatial-alignment-result")).toBeNull();
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    "Auto centers in workspaces 1600 px or wider.",
+  );
   await click("Center");
   await remount();
-  expect(button("Auto center").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Auto alignment").getAttribute("aria-pressed")).toBe("false");
   expect(button("Center").getAttribute("aria-pressed")).toBe("true");
   await click("Left");
   await remount();
   expect(button("Left").getAttribute("aria-pressed")).toBe("true");
-  await click("Auto center");
+  await click("Auto alignment");
   await remount();
-  expect(button("Auto center").getAttribute("aria-pressed")).toBe("true");
-  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
+  expect(button("Auto alignment").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector(".spatial-alignment-result")?.textContent).toContain("Left");
 });

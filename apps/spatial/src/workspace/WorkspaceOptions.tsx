@@ -1,22 +1,30 @@
 import { useId, useState, type ReactNode } from "react";
 
-import { WorkspaceTooltipButton } from "./WorkspaceTooltips";
 import {
-  AUTO_CENTER_WIDTH,
-  panePicturesEnabled,
-  setPanePicturesEnabled,
-} from "./useWorkspacePreferences";
+  AlertDialog,
+  AlertDialogPopup,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogClose,
+} from "@t3tools/web/src/components/ui/alert-dialog";
+import { Button } from "@t3tools/web/src/components/ui/button";
+import { WorkspaceTooltipButton } from "./WorkspaceTooltips";
+import { panePicturesEnabled, setPanePicturesEnabled } from "./useWorkspacePreferences";
 import type { WorkspaceSettings } from "./WorkspaceSettingsDialog";
 
 function Option({
   label,
   detail,
+  hint,
   active,
   onChange,
   children,
 }: {
   label: string;
   detail: string;
+  hint: string;
   active: boolean;
   onChange: (value: boolean) => void;
   children: ReactNode;
@@ -43,7 +51,10 @@ function Option({
       >
         {children}
       </svg>
-      <span>{label}</span>
+      <span>
+        {label}
+        <small aria-hidden="true">{hint}</small>
+      </span>
       <span hidden id={description}>
         {detail}
       </span>
@@ -54,13 +65,24 @@ function Option({
 export function WorkspaceOptions({
   preferences,
   onPreferencesChange: update,
-  alignment,
-}: Pick<WorkspaceSettings, "preferences" | "onPreferencesChange" | "alignment">) {
+  onShortcuts,
+  showHints,
+}: Pick<WorkspaceSettings, "preferences" | "onPreferencesChange"> & {
+  onShortcuts: () => void;
+  showHints: boolean;
+}) {
   const [pictures] = useState(panePicturesEnabled);
+  const [confirmReload, setConfirmReload] = useState(false);
   return (
-    <div role="group" aria-label="Workspace options" className="spatial-options">
+    <div
+      role="group"
+      aria-label="Workspace options"
+      data-hints={showHints}
+      className="spatial-options"
+    >
       <Option
         label="Navigation bar"
+        hint="Bottom controls"
         detail="Show navigation controls along the bottom."
         active={preferences.navigationBar}
         onChange={(navigationBar) => update({ navigationBar })}
@@ -70,6 +92,7 @@ export function WorkspaceOptions({
       </Option>
       <Option
         label="Click to focus"
+        hint="Inside a pane"
         detail="Focus a pane when you click inside it."
         active={preferences.focusOnClick}
         onChange={(focusOnClick) => update({ focusOnClick })}
@@ -78,17 +101,9 @@ export function WorkspaceOptions({
         <path d="m7.5 7.5 7 2.5-3.3 1.2-1.2 3.3z" />
       </Option>
       <Option
-        label="Auto center"
-        detail={`Center the focused pane when the workspace is at least ${AUTO_CENTER_WIDTH} px wide. Align it left otherwise. Turn off to choose a fixed position.`}
-        active={alignment.automatic}
-        onChange={(enabled) => alignment.changeMode(enabled ? "auto" : alignment.focusAnchor)}
-      >
-        <rect x="5" y="2" width="6" height="12" rx="1.25" />
-        <path d="M2.5 4H1v8h1.5M13.5 4H15v8h-1.5" />
-      </Option>
-      <Option
         label="Maximize one"
-        detail="Maximize only the selected pane. Leave other panes at their current size."
+        hint="Selected pane only"
+        detail="When maximizing, resize only the selected pane. Turn off to maximize all panes."
         active={preferences.maximizeOnePane}
         onChange={(maximizeOnePane) => update({ maximizeOnePane })}
       >
@@ -97,14 +112,17 @@ export function WorkspaceOptions({
       </Option>
       <Option
         label="Tool tabs"
+        hint="Files, diffs, PRs"
         detail="Open files, diffs and pull requests as tabs beside their chat."
         active={preferences.toolTabs}
         onChange={(toolTabs) => update({ toolTabs })}
       >
-        <path d="M1.5 13.5v-9h3l1-2h4l1 2h4v9zM1.5 7h13" />
+        <rect x="1.5" y="2" width="13" height="12" rx="1.5" />
+        <path d="M1.5 6.5H6V2m4.25 0v4.5h4.25" />
       </Option>
       <Option
         label="Terminal below"
+        hint="Under its chat"
         detail="Open terminals below their chat."
         active={preferences.terminalBelow}
         onChange={(terminalBelow) => update({ terminalBelow })}
@@ -113,7 +131,8 @@ export function WorkspaceOptions({
         <path d="M1.5 7h13M4 9l1.5 1.5L4 12m4 0h3" />
       </Option>
       <Option
-        label="Recent chats"
+        label="8 recent chats"
+        hint="Keep loaded"
         detail="Keep the eight most recent chats loaded. Turn off to load nearby chats."
         active={preferences.keepRecentChats}
         onChange={(keepRecentChats) => update({ keepRecentChats })}
@@ -122,15 +141,63 @@ export function WorkspaceOptions({
         <path d="M8 4.5V8l2.5 1.5" />
       </Option>
       <Option
-        label="Pane pictures"
+        label="Pane snapshots"
+        hint="Smooth panning"
         detail="Use snapshots for smoother motion. Changing this reloads the app."
         active={pictures}
-        onChange={setPanePicturesEnabled}
+        onChange={() => setConfirmReload(true)}
       >
         <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
         <path d="m1.5 11 4-4 3 3 2-2 4 4" />
         <circle cx="11" cy="5.5" r="1" />
       </Option>
+      <WorkspaceTooltipButton
+        size="default"
+        className="spatial-option"
+        aria-label="Keyboard shortcuts"
+        aria-haspopup="dialog"
+        tooltip="Keyboard shortcuts"
+        onClick={onShortcuts}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        >
+          <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
+          <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" />
+        </svg>
+        Shortcuts
+        <svg
+          aria-hidden="true"
+          className="spatial-open-dialog"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m6 3 5 5-5 5" />
+        </svg>
+      </WorkspaceTooltipButton>
+      <AlertDialog open={confirmReload} onOpenChange={setConfirmReload}>
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Turn {pictures ? "off" : "on"} pane snapshots?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Snapshots help panes move smoothly. Changing this setting reloads the app.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
+            <Button onClick={() => setPanePicturesEnabled(!pictures)}>Reload to apply</Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import {
   DialogPopup,
   DialogPanel,
   DialogTitle,
-  DialogDescription,
 } from "@t3tools/web/src/components/ui/dialog";
 import { Button } from "@t3tools/web/src/components/ui/button";
 import { Input } from "@t3tools/web/src/components/ui/input";
@@ -13,6 +12,7 @@ import { WorkspaceOptions } from "./WorkspaceOptions";
 import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group";
 
 import {
+  AUTO_CENTER_WIDTH,
   DEFAULT_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   MIN_ROW_HEIGHT,
@@ -34,13 +34,13 @@ export interface WorkspaceSettings extends ReturnType<typeof useLayoutModePrefer
 function LayoutPreview({ mode }: { mode: WorkspaceSettings["layoutMode"] }) {
   const columns = mode === "group-columns";
   return (
-    <svg aria-hidden="true" viewBox="0 0 60 32" fill="currentColor">
+    <svg aria-hidden="true" data-layout={mode} viewBox="0 0 60 32" fill="currentColor">
       {mode === "strip" ? (
-        <>
+        <g opacity=".65">
           <rect x="1" y="3" width="17" height="26" rx="3" />
           <rect x="21" y="3" width="18" height="26" rx="3" />
           <rect x="42" y="3" width="17" height="26" rx="3" />
-        </>
+        </g>
       ) : mode === "rows" ? (
         <>
           {[2, 18].map((y) => (
@@ -90,17 +90,21 @@ function LayoutChoices({
           if (value === "strip" || value === "rows") onLayoutModeChange(value);
         }}
       >
-        <Toggle value="rows" title="One row per project">
+        <Toggle value="rows" aria-label="Projects" aria-description="One row per project folder">
           <LayoutPreview mode="rows" />
-          Projects
+          Projects<small>By folder</small>
         </Toggle>
-        <Toggle value="groups" title="One row or column per sidebar group">
-          <LayoutPreview mode={groupMode} />
-          Groups
+        <Toggle
+          value="groups"
+          aria-label="Sidebar groups"
+          aria-description="Sidebar groups can combine chats across projects"
+        >
+          <LayoutPreview mode={grouped ? layoutMode : groupMode} />
+          Sidebar groups<small>Across projects</small>
         </Toggle>
-        <Toggle value="strip" title="All chats in one horizontal row">
+        <Toggle value="strip" aria-label="Strip" aria-description="All chats in one horizontal row">
           <LayoutPreview mode="strip" />
-          Strip
+          Strip<small>One row</small>
         </Toggle>
       </ToggleGroup>
       {grouped && (
@@ -146,6 +150,37 @@ function LayoutChoices({
   );
 }
 
+function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
+  const { automatic, focusAnchor, changeMode } = alignment;
+  const position = focusAnchor === "start" ? "Left" : "Center";
+  return (
+    <div className="spatial-settings-row spatial-alignment">
+      <span>
+        Pane alignment{automatic && <span className="spatial-alignment-result"> · {position}</span>}
+      </span>
+      <small>Auto centers in workspaces {AUTO_CENTER_WIDTH} px or wider.</small>
+      <ToggleGroup
+        aria-label="Pane alignment"
+        aria-description={`Auto aligns left below ${AUTO_CENTER_WIDTH} pixels of workspace width and centers on wider workspaces.`}
+        value={[automatic ? "auto" : focusAnchor]}
+        onValueChange={([value]) => {
+          if (value === "auto" || value === "start" || value === "center") changeMode(value);
+        }}
+      >
+        <Toggle
+          value="auto"
+          aria-label="Auto alignment"
+          aria-description={automatic ? `Currently ${position}` : undefined}
+        >
+          Auto
+        </Toggle>
+        <Toggle value="start">Left</Toggle>
+        <Toggle value="center">Center</Toggle>
+      </ToggleGroup>
+    </div>
+  );
+}
+
 export function WorkspaceSettingsDialog({
   alignment,
   preferences,
@@ -165,6 +200,7 @@ export function WorkspaceSettingsDialog({
   triggerRef: RefObject<HTMLButtonElement | null>;
   onShortcuts: () => void;
 }) {
+  const [showHints, setShowHints] = useState(false);
   const height = preferences.maximizeAll ? "viewport" : (focusedRowHeight ?? preferences.rowHeight);
   const capped =
     layoutMode !== "strip" &&
@@ -175,19 +211,20 @@ export function WorkspaceSettingsDialog({
       <DialogPopup finalFocus={triggerRef} className="spatial-settings max-w-xl">
         <DialogHeader>
           <DialogTitle>Workspace settings</DialogTitle>
-          {layoutMode !== activeMode && (
-            <DialogDescription role="status">
-              Layout applies when you close settings.
-            </DialogDescription>
-          )}
         </DialogHeader>
-        <DialogPanel className={alignment.automatic ? undefined : "max-sm:space-y-2 max-sm:pb-3"}>
+        <DialogPanel className="max-sm:space-y-2 max-sm:pb-3">
           <section className="spatial-settings-layout">
             <LayoutChoices
               layoutMode={layoutMode}
               groupMode={groupMode}
               onLayoutModeChange={onLayoutModeChange}
             />
+            {showHints && (
+              <small>
+                Projects follow folders. Sidebar groups can mix chats from different projects.
+              </small>
+            )}
+            <PaneAlignment alignment={alignment} />
             <div className="spatial-settings-row">
               <span>Overview zoom</span>
               <ToggleGroup
@@ -216,7 +253,6 @@ export function WorkspaceSettingsDialog({
               />
               {layoutMode !== "strip" && (
                 <MaxSizeControl
-                  label="Max"
                   ariaLabel="Maximum row height in pixels"
                   minimum={MIN_ROW_HEIGHT}
                   size={preferences.maxRowHeight}
@@ -231,40 +267,31 @@ export function WorkspaceSettingsDialog({
                 onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
               />
               <MaxSizeControl
-                label="Max"
                 ariaLabel="Maximum column width in pixels"
                 minimum={MIN_COLUMN_WIDTH}
                 size={preferences.maxColumnWidth}
                 onChange={(maxColumnWidth) => update({ maxColumnWidth })}
               />
             </div>
+            <small className="spatial-size-hint">
+              {showHints
+                ? "Max caps the pane size on large screens. Enter 0 for no limit."
+                : "0 = no limit"}
+            </small>
           </section>
           <WorkspaceOptions
             preferences={preferences}
             onPreferencesChange={update}
-            alignment={alignment}
+            showHints={showHints}
+            onShortcuts={onShortcuts}
           />
-          {!alignment.automatic && (
-            <div className="spatial-settings-row">
-              <span>Pane alignment</span>
-              <ToggleGroup
-                aria-label="Pane alignment"
-                value={[alignment.focusAnchor]}
-                onValueChange={([value]) => {
-                  if (value === "start" || value === "center") alignment.changeMode(value);
-                }}
-              >
-                <Toggle value="start">Left</Toggle>
-                <Toggle value="center">Center</Toggle>
-              </ToggleGroup>
-            </div>
-          )}
           <div className="spatial-settings-footer">
             <Button
               size="sm"
               variant="ghost-muted"
-              onClick={onShortcuts}
-              aria-label="Keyboard shortcuts"
+              aria-label="Option hints"
+              aria-pressed={showHints}
+              onClick={() => setShowHints(!showHints)}
             >
               <svg
                 aria-hidden="true"
@@ -274,12 +301,15 @@ export function WorkspaceSettingsDialog({
                 strokeWidth="1.4"
                 strokeLinecap="round"
               >
-                <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
-                <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" />
+                <circle cx="8" cy="8" r="6.25" />
+                <path d="M8 7.5v3.5M8 5h.01" />
               </svg>
-              Shortcuts
+              Hints
             </Button>
-            <span>Changing pane pictures reloads the app.</span>
+            <span role="status">{layoutMode !== activeMode ? "Layout applies on close." : ""}</span>
+            <Button size="sm" onClick={() => onAdvancedOpenChange(false)}>
+              Done
+            </Button>
           </div>
         </DialogPanel>
       </DialogPopup>
@@ -351,19 +381,18 @@ function RowHeightControl({
 }
 
 function MaxSizeControl({
-  label,
   ariaLabel,
   minimum,
   size,
   onChange,
 }: {
-  label: string;
   ariaLabel: string;
   minimum: number;
   size: number;
   onChange: (size: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const belowMinimum = Number(draft) > 0 && Number(draft) < minimum;
   const commit = () => {
     if (draft === null) return;
     setDraft(null);
@@ -373,20 +402,34 @@ function MaxSizeControl({
     onChange(rounded === 0 ? 0 : Math.max(minimum, rounded));
   };
   return (
-    <label className="spatial-workspace-controls__field" title="Set to 0 to remove the limit.">
-      <span>{label}</span>
+    <label
+      className="spatial-workspace-controls__field"
+      title={`Set a maximum of ${minimum} px or more. Enter 0 for no limit.`}
+    >
+      <span>
+        {belowMinimum ? (
+          <small role="status">
+            Min
+            <br />
+            {minimum}
+          </small>
+        ) : (
+          "Max"
+        )}
+      </span>
       <Input
         nativeInput
         size="sm"
-        type="number"
+        type="text"
         inputMode="numeric"
-        min={0}
-        step={1}
         className="w-16 text-xs"
         aria-label={ariaLabel}
-        aria-description="0 turns the limit off."
+        aria-description={`Minimum ${minimum} pixels. Enter 0 for no limit.`}
         value={draft ?? String(size)}
-        onChange={(event) => setDraft(event.currentTarget.value)}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          if (/^\d*$/.test(value)) setDraft(value);
+        }}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") commit();
@@ -397,7 +440,7 @@ function MaxSizeControl({
           }
         }}
       />
-      <span aria-hidden="true">{size === 0 ? "Off" : "px"}</span>
+      <span aria-hidden="true">{Number(draft ?? size) === 0 ? "" : "px"}</span>
     </label>
   );
 }
