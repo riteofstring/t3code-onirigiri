@@ -615,7 +615,9 @@
   bottom: auto;
   height: 36px;
   background: var(--spatial-stage);
-  border-bottom: 1px solid var(--border);
+}
+.spatial-group-labels[data-narrow="true"] .spatial-group-label {
+  left: 18px;
 }
 .spatial-group-labels[data-narrow="true"] .spatial-group-label > span {
   display: block;
