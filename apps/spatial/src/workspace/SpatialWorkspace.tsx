@@ -134,6 +134,7 @@ import {
 } from "./useWorkspacePanes";
 import { DraftPane } from "./DraftPane";
 import { GroupLabels } from "./GroupLabels";
+import { MinimapStatuses } from "./MinimapStatuses";
 import { EmptySpotGrid, useEmptySpots, type EmptySpot } from "./EmptySpotPanes";
 
 import { installComposerNavigation } from "./composerNavigation";
@@ -2270,13 +2271,6 @@ function SpatialWorkspaceView({
         ref={attachStage}
         inert={!active}
         className="spatial-workspace relative flex h-full w-full flex-col"
-        data-spatial-group-axis={
-          labels && !overview && !maximizedPaneId
-            ? layoutMode === "group-rows"
-              ? "rows"
-              : "columns"
-            : undefined
-        }
         data-spatial-navigation-bar={String(preferences.navigationBar)}
         data-spatial-maximized={String(maximizedPaneId !== null)}
         data-spatial-camera-moving={cameraMoving ? "" : undefined}
@@ -2350,13 +2344,21 @@ function SpatialWorkspaceView({
             </PaneLifecycleContext>
           </SpatialWorkspaceActiveContext>
         ) : null}
-        <GroupLabels
-          container={emptySpots.container}
-          anchors={emptySpots.anchors}
-          labels={labels}
-          mode={layoutMode}
-          overview={overview}
-        />
+        {active &&
+          preferences.showMinimap &&
+          stageElement &&
+          panes &&
+          initialPanes &&
+          (alwaysLive || lifecycle) && (
+            <MinimapStatuses workspace={stageElement} panes={panes} groups={chatTabs.groups} />
+          )}
+        {active && overview && labels && stageElement && (
+          <GroupLabels
+            workspace={stageElement}
+            labels={labels}
+            columns={layoutMode !== "group-rows"}
+          />
+        )}
         <EmptySpotGrid
           cells={emptySpots.cells}
           container={emptySpots.container}

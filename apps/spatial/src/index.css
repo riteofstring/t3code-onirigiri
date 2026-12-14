@@ -566,42 +566,65 @@
   right: 1rem;
 }
 
-.spatial-workspace[data-spatial-group-axis="rows"] {
-  padding-left: 30px;
-}
-.spatial-workspace[data-spatial-group-axis="columns"] {
-  padding-top: 30px;
-}
-.spatial-group-gutter {
-  transform: translate(-50%, -50%);
-}
-.spatial-workspace[data-spatial-camera-moving] .spatial-group-gutter {
-  visibility: hidden;
+.spatial-group-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
 }
 
 .spatial-group-label {
   position: absolute;
-  z-index: 32;
-  pointer-events: none;
-  user-select: none;
-  transform-origin: top left;
-  inline-size: max-content;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--card);
-  color: var(--foreground);
   font-size: 12px;
   font-weight: 550;
-  line-height: 16px;
+  line-height: 15px;
+  color: var(--foreground);
+  --guide: color-mix(in oklch, var(--foreground) 22%, transparent);
 }
-
-.spatial-group-label[data-vertical="true"] {
-  writing-mode: vertical-rl;
-  padding: 8px 2px;
+.spatial-group-label > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  padding: 3px 6px;
+  background: var(--spatial-stage);
+  border-radius: 4px;
+}
+.spatial-group-labels[data-axis="rows"] .spatial-group-label {
+  left: 12px;
+  transform: translateY(-50%);
+  border-left: 2px solid var(--guide);
+}
+.spatial-group-labels[data-axis="rows"] .spatial-group-label > span {
+  width: max-content;
+  max-width: 144px;
+  padding-inline: 8px;
+}
+.spatial-group-labels[data-axis="rows"][data-narrow="true"] .spatial-group-label {
+  left: 32px;
+}
+.spatial-group-labels[data-axis="columns"] .spatial-group-label:not([hidden]) {
+  top: 9%;
+  transform: translateX(-50%);
+  text-align: center;
+  container-type: inline-size;
+  border-bottom: 1px solid var(--guide);
+  height: 41px;
+  display: grid;
+  place-items: center;
+}
+@container (width < 110px) {
+  .spatial-group-labels[data-axis="columns"] .spatial-group-label > span {
+    -webkit-line-clamp: 1;
+    max-width: 100%;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    display: block;
+  }
 }
 
 /* Workspace settings */

@@ -1487,6 +1487,7 @@ it.each(["group-rows", "group-columns"])(
     await render();
     const world = host.querySelector<HTMLElement>("[data-onirigiri-world-surface]")!;
     Object.defineProperty(world, "offsetWidth", { value: 2400 });
+    let offset = 0;
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -1494,15 +1495,26 @@ it.each(["group-rows", "group-columns"])(
       if (!pane) return new DOMRect(0, 0, 1200, 900);
       const x = (pane.slotIndex ?? 0) * 210 + 150;
       const y = (pane.planeIndex ?? 0) * 310 + 50;
-      return new DOMRect(x, y, 200, 300);
+      return new DOMRect(x + offset, y + offset, 200, 300);
     });
     await key("o");
     await act(() => vi.advanceTimersByTime(1500));
-    const labels = [...world.querySelectorAll<HTMLElement>(".spatial-group-label")];
+    const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-label")];
     expect(labels.map((l) => l.textContent).sort()).toEqual(["Playback", "Playlists"]);
-    expect(labels[0]?.style.transform).toContain("scale(2)");
+    expect(world.contains(labels[0]!)).toBe(false);
     const positions = labels.map((label) => (columns ? label.style.left : label.style.top));
-    expect(positions.sort()).toEqual(columns ? ["500px", "920px"] : ["1020px", "400px"]);
+    expect(positions.sort()).toEqual(columns ? ["250px", "460px"] : ["200px", "510px"]);
+    await act(() => {
+      offset = 25;
+      world.style.transform = "translate(25px, 25px)";
+    });
+    expect(labels.map((label) => (columns ? label.style.left : label.style.top)).sort()).toEqual(
+      columns ? ["275px", "485px"] : ["225px", "535px"],
+    );
+    expect(labels.every((label) => label.isConnected && !label.hidden)).toBe(true);
+    await key("o");
+    await act(() => vi.advanceTimersByTime(1500));
+    expect(host.querySelector(".spatial-group-labels")).toBeNull();
   },
 );
 
@@ -1967,7 +1979,10 @@ it("shows one label per visible group in Strip and keeps distinct IDs with ident
       : new DOMRect(0, 0, 1200, 900);
   });
   await act(() => vi.advanceTimersByTime(1500));
-  const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-gutter")];
+  expect(host.querySelector(".spatial-group-labels")).toBeNull();
+  await key("o");
+  await act(() => vi.advanceTimersByTime(1500));
+  const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-label")];
   expect(labels.map((label) => label.textContent)).toEqual(["Design", "Design"]);
   expect(labels.map((label) => label.style.left)).toEqual(["205px", "520px"]);
 });

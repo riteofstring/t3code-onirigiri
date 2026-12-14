@@ -48,9 +48,13 @@ layout or **Sidebar groups** to follow the sidebar. Moving chats between groups 
 the sidebar and keeps their working folders. Each combination remembers its own layout.
 Changes appear immediately while the settings pane is open. Use Option on macOS and Alt elsewhere.
 
-In the **Sidebar groups** grid, the workspace labels each row or column. Press **Option + Control + ↑/↓** to move
+In **Sidebar groups**, overview labels each row or column. Press **Option + Control + ↑/↓** to move
 a chat pane and its tabs into the adjacent group. In Columns mode use **←/→** instead. Moving
 to **Ungrouped** removes group membership. Each conversation keeps its project.
+
+The minimap shows a blue ring while a chat works and a green check when a completed reply
+is unread. A red exclamation marks a failure, an amber one a usage limit, and a shield an
+approval request. A pane with several tabs shows the most urgent status across its tabs.
 
 | Keys                      | Action                                                     |
 | ------------------------- | ---------------------------------------------------------- |

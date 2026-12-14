@@ -2,7 +2,6 @@ import type { OnirigiriLayout } from "@riteofstring/onirigiri";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 
-import { groupLabelAnchors, type GroupAnchor } from "./GroupLabels";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 import { isStripMode, type PanePlacement } from "./workspaceLayout";
 
@@ -76,11 +75,7 @@ function nearest(panes: readonly Placed[], slot: number): Placed | undefined {
   return panes.toSorted((a, b) => Math.abs(a.slot - slot) - Math.abs(b.slot - slot))[0];
 }
 
-interface Measurements {
-  cells: readonly EmptySpot[];
-  anchors: readonly GroupAnchor[];
-}
-const empty: Measurements = { cells: [], anchors: [] };
+const empty: readonly EmptySpot[] = [];
 
 function measureGrid(
   stage: HTMLElement,
@@ -89,7 +84,7 @@ function measureGrid(
   focusedPaneId: string | null,
   defaultRowHeight: number | null,
   mode: WorkspaceLayoutMode,
-): Measurements {
+): readonly EmptySpot[] {
   const viewElement = stage.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
   if (!viewElement || !layout || world.offsetWidth === 0) return empty;
   const origin = world.getBoundingClientRect();
@@ -205,18 +200,7 @@ function measureGrid(
       });
     }
   }
-  const anchors = groupLabelAnchors(
-    placed,
-    mode,
-    {
-      left: (screen.left - origin.left) / scale,
-      top: (screen.top - origin.top) / scale,
-      right: (screen.right - origin.left) / scale,
-      bottom: (screen.bottom - origin.top) / scale,
-    },
-    scale,
-  );
-  return { cells, anchors };
+  return cells;
 }
 
 export function useEmptySpots(
@@ -312,7 +296,7 @@ export function useEmptySpots(
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new layout revision measures the empty cells again.
   }, [container, defaultRowHeight, enabled, mode, moving, revision, stage]);
-  return { ...(enabled ? grid : empty), container };
+  return { cells: enabled ? grid : empty, container };
 }
 
 export function EmptySpotGrid({

@@ -110,10 +110,13 @@ This page records constraints that span files and are easy to break without noti
   `expectedGroup` protects concurrent sidebar edits. Drafts use the same project and draft ID.
   T3's response drives the layout, leaving other conversations in their groups even when the
   target cell was occupied. Moving between splits within a group still uses the engine.
-- The workspace draws one group name per visible row or column, including Ungrouped.
-  Grouped Strip combines adjacent panes with the same group ID under one label. A gutter keeps
-  labels off chat content when space is tight. Labels use the same settled pane measurements as the empty grid cells. The world transform
-  moves them with the panes, and the inverse scale keeps the text readable in overview.
+- Minimap icons follow sidebar chat status and read markers. A tab stack displays one icon,
+  prioritizing errors and requests over unread completions and ongoing work. The overlay uses
+  the existing minimap cells, leaving focus, dragging and resizing to the workspace.
+- Group labels appear only in overview. A noninteractive overlay inside the stage keeps
+  row names aligned on the left and column or Strip names along the top. Each group ID
+  gets one label, including a single label for Ungrouped. The overlay tracks pane and world
+  transforms during movement, independently of the delayed empty-cell measurements.
 - Strip flattens Freeform or group rows after placing tabs and tools. Both group directions share
   one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
   Grouped Strip keeps sidebar order when a horizontal move is attempted. Freeform Strip supports
