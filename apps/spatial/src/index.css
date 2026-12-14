@@ -604,7 +604,6 @@
 .spatial-group-labels[data-axis="rows"] .spatial-group-label {
   left: 12px;
   transform: translateY(-50%);
-  border-left: 2px solid var(--guide);
 }
 .spatial-group-labels[data-axis="rows"] .spatial-group-label > span {
   width: max-content;
@@ -620,6 +619,7 @@
   left: 18px;
 }
 .spatial-group-labels[data-narrow="true"] .spatial-group-label > span {
+  padding-inline: 0;
   display: block;
   max-width: calc(100vw - 48px);
   white-space: nowrap;
