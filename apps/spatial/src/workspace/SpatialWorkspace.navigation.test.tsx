@@ -1501,6 +1501,11 @@ it.each(["group-rows", "group-columns"])(
     await act(() => vi.advanceTimersByTime(1500));
     const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-label")];
     expect(labels.map((l) => l.textContent).sort()).toEqual(["Playback", "Playlists"]);
+    await key(columns ? "ArrowRight" : "ArrowDown");
+    await act(() => vi.advanceTimersByTime(500));
+    expect(
+      labels.filter((label) => label.dataset.active === "true").map((label) => label.textContent),
+    ).toEqual(["Playback"]);
     expect(world.contains(labels[0]!)).toBe(false);
     const positions = labels.map((label) => (columns ? label.style.left : label.style.top));
     expect(positions.sort()).toEqual(columns ? ["250px", "460px"] : ["200px", "510px"]);

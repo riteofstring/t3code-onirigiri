@@ -583,6 +583,13 @@
   color: var(--foreground);
   --guide: color-mix(in oklch, var(--foreground) 22%, transparent);
 }
+.spatial-group-label[data-active="false"] {
+  color: color-mix(in oklch, var(--foreground) 70%, var(--spatial-stage));
+}
+.spatial-group-label[data-active="true"] {
+  --guide: var(--foreground);
+  font-weight: 650;
+}
 .spatial-group-label > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -606,9 +613,10 @@
 }
 .spatial-group-labels[data-axis="rows"][data-narrow="true"] .spatial-group-label {
   left: 32px;
+  border-left: none;
 }
 .spatial-group-labels[data-axis="columns"] .spatial-group-label:not([hidden]) {
-  top: 9%;
+  top: 0;
   transform: translateX(-50%);
   text-align: center;
   container-type: inline-size;

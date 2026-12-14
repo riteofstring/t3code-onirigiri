@@ -17,12 +17,16 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
 
   const position = () => {
     const view = stage.getBoundingClientRect();
-    overlay.dataset.narrow = String(view.width < 600);
+    const narrow = view.width < 600;
+    let focused: string | null | undefined;
+    let firstTop = Infinity;
     const length = columns ? view.width : view.height;
     const bounds = new Map<string | null, { start: number; end: number }>();
     for (const [pane, id] of panes) {
       const rect = pane.getBoundingClientRect();
       if (!rect.width || !rect.height) continue;
+      if (pane.dataset.focused === "true") focused = id;
+      firstTop = Math.min(firstTop, rect.top - view.top);
       const start = columns ? rect.left - view.left : rect.top - view.top;
       const end = start + (columns ? rect.width : rect.height);
       const band = bounds.get(id);
@@ -31,19 +35,21 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
         band.end = Math.max(band.end, end);
       } else bounds.set(id, { start, end });
     }
+    overlay.dataset.narrow = String(narrow);
+    if (columns && Number.isFinite(firstTop)) overlay.style.top = Math.max(8, firstTop - 61) + "px";
     for (const [id, label] of names) {
       const band = bounds.get(id);
-      label.hidden = !band || band.end <= 0 || band.start >= length;
-      if (!band || label.hidden) continue;
-      const start = Math.max(0, band.start);
-      const end = Math.min(length, band.end);
+      const start = Math.max(0, band?.start ?? length);
+      const end = Math.min(length, band?.end ?? 0);
       const extent = end - start;
+      label.hidden = extent <= 0 || (!columns && narrow && extent < 44 && id !== focused);
+      if (label.hidden) continue;
+      label.dataset.active = String(id === focused);
       if (columns) {
         label.style.left = (start + end) / 2 + "px";
         label.style.width = Math.max(0, extent - 8) + "px";
       } else {
         const center = (start + end) / 2;
-        const narrow = view.width < 600;
         const top = narrow ? Math.min(start + 24, center) : center;
         label.style.top = Math.max(20, Math.min(length - 20, top)) + "px";
       }
@@ -61,7 +67,7 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
       const group = labels.get(pane.dataset.onirigiriPaneId ?? "");
       if (group === undefined) continue;
       panes.set(pane, group?.id ?? null);
-      motion.observe(pane, { attributeFilter: ["style"] });
+      motion.observe(pane, { attributeFilter: ["style", "data-focused"] });
     }
     position();
   };
