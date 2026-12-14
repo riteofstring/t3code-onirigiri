@@ -51,7 +51,10 @@ export function ThreadCard({
           : null;
   return (
     <div className="flex h-full w-full flex-col items-center justify-center bg-background p-8 text-center text-foreground">
-      <div className="relative flex w-full flex-col items-center gap-6">
+      <div
+        data-overview-title={variant === "title" ? "" : undefined}
+        className="relative flex w-full flex-col items-center gap-6"
+      >
         <div className="flex items-center gap-4">
           <PaneKindIcon kind="chat" className="size-12! stroke-[1.5] text-muted-foreground" />
           {project ? (

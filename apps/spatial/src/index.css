@@ -616,7 +616,8 @@
   background: var(--spatial-stage);
 }
 .spatial-group-labels[data-narrow="true"] .spatial-group-label {
-  left: 18px;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 .spatial-group-labels[data-narrow="true"] .spatial-group-label > span {
   padding-inline: 0;
@@ -1058,4 +1059,59 @@
   .spatial-settings-sizes .spatial-settings-row {
     column-gap: 6px;
   }
+}
+
+.spatial-overview-statuses {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.spatial-overview-statuses > span:not([hidden]) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px 6px 6px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 18%, transparent);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 550;
+  box-shadow: 0 2px 12px #0003;
+}
+
+.spatial-overview-statuses svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.spatial-overview-statuses > span > span {
+  overflow: hidden;
+  text-align: center;
+  line-height: 15px;
+  overflow-wrap: anywhere;
+}
+
+.spatial-workspace
+  [data-onirigiri-slot="pane"][style*="--status-gap"]
+  [data-overview-title]
+  > :first-child {
+  position: absolute;
+  bottom: var(--status-gap);
+}
+.spatial-workspace
+  [data-onirigiri-slot="pane"][style*="--status-gap"]
+  [data-overview-title]
+  > :last-child {
+  position: absolute;
+  top: var(--status-gap);
 }

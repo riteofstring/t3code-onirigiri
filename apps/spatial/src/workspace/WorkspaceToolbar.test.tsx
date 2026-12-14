@@ -158,6 +158,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
     terminalBelow: false,
@@ -179,6 +180,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
     terminalBelow: false,
@@ -199,6 +201,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
     terminalBelow: false,
@@ -218,6 +221,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
     terminalBelow: false,
@@ -425,6 +429,7 @@ it("uses safe defaults for malformed saved preferences", async () => {
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
     terminalBelow: false,
@@ -767,4 +772,19 @@ it("remembers when to move the camera separately from where it lands", async () 
   await click("Alignment");
   expect(button("Center").getAttribute("aria-pressed")).toBe("true");
   expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("remembers overview statuses independently of the minimap", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("On");
+  expect(settings()).toMatchObject({ overviewStatuses: true, showMinimap: true });
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
+  expect(settings().overviewStatuses).toBe(true);
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("Off");
+  expect(settings().overviewStatuses).toBe(false);
 });

@@ -134,7 +134,7 @@ import {
 } from "./useWorkspacePanes";
 import { DraftPane } from "./DraftPane";
 import { GroupLabels } from "./GroupLabels";
-import { MinimapStatuses } from "./MinimapStatuses";
+import { PaneStatuses } from "./MinimapStatuses";
 import { EmptySpotGrid, useEmptySpots, type EmptySpot } from "./EmptySpotPanes";
 
 import { installComposerNavigation } from "./composerNavigation";
@@ -2345,12 +2345,18 @@ function SpatialWorkspaceView({
           </SpatialWorkspaceActiveContext>
         ) : null}
         {active &&
-          preferences.showMinimap &&
+          (preferences.showMinimap || (overview && preferences.overviewStatuses)) &&
           stageElement &&
           panes &&
           initialPanes &&
           (alwaysLive || lifecycle) && (
-            <MinimapStatuses workspace={stageElement} panes={panes} groups={chatTabs.groups} />
+            <PaneStatuses
+              minimap={preferences.showMinimap}
+              overview={overview && preferences.overviewStatuses}
+              workspace={stageElement}
+              panes={panes}
+              groups={chatTabs.groups}
+            />
           )}
         {active && overview && labels && stageElement && (
           <GroupLabels

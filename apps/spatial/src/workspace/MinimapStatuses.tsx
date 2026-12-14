@@ -11,7 +11,7 @@ import {
 } from "@t3tools/web/src/components/Sidebar.logic";
 import { useQuietThreadShells } from "@t3tools/web/src/state/entities";
 import { useUiStateStore } from "@t3tools/web/src/uiStateStore";
-import { useLayoutEffect, useState, memo } from "react";
+import { useLayoutEffect, useRef, useState, memo } from "react";
 import { createPortal } from "react-dom";
 import type { ChatTabGroups } from "./chatTabs";
 import { threadPaneId, type WorkspacePaneDefinition } from "./useWorkspacePanes";
@@ -83,12 +83,14 @@ function trackMarkers(map: SVGSVGElement, layer: SVGGElement) {
 }
 
 interface StatusProps {
+  minimap: boolean;
+  overview: boolean;
   workspace: HTMLElement;
   panes: readonly WorkspacePaneDefinition[];
   groups: ChatTabGroups;
 }
 
-export const MinimapStatuses = memo(function MinimapStatuses(props: StatusProps) {
+export const PaneStatuses = memo(function PaneStatuses(props: StatusProps) {
   const threads = useQuietThreadShells();
   const visits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const now = new Date(useSnoozeWakeClock(threads)).toISOString();
@@ -97,6 +99,8 @@ export const MinimapStatuses = memo(function MinimapStatuses(props: StatusProps)
 
 export function MinimapStatusLayer({
   workspace,
+  minimap,
+  overview,
   panes,
   groups,
   threads,
@@ -136,7 +140,7 @@ export function MinimapStatusLayer({
     if (badge && (!current || priority.indexOf(badge) < priority.indexOf(current)))
       statuses.set(owner, badge);
   }
-  const enabled = statuses.size > 0;
+  const enabled = minimap && statuses.size > 0;
   useLayoutEffect(() => {
     const map = workspace.querySelector<SVGSVGElement>('[data-onirigiri-slot="minimap"] svg');
     if (!enabled || !map) return;
@@ -148,26 +152,130 @@ export function MinimapStatusLayer({
       layer.remove();
     };
   }, [workspace, layer, enabled]);
-  return createPortal(
+  const stage = overview && workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
+  return (
     <>
-      {Array.from(statuses, ([id, status]) => {
-        const [title, fill, path] = badges[status];
-        return (
-          <g key={id} data-chat-pane={id} data-status={status}>
-            <title>{title}</title>
-            <circle r="7.5" fill={fill} stroke="white" strokeWidth="1" />
-            <path
-              d={path}
-              fill="none"
-              stroke="white"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-            />
-          </g>
-        );
-      })}
-    </>,
-    layer,
+      {stage && statuses.size > 0 && <OverviewStatuses stage={stage} statuses={statuses} />}
+      {enabled &&
+        createPortal(
+          <>
+            {Array.from(statuses, ([id, status]) => {
+              const [title] = badges[status];
+              return (
+                <g key={id} data-chat-pane={id} data-status={status}>
+                  <title>{title}</title>
+                  <StatusIcon status={status} />
+                </g>
+              );
+            })}
+          </>,
+          layer,
+        )}
+    </>
+  );
+}
+
+function StatusIcon({ status }: { status: Status }) {
+  const [, fill, path] = badges[status];
+  return (
+    <>
+      <circle r="7.5" fill={fill} stroke="white" strokeWidth="1" />
+      <path
+        d={path}
+        fill="none"
+        stroke="white"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+      />
+    </>
+  );
+}
+
+function OverviewStatuses({
+  stage,
+  statuses,
+}: {
+  stage: HTMLElement;
+  statuses: ReadonlyMap<string, Status>;
+}) {
+  const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
+  const overlay = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const layer = overlay.current;
+    if (!world || !layer) return;
+    const pairs = new Map<HTMLElement, HTMLElement>();
+    const position = () => {
+      const view = stage.getBoundingClientRect();
+      const frames = Array.from(pairs, ([pane, label]) => ({
+        pane,
+        label,
+        box: pane.getBoundingClientRect(),
+        width: pane.offsetWidth,
+      }));
+      for (const { pane, label, box, width } of frames) {
+        label.hidden = box.width < 48 || box.height < 36;
+        if (width && box.width) {
+          const gap = Math.ceil((26 * width) / box.width) + "px";
+          if (pane.style.getPropertyValue("--status-gap") !== gap)
+            pane.style.setProperty("--status-gap", gap);
+        }
+        if (label.hidden) continue;
+        label.style.left = box.left - view.left + box.width / 2 + "px";
+        label.style.top = box.top - view.top + box.height / 2 + "px";
+        label.style.maxWidth = Math.max(24, box.width - 12) + "px";
+      }
+    };
+    const motion = new MutationObserver(position);
+    const observe = () => {
+      motion.disconnect();
+      motion.observe(world, { attributeFilter: ["style"] });
+      for (const pane of pairs.keys()) pane.style.removeProperty("--status-gap");
+      pairs.clear();
+      const labels = new Map(
+        Array.from(layer.children, (node) => {
+          const label = node as HTMLElement;
+          return [label.dataset.paneId, label] as const;
+        }),
+      );
+
+      for (const label of labels.values()) label.hidden = true;
+      for (const pane of world.querySelectorAll<HTMLElement>(
+        ':scope > [data-onirigiri-slot="pane"]',
+      )) {
+        const label = labels.get(pane.dataset.onirigiriPaneId);
+        if (!label) continue;
+        pairs.set(pane, label);
+        motion.observe(pane, { attributeFilter: ["style"] });
+      }
+      position();
+    };
+    const membership = new MutationObserver(observe);
+    membership.observe(world, { childList: true });
+    membership.observe(layer, { childList: true });
+    const resize = new ResizeObserver(position);
+    resize.observe(stage);
+    observe();
+    return () => {
+      motion.disconnect();
+      membership.disconnect();
+      resize.disconnect();
+      for (const pane of pairs.keys()) pane.style.removeProperty("--status-gap");
+    };
+  }, [stage, world]);
+  return createPortal(
+    <div ref={overlay} className="spatial-overview-statuses">
+      {Array.from(statuses, ([id, status]) => (
+        <span key={id} data-pane-id={id} data-status={status}>
+          <svg viewBox="-8 -8 16 16" aria-hidden="true">
+            <StatusIcon status={status} />
+          </svg>
+          <span>
+            {status === "input" ? "Needs input" : status === "done" ? "Done" : badges[status][0]}
+          </span>
+        </span>
+      ))}
+    </div>,
+    stage,
   );
 }

@@ -339,6 +339,22 @@ export function WorkspaceSettingsPane({
               ))}
             </ToggleGroup>
           </div>
+          <div className="spatial-settings-row">
+            <span>Overview statuses</span>
+            <ToggleGroup
+              aria-label="Overview statuses"
+              value={[preferences.overviewStatuses ? "on" : "off"]}
+              onValueChange={([value]) => {
+                if (value) update({ overviewStatuses: value === "on" });
+              }}
+            >
+              <Toggle value="off">Off</Toggle>
+              <Toggle value="on">On</Toggle>
+            </ToggleGroup>
+            {showHints && (
+              <small>Show the status icon and label in the center of each chat in overview.</small>
+            )}
+          </div>
         </section>
         <section className="spatial-settings-sizes" aria-label="Pane size">
           <div className="spatial-settings-row">

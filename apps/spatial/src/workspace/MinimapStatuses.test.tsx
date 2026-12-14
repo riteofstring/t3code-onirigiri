@@ -17,6 +17,15 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
   const workspace = document.createElement("div");
   workspace.innerHTML =
     '<div data-onirigiri-slot="minimap"><svg><g><rect data-onirigiri-minimap-pane-id="thread:e:a"/></g></svg></div>';
+  workspace.insertAdjacentHTML(
+    "beforeend",
+    '<div data-onirigiri-slot="stage"><div data-onirigiri-world-surface><div data-onirigiri-slot="pane" data-onirigiri-pane-id="thread:e:a"></div></div></div>',
+  );
+  const pane = workspace.querySelector<HTMLElement>('[data-onirigiri-slot="pane"]')!;
+  pane.getBoundingClientRect = () => new DOMRect(20, 40, 300, 200);
+  let overview = true;
+  let minimap = true;
+  const overlay = () => workspace.querySelector<HTMLElement>(".spatial-overview-statuses > span");
   const map = workspace.querySelector("svg")!;
   Object.defineProperties(map, {
     viewBox: { value: { baseVal: { width: 1000, height: 1000 } } },
@@ -38,6 +47,8 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
     await act(() =>
       root.render(
         <MinimapStatusLayer
+          overview={overview}
+          minimap={minimap}
           now="2026-01-03"
           threads={threads as EnvironmentThreadShell[]}
           visits={{}}
@@ -56,6 +67,12 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
     expect(map.querySelector("[data-status]")?.getAttribute("transform")).toBe(
       "translate(110 150) scale(10)",
     );
+    expect(overlay()?.textContent).toBe("Approval needed");
+    expect(overlay()?.style.left).toBe("170px");
+    expect(overlay()?.style.top).toBe("140px");
+    overview = false;
+    expect(await render(working)).toBe("working");
+    expect(overlay()).toBeNull();
     cell.x.baseVal.value = 50;
     cell.setAttribute("x", "50");
     await Promise.resolve();
@@ -69,7 +86,13 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
     ).toBe("limited");
     const done = { ...b, latestRun: { status: "completed", completedAt: "2026-01-02" } };
     expect(await render(a, done)).toBe("done");
+    overview = true;
+    minimap = false;
+    expect(await render(a, done)).toBeUndefined();
+    expect(overlay()?.textContent).toBe("Done");
+    minimap = true;
     expect(await render(a, { ...done, lastVisitedAt: "2026-01-03" })).toBeUndefined();
+    expect(overlay()).toBeNull();
     expect(await render(a, { ...done, environmentId: "other" })).toBeUndefined();
   } finally {
     await act(() => root.unmount());
