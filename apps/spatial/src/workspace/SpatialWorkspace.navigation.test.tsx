@@ -1126,6 +1126,11 @@ it("keeps grouped Strip in sidebar order across keyboard moves and reload", asyn
   await key("ArrowRight");
   expect((await key("ArrowRight", true)).defaultPrevented).toBe(true);
   expect(status()).toContain("Grid cell (1, 0), split 1: right");
+  await command("BracketLeft");
+  expect(readPaneLayout("group-strip")!.columns).toHaveLength(2);
+  await command("BracketLeft");
+  expect(readPaneLayout("group-strip")!.columns).toHaveLength(3);
+  expect(status()).toContain("Grid cell (1, 0), split 1: right");
   await act(() => root.unmount());
   root = createRoot(host);
   await render();

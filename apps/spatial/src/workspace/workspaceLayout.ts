@@ -150,7 +150,15 @@ function alignGroupRows(
     );
     aligned.push({ ...withCells(column, cells, rowGap), planeIndex, slotIndex });
   }
-  for (const row of columnsByRow(aligned).values()) {
+  orderSidebarColumns(aligned, desiredSlots);
+  return aligned;
+}
+
+function orderSidebarColumns(
+  columns: WorkspaceColumn[],
+  desiredSlots: ReadonlyMap<string | null, number>,
+) {
+  for (const row of columnsByRow(columns).values()) {
     const slots = row.map(slot).sort((a, b) => a - b);
     const rank = (column: WorkspaceColumn) =>
       Math.min(...column.cells.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
@@ -159,7 +167,6 @@ function alignGroupRows(
       column.slotIndex = slots[i]!;
     });
   }
-  return aligned;
 }
 
 export function restoreChatTabSlots(
@@ -543,7 +550,13 @@ export function pullPane(
     column.cells.some((cell) => cell.paneId === paneId),
   );
   if (!source) return layout;
-  if (source.cells.length > 1) return expelPane(layout, paneId, side, rowGap);
+  if (source.cells.length > 1) {
+    const expelled = expelPane(layout, paneId, side, rowGap);
+    if (!stripGroups) return expelled;
+    const columns = expelled.columns.map((column) => ({ ...column }));
+    orderSidebarColumns(columns, new Map([...stripGroups.keys()].map((id, index) => [id, index])));
+    return withColumns(expelled, columns, paneId);
+  }
   const target = layout.columns.find(
     (column) =>
       column.planeIndex === source.planeIndex &&
