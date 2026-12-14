@@ -683,8 +683,9 @@
 }
 .spatial-settings-header h2 {
   margin-right: auto;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: clamp(16px, 5cqi, 20px);
+  font-weight: 700;
+  line-height: 24px;
   letter-spacing: -0.02em;
 }
 .spatial-settings-body {
@@ -709,8 +710,8 @@
   padding-top: 18px;
 }
 .spatial-settings h3 {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: clamp(15px, 4.5cqi, 17px);
+  font-weight: 700;
   line-height: 20px;
   letter-spacing: -0.01em;
 }
