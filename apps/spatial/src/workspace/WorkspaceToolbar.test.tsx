@@ -744,3 +744,27 @@ it("defaults to auto centering and remembers fixed alignment and returning to au
   expect(button("Auto alignment").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector(".spatial-alignment-result")?.textContent).toContain("Left");
 });
+
+it("remembers when to move the camera separately from where it lands", async () => {
+  const open = async () => {
+    await click("Workspace controls");
+    await click("Advanced workspace controls");
+  };
+  await open();
+  expect(button("Always").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Alignment").getAttribute("aria-pressed")).toBe("true");
+  await click("Center");
+  await click("If needed");
+  await click("Nearest edge");
+  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
+  await click("Strip");
+  expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
+  await act(() => root.render(null));
+  await act(() => root.render(<Workspace />));
+  await open();
+  expect(button("Nearest edge").getAttribute("aria-pressed")).toBe("true");
+  expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
+  await click("Alignment");
+  expect(button("Center").getAttribute("aria-pressed")).toBe("true");
+  expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
+});

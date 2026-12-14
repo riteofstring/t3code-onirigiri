@@ -130,6 +130,7 @@ import {
   useWorkspacePanes,
   type ThreadPaneData,
   type WorkspaceDraft,
+  type WorkspacePaneDefinition,
 } from "./useWorkspacePanes";
 import { DraftPane } from "./DraftPane";
 import { GroupLabels } from "./GroupLabels";
@@ -143,6 +144,12 @@ const COMPACT_STAGE_WIDTH = 640;
 const LAYOUT_SETTLE_MS = 150;
 const GROUP_DOCK_TIMEOUT_MS = 15_000;
 const SNAP_CAMERA = { navigation: { durationMs: 0 } };
+
+function stripGroups(mode: string, panes: readonly WorkspacePaneDefinition[]) {
+  return mode === "group-strip"
+    ? new Map(panes.map((pane) => [pane.paneId, pane.laneGroup?.id ?? null]))
+    : undefined;
+}
 
 function whileEditing(key: string) {
   return { altKey: true, ctrlKey: true, key, metaKey: false, shiftKey: false, whileEditing: true };
@@ -373,6 +380,7 @@ function SpatialWorkspaceView({
           undefined,
           0,
           layoutMode,
+          stripGroups(layoutMode, initialPanes),
         )
       : layout;
   }, [gridAxes, initialPanes, initialTabs, layoutMode, paneDefaults, savedLayout]);
@@ -817,12 +825,31 @@ function SpatialWorkspaceView({
           inserted: true,
         });
       }
+      const groups = stripGroups(layoutMode, panes);
+      const beside = new Map<string, string>();
+      if (!grouped) {
+        const placed = new Set(current.panes.map((pane) => pane.paneId));
+        const lastTool = new Map<string, string>();
+        for (const pane of panes) {
+          if (pane.surfaceKind === "thread" || pane.surfaceKind === "draft") continue;
+          const tool = pane.data as ToolPane;
+          const owner = threadPaneId(tool.environmentId, tool.threadId);
+          const dock = pendingDockRef.current.get(pane.paneId);
+          if (!placed.has(pane.paneId) && !pendingPlacementRef.current.has(pane.paneId)) {
+            beside.set(pane.paneId, dock?.anchorPaneId ?? lastTool.get(owner) ?? owner);
+            if (dock?.side === "right") pendingDockRef.current.delete(pane.paneId);
+          }
+          lastTool.set(owner, pane.paneId);
+        }
+      }
       const reconciled = reconcilePaneLayout(
         layout,
         current,
         focused?.paneId,
         rowGap(),
         layoutMode,
+        groups,
+        beside,
       );
       let next = reconciled;
       for (const [paneId, placement] of pendingPlacementRef.current) {
@@ -830,7 +857,7 @@ function SpatialWorkspaceView({
         pendingPlacementRef.current.delete(paneId);
         next = placePane(next, paneId, placement, {
           focusPaneId: focused?.paneId ?? null,
-          inserted: placement.inserted ?? !previousById.has(paneId),
+          inserted: placement.inserted ?? (grouped && !previousById.has(paneId)),
         });
       }
       if (preferences.terminalBelow)
@@ -851,6 +878,7 @@ function SpatialWorkspaceView({
       for (const [paneId, split] of pendingSplitRef.current) {
         if (!panes.some((pane) => pane.paneId === paneId)) continue;
         pendingSplitRef.current.delete(paneId);
+        if (groups && groups.get(paneId) !== groups.get(split.anchorPaneId)) continue;
         next = placePaneInSplit(next, paneId, split, rowGap());
       }
       for (const [paneId, dock] of pendingDockRef.current) {
@@ -871,12 +899,12 @@ function SpatialWorkspaceView({
           continue;
         pendingDockRef.current.delete(paneId);
         if (!anchor) continue;
-        if (isGroupGrid(layoutMode) && moving.laneGroup?.id !== anchor.laneGroup?.id) continue;
+        if (grouped && moving.laneGroup?.id !== anchor.laneGroup?.id) continue;
         if (layoutMode === "group-columns" && dock.side === "right") continue;
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
       }
-      if (isGroupGrid(layoutMode) && next !== reconciled)
-        next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode);
+      if (grouped && next !== reconciled)
+        next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode, groups);
       workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
       if (added && workspace.getSnapshot().presentationMode === "overview") {
         workspace.focusPane(added, { exitOverview: true });
@@ -1216,12 +1244,15 @@ function SpatialWorkspaceView({
     (paneId: string | null) => {
       const resolved = resolvePaneOwner(paneId);
       if (!resolved) return;
-      pendingFocusPaneIdRef.current = addEmpty(
+      const added = addEmpty(
         { environmentId: resolved.owner.environmentId, threadId: resolved.owner.threadId },
         resolved.after,
       );
+      pendingFocusPaneIdRef.current = added;
+      if (paneId && !usesSidebarGroups(layoutMode))
+        pendingDockRef.current.set(added, { anchorPaneId: paneId, side: "right" });
     },
-    [addEmpty, resolvePaneOwner],
+    [addEmpty, layoutMode, resolvePaneOwner],
   );
   const pendingPlacementRef = useRef(new Map<string, PanePlacement>());
   const pendingSplitRef = useRef(new Map<string, SplitPlacement>());
@@ -1335,7 +1366,13 @@ function SpatialWorkspaceView({
         });
         return;
       }
-      const next = pullPane(layout, paneId, side, rowGap());
+      const next = pullPane(
+        layout,
+        paneId,
+        side,
+        rowGap(),
+        stripGroups(layoutMode, panesRef.current ?? []),
+      );
       if (next !== layout) workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
     },
     [fitSplits, layoutMode, rowGap],
@@ -2221,6 +2258,13 @@ function SpatialWorkspaceView({
         ref={attachStage}
         inert={!active}
         className="spatial-workspace relative flex h-full w-full flex-col"
+        data-spatial-group-axis={
+          labels && !overview && !maximizedPaneId
+            ? layoutMode === "group-rows"
+              ? "rows"
+              : "columns"
+            : undefined
+        }
         data-spatial-navigation-bar={String(preferences.navigationBar)}
         data-spatial-maximized={String(maximizedPaneId !== null)}
         data-spatial-camera-moving={cameraMoving ? "" : undefined}
@@ -2258,6 +2302,8 @@ function SpatialWorkspaceView({
                     chromeComponents={WORKSPACE_CHROME}
                     desktopControlsContainer={preferences.navigationBar ? null : controlsContainer}
                     focusAnchor={focusAnchor}
+                    focusCamera={alignment.focusCamera}
+                    focusPlacement={alignment.focusPlacement}
                     {...(stageViewport.compact && !overview ? { focusHighlight: false } : {})}
                     getPanePresentation={getPanePresentation}
                     gridAxes={gridAxes}
@@ -2296,7 +2342,7 @@ function SpatialWorkspaceView({
           container={emptySpots.container}
           anchors={emptySpots.anchors}
           labels={labels}
-          columns={layoutMode === "group-columns" || layoutMode === "group-strip"}
+          mode={layoutMode}
           overview={overview}
         />
         <EmptySpotGrid

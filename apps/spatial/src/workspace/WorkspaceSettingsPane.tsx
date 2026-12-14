@@ -148,6 +148,51 @@ function LayoutChoices({
   );
 }
 
+function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
+  const { focusCamera, focusPlacement, changeCamera, changePlacement } = alignment;
+  const nearest = focusPlacement === "nearest";
+  return (
+    <>
+      <div className="spatial-settings-row">
+        <span>Move camera</span>
+        <ToggleGroup
+          aria-label="Move camera"
+          value={[focusCamera]}
+          onValueChange={([value]) => {
+            if (value === "always" || value === "if-needed") changeCamera(value);
+          }}
+        >
+          <Toggle value="always">Always</Toggle>
+          <Toggle value="if-needed">If needed</Toggle>
+        </ToggleGroup>
+      </div>
+      <small>
+        {focusCamera === "always"
+          ? "Follow focus whenever you select another pane."
+          : "Keep the view still until the focused pane is partly or fully out of view."}
+      </small>
+      <div className="spatial-settings-row">
+        <span>Move to</span>
+        <ToggleGroup
+          aria-label="Move to"
+          value={[focusPlacement]}
+          onValueChange={([value]) => {
+            if (value === "nearest" || value === "anchor") changePlacement(value);
+          }}
+        >
+          <Toggle value="nearest">Nearest edge</Toggle>
+          <Toggle value="anchor">Alignment</Toggle>
+        </ToggleGroup>
+      </div>
+      {nearest ? (
+        <small>Bring the focused pane to the closest edge of the view.</small>
+      ) : (
+        <PaneAlignment alignment={alignment} />
+      )}
+    </>
+  );
+}
+
 function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
   const { automatic, focusAnchor, changeMode } = alignment;
   const position = focusAnchor === "start" ? "Left" : "Center";
@@ -211,11 +256,9 @@ export function WorkspaceSettingsPane({
     if (!view) closeRef.current?.focus({ preventScroll: true });
     else {
       body.scrollTop = view.scrollTop;
-      if (view.choice) {
-        body
-          .querySelector<HTMLElement>(`[data-layout-choice="${view.choice}"]`)
-          ?.focus({ preventScroll: true });
-      }
+      const choice =
+        view.choice && body.querySelector<HTMLElement>(`[data-layout-choice="${view.choice}"]`);
+      (choice || closeRef.current)?.focus({ preventScroll: true });
     }
     return () => {
       const focused = body.querySelector<HTMLElement>("[data-layout-choice]:focus");
@@ -275,7 +318,7 @@ export function WorkspaceSettingsPane({
           {showHints && (
             <small>Each view remembers separate layouts for Freeform and Sidebar groups.</small>
           )}
-          <PaneAlignment alignment={alignment} />
+          <FocusCamera alignment={alignment} />
           <div className="spatial-settings-row">
             <span>Overview zoom</span>
             <ToggleGroup

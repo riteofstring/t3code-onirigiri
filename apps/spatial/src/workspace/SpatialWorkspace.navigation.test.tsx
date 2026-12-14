@@ -844,6 +844,11 @@ it("admits exactly the configured engine chords, including editable targets and 
         Object.defineProperty(event, "keyCode", { value: input.keyCode });
         const target = editing ? host.querySelector("textarea")! : workspace();
         await act(() => target.dispatchEvent(event));
+        if (input.altGraph && name === "MacIntel") {
+          expect(matchesPreviewHostShortcut(input, shortcuts, name)).toBe(false);
+          expect(event.defaultPrevented).toBe(!editing);
+          continue;
+        }
         expect(
           matchesPreviewHostShortcut(
             input,
@@ -1061,6 +1066,75 @@ it("moves a pane to an empty row and negative column with Control+Alt, and resto
   await render();
   await key("ArrowRight");
   expect(status()).toContain("Grid cell (0, 1), split 1: Empty cell.");
+});
+
+it.each(["freeform", "strip"] as const)(
+  "opens tools and empty panes beside a moved owner in %s",
+  async (mode) => {
+    window.history.replaceState(null, "", "/?layout=" + mode);
+    const owner = pane("origin", 0, 0);
+    const other = pane("right", 0, 1);
+    fixture.panes = [owner, other];
+    await render();
+    const plane = mode === "strip" ? 0 : 1;
+    if (plane) await key("ArrowDown", true);
+    await key("ArrowLeft", true);
+    await key("ArrowLeft", true);
+    const tool = {
+      paneId: "tool",
+      title: "Files",
+      surfaceKind: "surface",
+      planeIndex: 0,
+      slotIndex: 1,
+      data: { environmentId: "e", threadId: "origin", kind: "surface", paneId: "tool" },
+    };
+    fixture.panes = [owner, tool, { ...other, slotIndex: 2 }];
+    await render();
+    const position = async (id: string) => {
+      await act(() => window.dispatchEvent(new Event("pagehide")));
+      return readPaneLayout(mode)!.columns.find((column) =>
+        column.cells.some((cell) => cell.paneId === id),
+      );
+    };
+    expect(await position("tool")).toMatchObject({ planeIndex: plane, slotIndex: -1 });
+    fixture.addEmpty.mockReturnValue("empty");
+    await command("KeyN");
+    const empty = {
+      ...tool,
+      paneId: "empty",
+      surfaceKind: "empty",
+      data: { ...tool.data, kind: "empty", paneId: "empty" },
+    };
+    fixture.panes = [owner, empty, { ...tool, slotIndex: 2 }, { ...other, slotIndex: 3 }];
+    await render();
+    expect(await position("empty")).toMatchObject({ planeIndex: plane, slotIndex: -1 });
+    expect(await position("tool")).toMatchObject({ planeIndex: plane, slotIndex: 0 });
+    expect(await position(owner.paneId)).toMatchObject({ planeIndex: plane, slotIndex: -2 });
+  },
+);
+
+it("keeps Strip splits inside sidebar groups on pull, sidebar updates and reload", async () => {
+  window.history.replaceState(null, "", "/?layout=group-strip");
+  const group = { id: "g", name: "Work" };
+  const a = { ...pane("origin", 0, 0), laneGroup: group };
+  const b = { ...pane("right", 0, 1), laneGroup: group };
+  fixture.panes = [a, b];
+  await render();
+  await command("BracketRight");
+  expect(readPaneLayout("group-strip")!.columns).toHaveLength(1);
+  const saved = readPaneLayout("group-strip")!;
+  fixture.panes = [a, { ...b, laneGroup: null }];
+  await render();
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(readPaneLayout("group-strip")!.columns).toHaveLength(2);
+  await act(() => root.unmount());
+  root = createRoot(host);
+  writePaneLayout("group-strip", saved);
+  await render();
+  await command("BracketRight");
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(readPaneLayout("group-strip")!.columns).toHaveLength(2);
+  expect(fixture.setGroup).not.toHaveBeenCalled();
 });
 
 it.each(["strip", "group-strip"] as const)(
@@ -1801,4 +1875,27 @@ it("applies Strip immediately and keeps the workspace usable under settings", as
   await key("ArrowRight");
   expect(status()).toContain("Grid cell (1, 0), split 1: right");
   expect(host.querySelector(".spatial-settings")).not.toBeNull();
+});
+
+it("shows one label per visible group in Strip and keeps distinct IDs with identical names", async () => {
+  window.history.replaceState(null, "", "/?layout=group-strip");
+  fixture.panes = ["origin", "right", "last"].map((id, slot) => ({
+    ...pane(id, 0, slot),
+    laneGroup: { id: slot === 2 ? "b" : "a", name: "Design" },
+  }));
+  await render();
+  const world = host.querySelector<HTMLElement>("[data-onirigiri-world-surface]")!;
+  Object.defineProperty(world, "offsetWidth", { value: 1200 });
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const item = fixture.panes.find((p) => p.paneId === this.dataset.onirigiriPaneId);
+    return item
+      ? new DOMRect((item.slotIndex ?? 0) * 210, 5, 200, 300)
+      : new DOMRect(0, 0, 1200, 900);
+  });
+  await act(() => vi.advanceTimersByTime(1500));
+  const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-gutter")];
+  expect(labels.map((label) => label.textContent)).toEqual(["Design", "Design"]);
+  expect(labels.map((label) => label.style.left)).toEqual(["205px", "520px"]);
 });

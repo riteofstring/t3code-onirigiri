@@ -97,7 +97,7 @@ export function usePaneGroups(
   const labels = useMemo(
     () =>
       usesSidebarGroups(mode) && workspacePanes
-        ? new Map(workspacePanes.map((p) => [p.paneId, p.laneGroup?.name ?? "Ungrouped"]))
+        ? new Map(workspacePanes.map((p) => [p.paneId, p.laneGroup ?? null]))
         : null,
     [mode, workspacePanes],
   );

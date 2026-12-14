@@ -452,6 +452,29 @@ const below = (anchorPaneId: string) => ({ anchorPaneId, position: "below" as co
 const columnsOf = (layout: ReturnType<typeof stripLayout>) =>
   layout.columns.map((column) => column.cells.map((cell) => cell.paneId));
 
+it("keeps the trailing column distinct after docking from the left and reopening Strip", () => {
+  const fresh = stripLayout(["a", "b", "c"]);
+  const split = dockPane(fresh, "a", "b", "below");
+  const restored = reconcilePaneLayout(fresh, split, "a", 0, "strip");
+  assertOnirigiriLayout(restored);
+  expect(columnsOf(restored)).toEqual([["b", "a"], ["c"]]);
+  expect(restored.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1]);
+});
+
+it("separates a Strip split after one member moves to another sidebar group", () => {
+  const fresh = stripLayout(["a", "b", "c"]);
+  const split = placePaneInSplit(fresh, "b", below("a"));
+  const groups = new Map([
+    ["a", "g"],
+    ["b", "g"],
+    ["c", null],
+  ]);
+  const restore = () => reconcilePaneLayout(fresh, split, "b", 0, "group-strip", groups);
+  expect(columnsOf(restore())).toEqual([["a", "b"], ["c"]]);
+  groups.set("b", null);
+  expect(columnsOf(restore())).toEqual([["a"], ["b"], ["c"]]);
+});
+
 it("restores group order in a strip without losing a split or changing the Freeform strip", () => {
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", {

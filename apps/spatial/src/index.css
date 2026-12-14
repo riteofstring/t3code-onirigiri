@@ -564,6 +564,19 @@
   right: 1rem;
 }
 
+.spatial-workspace[data-spatial-group-axis="rows"] {
+  padding-left: 30px;
+}
+.spatial-workspace[data-spatial-group-axis="columns"] {
+  padding-top: 30px;
+}
+.spatial-group-gutter {
+  transform: translate(-50%, -50%);
+}
+.spatial-workspace[data-spatial-camera-moving] .spatial-group-gutter {
+  visibility: hidden;
+}
+
 .spatial-group-label {
   position: absolute;
   z-index: 32;
@@ -850,6 +863,7 @@
 
 @media (max-width: 600px) and (min-height: 480px) {
   .spatial-settings {
+    width: 100%;
     top: 20%;
     border-top: 1px solid var(--border);
   }
@@ -889,7 +903,8 @@
     height: 44px;
   }
   .spatial-settings .spatial-options[data-hints="true"] .spatial-option {
-    height: 44px;
+    height: auto;
+    min-height: 44px;
   }
   .spatial-settings .spatial-option span {
     text-align: left;
@@ -925,7 +940,7 @@
     width: auto;
   }
   .spatial-settings .spatial-settings-row [data-slot="toggle-group"] {
-    width: min(100%, 205px);
+    width: min(100%, 220px);
   }
 }
 
@@ -950,7 +965,7 @@
     row-gap: 4px;
   }
   .spatial-alignment [data-slot="toggle-group"] {
-    grid-row: 3;
+    grid-row: 2;
     grid-column: 1;
   }
   .spatial-settings .spatial-option {

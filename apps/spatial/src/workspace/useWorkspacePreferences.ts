@@ -5,6 +5,8 @@ import { isGroupGrid, isStripMode } from "./workspaceLayout";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 const STORAGE_KEY = "onirigiri-t3:workspace-preferences";
+const FOCUS_CAMERA_KEY = "onirigiri-t3:focus-camera";
+const FOCUS_PLACEMENT_KEY = "onirigiri-t3:focus-placement";
 const FOCUS_ANCHOR_KEY = "onirigiri-t3:focus-anchor";
 
 const GROUP_MODE_KEY = "onirigiri-t3:last-group-direction";
@@ -159,17 +161,43 @@ export const AUTO_CENTER_WIDTH = 1600;
 type FocusMode = WorkspaceFocusAnchor | "auto";
 
 export function useFocusAnchorPreference(stageWidth: number) {
+  const [focusCamera, setCamera] = useState<"always" | "if-needed">(() =>
+    readItem(FOCUS_CAMERA_KEY) === "if-needed" ? "if-needed" : "always",
+  );
+  const [focusPlacement, setPlacement] = useState<"anchor" | "nearest">(() =>
+    readItem(FOCUS_PLACEMENT_KEY) === "nearest" ? "nearest" : "anchor",
+  );
+  const changeCamera = (next: typeof focusCamera) => {
+    writeItem(FOCUS_CAMERA_KEY, next);
+    setCamera(next);
+  };
+  const changePlacement = useCallback((next: typeof focusPlacement) => {
+    writeItem(FOCUS_PLACEMENT_KEY, next);
+    setPlacement(next);
+  }, []);
   const [mode, setMode] = useState<FocusMode>(() => {
     const stored = readItem(FOCUS_ANCHOR_KEY);
     return stored === "start" || stored === "center" ? stored : "auto";
   });
-  const changeMode = useCallback((next: FocusMode) => {
-    writeItem(FOCUS_ANCHOR_KEY, next);
-    setMode(next);
-  }, []);
+  const changeMode = useCallback(
+    (next: FocusMode) => {
+      changePlacement("anchor");
+      writeItem(FOCUS_ANCHOR_KEY, next);
+      setMode(next);
+    },
+    [changePlacement],
+  );
   const automatic = mode === "auto";
   const focusAnchor = automatic ? (stageWidth >= AUTO_CENTER_WIDTH ? "center" : "start") : mode;
-  return { automatic, focusAnchor, changeMode } as const;
+  return {
+    automatic,
+    focusAnchor,
+    changeMode,
+    focusCamera,
+    focusPlacement,
+    changeCamera,
+    changePlacement,
+  } as const;
 }
 
 type GridMode = Exclude<WorkspaceLayoutMode, "strip" | "group-strip">;

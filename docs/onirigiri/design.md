@@ -12,8 +12,8 @@ This page records constraints that span files and are easy to break without noti
 ## Build
 
 - The engine and the adapter are vendored tarballs in `apps/spatial/vendor`, pinned by integrity in
-  the lockfile: engine `0.4.0-beta.2` built from commit `6e45ae4` (branch `feat/split-cell-camera-beta2`: tag
-  `v0.4.0-beta.2` plus whole-cell framing of splits and same-step native presentation), adapter commit
+  the lockfile: engine `0.4.0-beta.2` built from commit `96ce3c4` (branch `beta-focus-camera`,
+  including main `6c1b46c`, split framing and configurable camera movement), adapter commit
   `61a9d90f5a5db77595a97a3b38ded8cd1b4edf38` (branch `feat/pane-tabs`). Their tests and Code Polishy checks belong in their
   own repositories; workspace integration tests remain here.
 - The server package bundles `apps/spatial/dist` as its client, so the desktop app and `t3` serve
@@ -111,13 +111,14 @@ This page records constraints that span files and are easy to break without noti
   T3's response drives the layout, leaving other conversations in their groups even when the
   target cell was occupied. Moving between splits within a group still uses the engine.
 - The workspace draws one group name per visible row or column, including Ungrouped.
-  Labels use the same settled pane measurements as the empty grid cells. The world transform
+  Grouped Strip combines adjacent panes with the same group ID under one label. A gutter keeps
+  labels off chat content when space is tight. Labels use the same settled pane measurements as the empty grid cells. The world transform
   moves them with the panes, and the inverse scale keeps the text readable in overview.
 - Strip flattens Freeform or group rows after placing tabs and tools. Both group directions share
   one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
   Horizontal navigation and pane moves in a strip do not change conversation groups.
   Docking a chat beside another pane updates its sidebar group only in a linked grid.
-  A pending split waits for the destination membership. A rejected move leaves the detached
+  A pending split waits up to 15 seconds for the destination membership. A rejected move leaves the detached
   chat in its original group. In Columns, detaching stays within the group, and horizontal
   pulls are disabled to keep neighboring groups in their columns.
 - The two view choices are 2D and Strip. Each supports Freeform and Sidebar groups.
@@ -151,7 +152,8 @@ This page records constraints that span files and are easy to break without noti
 - Chords that must work inside text fields are marked `whileEditing`: Option+O (and Ctrl+Option+O)
   toggles overview from anywhere. Focus moves add Shift+Option+arrows because
   Option+arrows edit text in the composer and terminals; terminal tool panes still reserve plain
-  Option+arrows for navigation, before the terminal consumes them.
+  Option+arrows for navigation, before the terminal consumes them. On Apple keyboards the engine
+  accepts Option events marked AltGraph. The desktop browser host filters AltGraph before forwarding.
 - Escape in the composer blurs it so arrow navigation works again, unless its suggestion list is open.
 - Engine desktop controls are portaled into the toolbar, so the toolbar listens with native listeners
   on their physical parent; hover, Escape and tabbing out then match the neighbouring T3 buttons.
@@ -374,6 +376,10 @@ app keeps one routed thread.
   color: the card on the desktop navigation bar, the workspace grey on the compact bar. Its buttons
   then read as part of the bar and cover controls they slide over on narrow screens. Its transparent 1 px border stays unpainted,
   so the bar's top line shows where a 40 px bar and the control share an edge.
+- Focus camera timing and landing position are independent, persisted across all layouts.
+  The integration supplies the generic engine's `focusCamera` and `focusPlacement` preferences.
+  Only the engine computes visibility and the reveal distance. Nearest edge preserves the
+  stored alignment for later use. Alt+C explicitly switches back to fixed alignment.
 - Auto center defaults to left alignment below 1,600 CSS pixels of workspace width and centers the
   focused pane at or above that width. The existing stage measurement accounts for the sidebar and
   window resizing. Resizing never saves an alignment. The alignment selector shows the current

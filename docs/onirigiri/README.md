@@ -92,6 +92,13 @@ The settings pane overlays the right side of the workspace. Try layouts and size
 Changes apply immediately. Close the pane with **×** or press **Escape** inside it to keep working
 with the full workspace visible. The browser remembers each layout separately.
 
+**Move camera** controls what happens when focus changes. Choose **Always** to follow every
+move or **If needed** to keep the view still while the selected pane is fully visible.
+Under **Move to**, choose **Nearest edge** to reveal clipped panes with minimal movement.
+With **Always**, this aligns visible panes to the closer edge along the direction of travel.
+Choose **Alignment** to use **Auto**, **Left** or **Center**. The default is **Always**
+with **Alignment**. These settings apply to both views and leave overview navigation unchanged.
+
 The same pane has pane sizes, overview zoom and **Keyboard shortcuts**. The main shortcuts use
 Option on macOS and Alt elsewhere.
 
