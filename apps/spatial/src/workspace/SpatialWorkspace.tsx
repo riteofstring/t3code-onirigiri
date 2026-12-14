@@ -571,6 +571,7 @@ function SpatialWorkspaceView({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Without the animation the phase never changes, so the switch itself releases the held panes.
   }, [fullScreen, fullScreenBorderRef, fullScreenPhase, lifecycle]);
   const [snapMaximize, setSnapMaximize] = useState(false);
+  const frameMaximizedPane = snapMaximize || maximizedPaneId !== null;
   useEffect(() => {
     if (!snapMaximize) return;
     let frame = requestAnimationFrame(() => {
@@ -2312,9 +2313,9 @@ function SpatialWorkspaceView({
                       : {})}
                     chromeComponents={WORKSPACE_CHROME}
                     desktopControlsContainer={preferences.navigationBar ? null : controlsContainer}
-                    focusAnchor={focusAnchor}
-                    focusCamera={alignment.focusCamera}
-                    focusPlacement={alignment.focusPlacement}
+                    focusAnchor={frameMaximizedPane ? "center" : focusAnchor}
+                    focusCamera={frameMaximizedPane ? "always" : alignment.focusCamera}
+                    focusPlacement={frameMaximizedPane ? "anchor" : alignment.focusPlacement}
                     {...(stageViewport.compact && !overview ? { focusHighlight: false } : {})}
                     getPanePresentation={getPanePresentation}
                     gridAxes={gridAxes}

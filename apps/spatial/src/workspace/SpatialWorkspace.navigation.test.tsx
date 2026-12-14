@@ -975,6 +975,36 @@ it("turns on full screen panes from a pane's maximize button, focused on that pa
   expect(fullScreen().getAttribute("aria-pressed")).toBe("false");
 });
 
+it("frames a maximized pane and restores nearest-edge preferences on exit", async () => {
+  localStorage.setItem(
+    "onirigiri-t3:workspace-preferences",
+    JSON.stringify({ maximizeOnePane: true }),
+  );
+  localStorage.setItem("onirigiri-t3:focus-camera", "if-needed");
+  localStorage.setItem("onirigiri-t3:focus-placement", "nearest");
+  localStorage.setItem("onirigiri-t3:focus-anchor", "start");
+  await render("right");
+  const toggle = async () => {
+    await act(() =>
+      Array.from(host.querySelectorAll("button"))
+        .find((item) => item.textContent === "Maximize right")!
+        .click(),
+    );
+    await act(() => vi.advanceTimersByTime(200));
+  };
+  await toggle();
+  expect(workspace().dataset.focusAnchor).toBe("center");
+  await toggle();
+  expect(workspace().dataset.focusAnchor).toBe("start");
+  await openRows();
+  for (const label of ["If needed", "Nearest edge"]) {
+    const choice = Array.from(host.querySelectorAll("button")).find(
+      (item) => item.textContent === label,
+    );
+    expect(choice?.getAttribute("aria-pressed")).toBe("true");
+  }
+});
+
 it("switches a maximized pane to full screen instead of cancelling both", async () => {
   localStorage.setItem(
     "onirigiri-t3:workspace-preferences",
