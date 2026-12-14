@@ -58,7 +58,26 @@ export const overviewZoomChoices = [
 export const fitCounts = [1, 2, 3, 4] as const;
 export type FitCount = (typeof fitCounts)[number];
 
+export const flyoutLabels = {
+  minimap: "Minimap",
+  grid: "Empty slots",
+  layout: "Strip / 2D",
+  shortcuts: "Keyboard shortcuts",
+  overview: "Overview",
+  directions: "Direction arrows",
+} as const;
+
+type FlyoutItem = keyof typeof flyoutLabels;
+export const defaultFlyout: readonly FlyoutItem[] = [
+  "minimap",
+  "grid",
+  "layout",
+  "overview",
+  "directions",
+];
+
 export interface WorkspacePreferences {
+  flyout?: readonly FlyoutItem[];
   fitWindow: boolean;
   fitAcross: FitCount;
   fitDown: FitCount;
@@ -120,7 +139,16 @@ function readPreferences(): WorkspacePreferences {
     const toolTabs = "toolTabs" in value ? value.toolTabs : null;
     const terminalBelow = "terminalBelow" in value ? value.terminalBelow : null;
     const keepRecentChats = "keepRecentChats" in value ? value.keepRecentChats : null;
+    const flyout = "flyout" in value ? value.flyout : null;
     return {
+      ...(Array.isArray(flyout)
+        ? {
+            flyout: flyout.filter(
+              (item): item is FlyoutItem =>
+                typeof item === "string" && Object.hasOwn(flyoutLabels, item),
+            ),
+          }
+        : {}),
       fitWindow: "fitWindow" in value && value.fitWindow === true,
       fitAcross:
         fitCounts.find((count) => "fitAcross" in value && count === value.fitAcross) ??

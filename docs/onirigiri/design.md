@@ -394,6 +394,10 @@ app keeps one routed thread.
   focused pane at or above that width. The existing stage measurement accounts for the sidebar and
   window resizing. Resizing never saves an alignment. The alignment selector shows the current
   automatic position alongside fixed Left and Center choices. Alt+C switches to the opposite fixed position.
+- Workspace settings → Flyout → Edit changes the saved button selection independently of
+  each action's state. Settings stays accessible directly when the selection is empty.
+  Overview and direction buttons are editable only when navigation is in the flyout.
+  The navigation bar and pane controls keep their own behavior.
 - Advanced settings overlay the right edge of the workspace without changing the stage size.
   The settings pane is a sibling of the hover controls and clips embedded browser surfaces.
   Switching layouts takes effect immediately. The parent retains the open state, hints, scroll

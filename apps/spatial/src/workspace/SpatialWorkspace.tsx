@@ -538,6 +538,7 @@ function SpatialWorkspaceView({
     phase: fullScreenPhase,
   } = useFullScreenTransition(preferences.maximizeAll, stageViewport.width > COMPACT_STAGE_WIDTH);
   const fullScreenBorderRef = useFullScreenBorder(fullScreenPhase, fullScreen, fullScreenRequested);
+  const navigationInFlyout = !preferences.navigationBar && !stageViewport.compact && !fullScreen;
   const animateFullScreen = stageViewport.width > COMPACT_STAGE_WIDTH;
   const growFullScreenBorder = useCallback(
     () => (animateFullScreen ? beginFullScreenGrow(fullScreenBorderRef.current) : () => {}),
@@ -2301,6 +2302,7 @@ function SpatialWorkspaceView({
         data-spatial-full-screen-transition={fullScreenPhase ?? undefined}
       >
         <WorkspaceToolbar
+          navigationInFlyout={navigationInFlyout}
           overview={overview}
           alignment={alignment}
           preferences={preferences}

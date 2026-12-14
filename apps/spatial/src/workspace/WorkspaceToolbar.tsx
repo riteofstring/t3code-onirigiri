@@ -1,5 +1,6 @@
 import type { OnirigiriShortcutBindings } from "@riteofstring/onirigiri";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { defaultFlyout } from "./useWorkspacePreferences";
 import { WorkspaceSettingsPane, type WorkspaceSettings } from "./WorkspaceSettingsPane";
 import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
 import { WorkspaceShortcutsDialog, workspaceShortcutList } from "./WorkspaceShortcutsDialog";
@@ -22,6 +23,11 @@ export function WorkspaceToolbar({
     advancedOpen,
     onAdvancedOpenChange,
   } = settings;
+  const flyout = preferences.flyout ?? defaultFlyout;
+  const navigation =
+    settings.navigationInFlyout && (flyout.includes("overview") || flyout.includes("directions"));
+  const hasFlyout =
+    navigation || flyout.some((item) => item !== "overview" && item !== "directions");
   const minimapKey = overview ? "overviewMinimap" : "showMinimap";
   const [open, setOpen] = useState(false);
   const mouseHoverRef = useRef(false);
@@ -69,7 +75,7 @@ export function WorkspaceToolbar({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !hasFlyout) return;
     const enter = (event: PointerEvent) => {
       cancelClose();
       mouseHoverRef.current = event.pointerType === "mouse";
@@ -113,13 +119,42 @@ export function WorkspaceToolbar({
       container.removeEventListener("keydown", keyDown);
       document.removeEventListener("pointerdown", dismiss, true);
     };
-  }, [cancelClose, close, open, scheduleClose]);
+  }, [cancelClose, close, open, scheduleClose, hasFlyout]);
 
   function closeSettings() {
     onAdvancedOpenChange(false);
     triggerRef.current?.focus({ preventScroll: true });
   }
 
+  const settingsButton = (
+    <Button
+      ref={hasFlyout ? advancedRef : triggerRef}
+      size={hasFlyout ? "icon-xs" : "icon"}
+      aria-label={hasFlyout ? "Advanced workspace controls" : "Workspace settings"}
+      aria-controls={advancedOpen ? settingsId : undefined}
+      aria-expanded={advancedOpen}
+      tooltip={advancedOpen ? "Close workspace settings" : "Workspace settings"}
+      onClick={() => {
+        close();
+        if (advancedOpen) {
+          closeSettings();
+          return;
+        }
+        onAdvancedOpenChange(true);
+      }}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <path d="M2 4h12M2 8h12M2 12h12" />
+        <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
+      </svg>
+    </Button>
+  );
   return (
     <>
       <div
@@ -128,137 +163,158 @@ export function WorkspaceToolbar({
         data-spatial-workspace-controls=""
       >
         <div className="spatial-workspace-controls__surface" data-expanded={open}>
-          <div
-            id={panelId}
-            className="spatial-workspace-controls__reveal"
-            data-expanded={open}
-            aria-hidden={!open}
-            inert={!open}
-          >
-            <div className="spatial-workspace-controls__actions">
+          {hasFlyout ? (
+            <>
+              <div
+                id={panelId}
+                className="spatial-workspace-controls__reveal"
+                data-expanded={open}
+                aria-hidden={!open}
+                inert={!open}
+              >
+                <div className="spatial-workspace-controls__actions">
+                  {settingsButton}
+                  {flyout.includes("minimap") && (
+                    <Button
+                      aria-label="Minimap"
+                      aria-pressed={preferences[minimapKey]}
+                      tooltip={preferences[minimapKey] ? "Hide minimap" : "Show minimap"}
+                      onClick={() =>
+                        onPreferencesChange({ [minimapKey]: !preferences[minimapKey] })
+                      }
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      >
+                        <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+                        <rect x="8" y="8" width="4.5" height="3.5" rx="0.5" />
+                      </svg>
+                    </Button>
+                  )}
+                  {flyout.includes("grid") && (
+                    <Button
+                      aria-label={preferences.showGrid ? "Hide grid" : "Show grid"}
+                      aria-pressed={preferences.showGrid}
+                      tooltip={
+                        preferences.showGrid
+                          ? "Hide the empty pane slots"
+                          : "Show the empty pane slots around your panes"
+                      }
+                      onClick={() => onPreferencesChange({ showGrid: !preferences.showGrid })}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeDasharray="2 1.5"
+                      >
+                        <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" />
+                        <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" />
+                        <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" />
+                        <rect x="9" y="9" width="5.5" height="5.5" rx="1" />
+                      </svg>
+                    </Button>
+                  )}
+                  {flyout.includes("layout") && (
+                    <Button
+                      aria-label={strip ? "Switch to 2D layout" : "Switch to strip layout"}
+                      tooltip={
+                        strip
+                          ? "Show rows and columns with the same organization"
+                          : "Show one row with the same organization"
+                      }
+                      onClick={onToggleStrip}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      >
+                        {strip ? (
+                          <>
+                            <rect x="1.5" y="2" width="7" height="4.5" rx="1" />
+                            <rect x="11" y="2" width="3.5" height="4.5" rx="1" />
+                            <rect x="1.5" y="9.5" width="3.5" height="4.5" rx="1" />
+                            <rect x="7.5" y="9.5" width="7" height="4.5" rx="1" />
+                          </>
+                        ) : (
+                          <>
+                            <rect x="1" y="4.5" width="3" height="7" rx="1" />
+                            <rect x="6.5" y="4.5" width="3" height="7" rx="1" />
+                            <rect x="12" y="4.5" width="3" height="7" rx="1" />
+                          </>
+                        )}
+                      </svg>
+                    </Button>
+                  )}
+                  {flyout.includes("shortcuts") && (
+                    <Button
+                      aria-label="Show keyboard shortcuts"
+                      tooltip="Keyboard shortcuts"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        close();
+                        triggerRef.current?.focus();
+                        setShortcutsOpen(true);
+                      }}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                      >
+                        <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
+                        <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" />
+                      </svg>
+                    </Button>
+                  )}
+                  <div
+                    ref={controlsRef}
+                    hidden={settings.navigationInFlyout && !navigation}
+                    data-flyout-overview={flyout.includes("overview")}
+                    data-flyout-directions={flyout.includes("directions")}
+                  />
+                </div>
+              </div>
               <Button
-                ref={advancedRef}
-                aria-label="Advanced workspace controls"
-                aria-controls={advancedOpen ? settingsId : undefined}
-                aria-expanded={advancedOpen}
-                tooltip={advancedOpen ? "Close workspace settings" : "Workspace settings"}
-                onClick={() => {
-                  close();
-                  if (advancedOpen) {
-                    closeSettings();
+                ref={triggerRef}
+                size="icon"
+                aria-label="Workspace controls"
+                aria-controls={panelId}
+                aria-expanded={open}
+                tooltip="Workspace controls"
+                onClick={(event) => {
+                  if (event.detail > 0 && mouseHoverRef.current) {
+                    setOpen(true);
                     return;
                   }
-                  onAdvancedOpenChange(true);
+                  if (open) close();
+                  else {
+                    focusOnOpenRef.current = event.detail === 0;
+                    setOpen(true);
+                  }
                 }}
               >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                >
-                  <path d="M2 4h12M2 8h12M2 12h12" />
-                  <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
-                </svg>
+                <OnirigiriMark />
               </Button>
-              <Button
-                aria-label="Minimap"
-                aria-pressed={preferences[minimapKey]}
-                tooltip={preferences[minimapKey] ? "Hide minimap" : "Show minimap"}
-                onClick={() => onPreferencesChange({ [minimapKey]: !preferences[minimapKey] })}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                >
-                  <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-                  <rect x="8" y="8" width="4.5" height="3.5" rx="0.5" />
-                </svg>
-              </Button>
-              <Button
-                aria-label={preferences.showGrid ? "Hide grid" : "Show grid"}
-                aria-pressed={preferences.showGrid}
-                tooltip={
-                  preferences.showGrid
-                    ? "Hide the empty pane slots"
-                    : "Show the empty pane slots around your panes"
-                }
-                onClick={() => onPreferencesChange({ showGrid: !preferences.showGrid })}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeDasharray="2 1.5"
-                >
-                  <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" />
-                  <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" />
-                  <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" />
-                  <rect x="9" y="9" width="5.5" height="5.5" rx="1" />
-                </svg>
-              </Button>
-              <Button
-                aria-label={strip ? "Switch to 2D layout" : "Switch to strip layout"}
-                tooltip={
-                  strip
-                    ? "Show rows and columns with the same organization"
-                    : "Show one row with the same organization"
-                }
-                onClick={onToggleStrip}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                >
-                  {strip ? (
-                    <>
-                      <rect x="1.5" y="2" width="7" height="4.5" rx="1" />
-                      <rect x="11" y="2" width="3.5" height="4.5" rx="1" />
-                      <rect x="1.5" y="9.5" width="3.5" height="4.5" rx="1" />
-                      <rect x="7.5" y="9.5" width="7" height="4.5" rx="1" />
-                    </>
-                  ) : (
-                    <>
-                      <rect x="1" y="4.5" width="3" height="7" rx="1" />
-                      <rect x="6.5" y="4.5" width="3" height="7" rx="1" />
-                      <rect x="12" y="4.5" width="3" height="7" rx="1" />
-                    </>
-                  )}
-                </svg>
-              </Button>
-              <div ref={controlsRef} />
-            </div>
-          </div>
-          <Button
-            ref={triggerRef}
-            size="icon"
-            aria-label="Workspace controls"
-            aria-controls={panelId}
-            aria-expanded={open}
-            tooltip="Workspace controls"
-            onClick={(event) => {
-              if (event.detail > 0 && mouseHoverRef.current) {
-                setOpen(true);
-                return;
-              }
-              if (open) close();
-              else {
-                focusOnOpenRef.current = event.detail === 0;
-                setOpen(true);
-              }
-            }}
-          >
-            <OnirigiriMark />
-          </Button>
+            </>
+          ) : (
+            <>
+              {settingsButton}
+              {settings.navigationInFlyout && <div ref={controlsRef} hidden />}
+            </>
+          )}
         </div>
       </div>
       {advancedOpen && (

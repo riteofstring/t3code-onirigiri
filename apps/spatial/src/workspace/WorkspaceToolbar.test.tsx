@@ -28,6 +28,7 @@ function Workspace({ overview = false }: { overview?: boolean }) {
         key={layout.layoutMode}
         {...layout}
         alignment={alignment}
+        navigationInFlyout={!preferences.navigationBar}
         controlsRef={setControls}
         shortcuts={{}}
         preferences={preferences}
@@ -862,4 +863,70 @@ it("fits a chosen grid, keeps Strip one row, and remembers manual sizes", async 
   await click("2D");
   await click("Manual");
   expect(settings()).toMatchObject({ fitWindow: false, rowHeight: "viewport", columnWidth: 840 });
+});
+
+function flyoutChoice(name: string) {
+  const label = [...host.querySelectorAll("fieldset[aria-label='Flyout buttons'] label")].find(
+    (item) => item.textContent === name,
+  );
+  return label?.querySelector("input");
+}
+
+async function toggleFlyoutChoice(name: string) {
+  const choice = flyoutChoice(name);
+  if (!choice) throw new Error("Missing flyout choice " + name);
+  await act(() => choice.click());
+}
+
+it("edits the flyout explicitly, remembers a settings-only button and can add actions back", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  expect(flyoutChoice("Minimap")).toBeUndefined();
+  await click("Edit flyout");
+  expect(flyoutChoice("Overview")).toBeUndefined();
+  for (const item of ["Minimap", "Empty slots", "Strip / 2D"]) await toggleFlyoutChoice(item);
+  expect(settings().showMinimap).toBe(true);
+  expect(settings().showGrid).toBe(false);
+  await click("Done editing flyout");
+  expect(flyoutChoice("Minimap")).toBeUndefined();
+  await click("Close");
+  expect(document.activeElement).toBe(button("Workspace settings"));
+  await act(() => root.render(<Workspace key="reload" />));
+  await pointer("pointerenter");
+  expect(host.querySelector(".spatial-workspace-controls__reveal")).toBeNull();
+  expect(host.querySelectorAll("[data-spatial-workspace-controls] button")).toHaveLength(1);
+  await click("Workspace settings");
+  await click("Edit flyout");
+  await toggleFlyoutChoice("Keyboard shortcuts");
+  await toggleFlyoutChoice("Minimap");
+  await key(flyoutChoice("Minimap")!, "Escape");
+  expect(document.activeElement).toBe(button("Edit flyout"));
+  expect(flyoutChoice("Minimap")).toBeUndefined();
+  await click("Close");
+  expect(document.activeElement).toBe(button("Workspace controls"));
+  await click("Workspace controls");
+  expect(button("Show keyboard shortcuts")).toBeTruthy();
+  expect(host.querySelector('[aria-label="Show grid"]')).toBeNull();
+  await click("Minimap");
+  expect(settings().showMinimap).toBe(false);
+});
+
+it("lets navigation actions be removed when the bar is in the flyout", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("Navigation bar");
+  await click("Edit flyout");
+  for (const item of ["Overview", "Direction arrows", "Minimap", "Empty slots", "Strip / 2D"])
+    await toggleFlyoutChoice(item);
+  await click("Close");
+  expect(settings().flyout).toEqual([]);
+  expect(button("Workspace settings")).toBeTruthy();
+  await click("Workspace settings");
+  expect(flyoutChoice("Overview")).toBeUndefined();
+  await click("Edit flyout");
+  await toggleFlyoutChoice("Overview");
+  await click("Done editing flyout");
+  await click("Close");
+  await click("Workspace controls");
+  expect(button("Overview").closest("[data-spatial-workspace-controls]")).toBeTruthy();
 });

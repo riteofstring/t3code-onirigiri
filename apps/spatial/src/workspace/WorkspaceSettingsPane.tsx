@@ -7,6 +7,8 @@ import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group
 
 import {
   AUTO_CENTER_WIDTH,
+  defaultFlyout,
+  flyoutLabels,
   fitCounts,
   DEFAULT_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
@@ -20,6 +22,7 @@ import {
 export interface WorkspaceSettings extends ReturnType<typeof useLayoutModePreference> {
   alignment: ReturnType<typeof useFocusAnchorPreference>;
   preferences: WorkspacePreferences;
+  navigationInFlyout: boolean;
   focusedRowHeight: number | null;
   maxRowHeight: number | null;
   maxColumnWidth: number | null;
@@ -269,6 +272,7 @@ function Choice({
 export function WorkspaceSettingsPane({
   alignment,
   preferences,
+  navigationInFlyout,
   focusedRowHeight,
   maxRowHeight,
   maxColumnWidth,
@@ -289,6 +293,9 @@ export function WorkspaceSettingsPane({
   onClose: () => void;
   onShortcuts: () => void;
 }) {
+  const [editingFlyout, setEditingFlyout] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const flyout = preferences.flyout ?? defaultFlyout;
   const bodyRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -310,6 +317,9 @@ export function WorkspaceSettingsPane({
       };
     };
   }, [settingsViewRef]);
+  useLayoutEffect(() => {
+    if (editingFlyout) editRef.current?.closest("section")?.scrollIntoView?.({ block: "nearest" });
+  }, [editingFlyout]);
   const height = focusedRowHeight ?? preferences.rowHeight;
   const capped =
     !strip && preferences.maxRowHeight > 0 && maxRowHeight === preferences.maxRowHeight;
@@ -324,7 +334,10 @@ export function WorkspaceSettingsPane({
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing)
           return;
         event.preventDefault();
-        onClose();
+        if (editingFlyout) {
+          setEditingFlyout(false);
+          editRef.current?.focus();
+        } else onClose();
       }}
     >
       <header className="spatial-settings-header">
@@ -548,6 +561,47 @@ export function WorkspaceSettingsPane({
             showHints={showHints}
             onShortcuts={onShortcuts}
           />
+        </section>
+        <section className="spatial-settings-layout">
+          <div className="flex items-center justify-between">
+            <h3>Flyout</h3>
+            <Button
+              ref={editRef}
+              size="sm"
+              variant="outline"
+              aria-expanded={editingFlyout}
+              aria-label={editingFlyout ? "Done editing flyout" : "Edit flyout"}
+              onClick={() => setEditingFlyout(!editingFlyout)}
+            >
+              {editingFlyout ? "Done" : "Edit"}
+            </Button>
+          </div>
+          {editingFlyout && (
+            <fieldset className="spatial-flyout-items" aria-label="Flyout buttons">
+              {Object.entries(flyoutLabels).map(([key, label]) => {
+                const item = key as keyof typeof flyoutLabels;
+                if (!navigationInFlyout && (item === "overview" || item === "directions"))
+                  return null;
+                return (
+                  <label key={item}>
+                    <input
+                      type="checkbox"
+                      checked={flyout.includes(item)}
+                      onChange={(event) =>
+                        update({
+                          flyout: event.target.checked
+                            ? [...flyout, item]
+                            : flyout.filter((value) => value !== item),
+                        })
+                      }
+                    />
+                    {label}
+                  </label>
+                );
+              })}
+              <small>Leave all unchecked for a single Settings button.</small>
+            </fieldset>
+          )}
         </section>
       </div>
     </aside>

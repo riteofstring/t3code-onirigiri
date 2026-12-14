@@ -348,6 +348,13 @@
   padding-inline: 3px;
 }
 
+[data-flyout-overview="false"]
+  [data-onirigiri-slot="control-wrap"]:has([data-onirigiri-control="overview"]),
+[data-flyout-directions="false"]
+  [data-onirigiri-slot="control-wrap"]:has([data-onirigiri-control^="move-"]) {
+  display: none;
+}
+
 .spatial-workspace-controls__actions button:focus-visible {
   outline-offset: -2px;
 }
@@ -714,6 +721,29 @@
   font-weight: 700;
   line-height: 20px;
   letter-spacing: -0.01em;
+}
+.spatial-flyout-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(166px, 1fr));
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.spatial-flyout-items label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  cursor: pointer;
+}
+.spatial-flyout-items input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.spatial-flyout-items small {
+  grid-column: 1 / -1;
+  color: var(--settings-secondary);
+  font-size: 12px;
 }
 .spatial-settings-body[data-hints="false"]
   :is(.spatial-settings-layout > small, .spatial-alignment small) {
