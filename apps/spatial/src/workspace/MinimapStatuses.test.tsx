@@ -67,7 +67,7 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
     expect(map.querySelector("[data-status]")?.getAttribute("transform")).toBe(
       "translate(110 150) scale(10)",
     );
-    expect(overlay()?.textContent).toBe("Approval needed");
+    expect(overlay()?.textContent).toBe("Approval");
     expect(overlay()?.style.left).toBe("170px");
     expect(overlay()?.style.top).toBe("140px");
     overview = false;

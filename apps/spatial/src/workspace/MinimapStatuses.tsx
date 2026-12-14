@@ -37,6 +37,11 @@ const badges = {
 
 type Status = keyof typeof badges;
 const priority = Object.keys(badges);
+const overviewNames: Partial<Record<Status, string>> = {
+  input: "Needs input",
+  approval: "Approval",
+  done: "Done",
+};
 
 function trackMarkers(map: SVGSVGElement, layer: SVGGElement) {
   const layout = () => {
@@ -266,16 +271,53 @@ function OverviewStatuses({
   return createPortal(
     <div ref={overlay} className="spatial-overview-statuses">
       {Array.from(statuses, ([id, status]) => (
-        <span key={id} data-pane-id={id} data-status={status}>
-          <svg viewBox="-8 -8 16 16" aria-hidden="true">
-            <StatusIcon status={status} />
-          </svg>
-          <span>
-            {status === "input" ? "Needs input" : status === "done" ? "Done" : badges[status][0]}
-          </span>
+        <span
+          key={id}
+          data-pane-id={id}
+          data-status={status}
+          style={{ "--status-color": badges[status][1] } as React.CSSProperties}
+        >
+          <OverviewIcon status={status} />
+          <span>{overviewNames[status] ?? badges[status][0]}</span>
         </span>
       ))}
     </div>,
     stage,
+  );
+}
+
+function OverviewIcon({ status }: { status: Status }) {
+  const question = <path d="M10 9a2 2 0 1 1 3 1.73Q12 11.3 12 13M12 16h.01" />;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    >
+      {status === "input" ? (
+        <>
+          <path d="M5 19 2 22l1.6-6A10 10 0 1 1 8 21Z" />
+          {question}
+        </>
+      ) : status === "approval" ? (
+        <>
+          <path d="M12 2Q8 5 4 5v6q0 7 8 11 8-4 8-11V5q-4 0-8-3Z" />
+          {question}
+        </>
+      ) : status === "working" || status === "preparing" || status === "waiting" ? (
+        <>
+          <circle cx="12" cy="12" r="10" strokeDasharray="3 3.28" />
+          {status === "waiting" && <circle cx="12" cy="12" r="1.5" fill="currentColor" />}
+        </>
+      ) : (
+        <g transform="translate(12 12) scale(1.5)">
+          <StatusIcon status={status} />
+        </g>
+      )}
+    </svg>
   );
 }

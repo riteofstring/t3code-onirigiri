@@ -1089,10 +1089,11 @@
   font-size: 12px;
   line-height: 18px;
   font-weight: 550;
-  box-shadow: 0 2px 12px #0003;
+  box-shadow: 0 1px 5px #0002;
 }
 
 .spatial-overview-statuses svg {
+  color: color-mix(in oklch, var(--status-color) 68%, var(--foreground));
   width: 18px;
   height: 18px;
   flex: none;
@@ -1118,4 +1119,40 @@
   > :last-child {
   position: absolute;
   top: var(--status-gap);
+}
+
+.spatial-workspace [data-presentation-mode="overview"] .onirigiri-workspace__grid-cursor {
+  border: 3px solid color-mix(in oklch, var(--foreground) 76%, var(--background));
+}
+.spatial-group-labels[data-axis="rows"][data-narrow="false"] {
+  width: 116px;
+  background: var(--spatial-stage);
+}
+.spatial-group-labels[data-axis="rows"][data-narrow="false"] .spatial-group-label {
+  right: 6px;
+}
+.spatial-group-labels[data-axis="rows"][data-narrow="false"] .spatial-group-label > span {
+  max-width: 100%;
+}
+.spatial-overview-statuses
+  > span[data-status]:is(
+    [data-status="input"],
+    [data-status="failed"],
+    [data-status="approval"],
+    [data-status="limited"],
+    [data-status="request"]
+  ) {
+  background: color-mix(in oklch, var(--status-color) 13%, var(--background));
+  border-color: color-mix(in oklch, var(--status-color) 60%, var(--background));
+  font-weight: 650;
+}
+.spatial-workspace [data-overview-title] > :last-child > :last-child {
+  font-size: max(18px, calc(var(--status-gap, 0px) * 0.47));
+}
+.spatial-workspace [data-overview-title] > :last-child > :not(:last-child) {
+  font-size: max(12px, calc(var(--status-gap, 0px) * 0.39));
+}
+.spatial-workspace [data-overview-title] > :last-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
