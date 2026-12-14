@@ -133,6 +133,7 @@ import {
 } from "./useWorkspacePanes";
 import { DraftPane } from "./DraftPane";
 import { GroupLabels } from "./GroupLabels";
+import { watchMinimapComposer } from "./minimapComposer";
 import { PaneStatuses } from "./MinimapStatuses";
 import { EmptySpotGrid, useEmptySpots, type EmptySpot } from "./EmptySpotPanes";
 
@@ -2204,6 +2205,17 @@ function SpatialWorkspaceView({
   );
 
   const [stageElement, setStageElement] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (
+      active &&
+      stageElement &&
+      initialPanes &&
+      (alwaysLive || lifecycle) &&
+      showMinimap &&
+      !overview
+    )
+      return watchMinimapComposer(stageElement);
+  }, [active, stageElement, initialPanes, alwaysLive, lifecycle, showMinimap, overview]);
   const attachStage = useCallback(
     (element: HTMLDivElement | null) => {
       stageRef(element);

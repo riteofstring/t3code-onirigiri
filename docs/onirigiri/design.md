@@ -112,6 +112,8 @@ This page records constraints that span files and are easy to break without noti
   target cell was occupied. Moving between splits within a group still uses the engine.
 - Normal view and overview remember minimap visibility separately. The toolbar toggles the
   current view. Both views share the map position and size. Overview starts with the map off.
+  In normal view the map stays in its chosen corner. It hides only while a focused chat
+  composer overlaps it, keeping the editor and send button accessible as the draft grows.
 - Minimap icons follow sidebar chat status and read markers. A tab stack displays one icon,
   prioritizing errors and requests over unread completions and ongoing work. The overlay uses
   the existing minimap cells, leaving focus, dragging and resizing to the workspace.

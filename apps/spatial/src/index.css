@@ -1189,13 +1189,6 @@
 }
 
 .spatial-workspace
-  .onirigiri-workspace:not([data-presentation-mode="overview"])
-  [data-onirigiri-slot="minimap"][data-corner^="bottom"] {
-  bottom: min(150px, 25%);
-  max-height: calc(75% - var(--onirigiri-minimap-inset));
-}
-
-.spatial-workspace
   [data-presentation-mode="overview"]
   [data-onirigiri-slot="pane"]:not([data-focused="true"]) {
   outline: 3px solid color-mix(in srgb, var(--foreground) 25%, transparent);
