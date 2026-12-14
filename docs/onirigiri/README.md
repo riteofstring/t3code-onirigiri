@@ -83,7 +83,7 @@ organization choice. Each combination has its own saved layout.
   positions intact.
 - **Sidebar groups** follows the sidebar in either view. In 2D, moving a pane between groups
   updates its sidebar group. Moving past the last group creates an Ungrouped row if needed.
-  In Strip, panes follow sidebar order and moving them leaves group membership alone.
+  In Strip, panes follow sidebar order. Choose Freeform to reorder them independently.
 
 Every chat keeps its working folder. In 2D, **Sidebar groups** starts with one row per group. Choose **Columns** to move left and right between groups
 and up and down within a group. Ungrouped chats come last. If you only see one group, check

@@ -99,7 +99,7 @@ function LayoutChoices({
       <small role="status">
         {grouped
           ? strip
-            ? "Panes follow sidebar order. Moving them leaves groups unchanged."
+            ? "Panes follow sidebar order. Choose Freeform to reorder them."
             : `Moving between ${gridMode === "group-columns" ? "columns" : "rows"} updates sidebar groups. Working folders stay the same.`
           : strip
             ? "Arrange panes in one row independently of the sidebar."

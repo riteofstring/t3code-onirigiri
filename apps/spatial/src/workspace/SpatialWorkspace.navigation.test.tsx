@@ -357,6 +357,7 @@ afterEach(async () => {
 });
 
 it("aligns the focused pane to the workspace width until a manual shortcut overrides it", async () => {
+  localStorage.setItem("onirigiri-t3:focus-placement", "nearest");
   setViewport(1599, 900);
   await render();
   const stage = workspace();
@@ -373,6 +374,7 @@ it("aligns the focused pane to the workspace width until a manual shortcut overr
   await key("c");
   expect(stage.dataset.focusAnchor).toBe("center");
   expect(localStorage.getItem("onirigiri-t3:focus-anchor")).toBe("center");
+  expect(localStorage.getItem("onirigiri-t3:focus-placement")).toBe("anchor");
   setViewport(1920, 1080);
   await render();
   setViewport(1366, 768);

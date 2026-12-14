@@ -525,6 +525,17 @@ function SpatialWorkspaceView({
   });
   const alignment = useFocusAnchorPreference(stageViewport.width);
   const { focusAnchor, changeMode: changeFocusMode } = alignment;
+  const previousPlacement = useRef(alignment.focusPlacement);
+  useEffect(() => {
+    const changed = previousPlacement.current !== alignment.focusPlacement;
+    previousPlacement.current = alignment.focusPlacement;
+    if (!changed || alignment.focusCamera !== "always") return;
+    const workspace = workspaceRef.current;
+    const state = workspace?.getSnapshot();
+    if (state?.presentationMode === "normal" && state.focusedPaneId) {
+      workspace?.focusPane(state.focusedPaneId);
+    }
+  }, [alignment.focusCamera, alignment.focusPlacement]);
   const readPictureStatus = useCallback(
     () => ({ ...pictureStatus(), ...lifecycle?.status() }),
     [lifecycle, pictureStatus],
