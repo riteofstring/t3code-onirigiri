@@ -3,10 +3,9 @@
 `apps/spatial` runs T3's own router and app shell and replaces only the chat area with an Onirigiri
 workspace of thread panes and the tool panes users add beside them. The standalone sibling repository
 `onirigiri-t3-adapter` owns `@riteofstring/onirigiri-t3` and its pure row reconciliation; its README
-states those rules. The adapter keeps saved row order. `useWorkspacePanes` then applies the order in
-the Projects menu. Restoring or updating a workspace sorts whole project rows into the occupied row
-positions. Gaps, widths, splits and the order inside each row stay intact. Mixed rows and projects
-manually spread across multiple rows keep their positions. The spatial package compiles the adapter
+states those rules. The adapter reconciles membership. The spatial app selects either one
+independent collection or lanes based on T3 thread groups. Project identity determines where a chat
+runs and never changes when a pane moves. The spatial package compiles the adapter
 source directly into the application bundle. T3 owns selectors, persistence, routes and pane lifecycle.
 This page records constraints that span files and are easy to break without noticing.
 
@@ -114,17 +113,18 @@ This page records constraints that span files and are easy to break without noti
 - The workspace draws one group name per visible row or column, including Ungrouped.
   Labels use the same settled pane measurements as the empty grid cells. The world transform
   moves them with the panes, and the inverse scale keeps the text readable in overview.
-- Strip flattens project or group rows after placing tabs and tools. Both group directions share
+- Strip flattens Freeform or group rows after placing tabs and tools. Both group directions share
   one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
   Horizontal navigation and pane moves in a strip do not change conversation groups.
   Docking a chat beside another pane updates its sidebar group only in a linked grid.
   A pending split waits for the destination membership. A rejected move leaves the detached
   chat in its original group. In Columns, detaching stays within the group, and horizontal
   pulls are disabled to keep neighboring groups in their columns.
-- Freeform starts with a compact grid in activity order across projects. It preserves manual positions without applying
-  project order or group alignment. Project names remain visible as pane subtitles. Switching to
-  Strip from Freeform uses the ordinary project strip and keeps the Freeform grid saved separately.
-- The project and group strips each keep a separate saved layout from the grids. Switching
+- The two view choices are 2D and Strip. Each supports Freeform and Sidebar groups.
+  Freeform starts in activity order across projects, in a compact grid or a single row.
+  New arrivals use vacant cells so existing positions survive even when the seed order changes.
+  Project names remain visible as pane subtitles. Only 2D group moves change sidebar membership.
+- The two strips each keep a separate saved layout from the grids. Switching
   layouts remounts the workspace. A valid
   `?layout=` link selects the initial layout even when the browser remembers another mode. The
   workspace removes the parameter after applying it so a reload honors later manual choices.

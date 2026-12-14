@@ -1,6 +1,6 @@
 import type { OnirigiriShortcutBindings } from "@riteofstring/onirigiri";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { gridLabel, WorkspaceSettingsPane, type WorkspaceSettings } from "./WorkspaceSettingsPane";
+import { WorkspaceSettingsPane, type WorkspaceSettings } from "./WorkspaceSettingsPane";
 import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
 import { WorkspaceShortcutsDialog, workspaceShortcutList } from "./WorkspaceShortcutsDialog";
 
@@ -230,8 +230,8 @@ export function WorkspaceToolbar({
                 aria-label={strip ? "Switch to 2D layout" : "Switch to strip layout"}
                 tooltip={
                   strip
-                    ? `Return to the ${gridLabel(settings.gridMode)} grid`
-                    : "Show one row without changing sidebar groups"
+                    ? "Show rows and columns with the same organization"
+                    : "Show one row with the same organization"
                 }
                 onClick={onToggleStrip}
               >

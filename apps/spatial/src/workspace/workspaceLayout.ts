@@ -11,7 +11,7 @@ export function isStripMode(mode: string | null): mode is "strip" | "group-strip
   return mode === "strip" || mode === "group-strip";
 }
 
-export function isGroupGrid(mode: string | null) {
+export function isGroupGrid(mode: string | null): mode is "group-rows" | "group-columns" {
   return mode === "group-rows" || mode === "group-columns";
 }
 
@@ -113,38 +113,6 @@ function columnsByRow(columns: WorkspaceColumn[]) {
   return rows;
 }
 
-function orderProjectRows(fresh: OnirigiriLayout, columns: WorkspaceColumn[]) {
-  const rowByPane = new Map(
-    fresh.columns.flatMap((column) =>
-      column.cells.map((cell) => [cell.paneId, column.planeIndex] as const),
-    ),
-  );
-  const occupied = columnsByRow(columns);
-  const savedRows = new Map<number, number | null>();
-  const mixed = new Set<number>();
-  for (const [index, row] of occupied) {
-    let first: number | undefined;
-    for (const column of row) {
-      for (const cell of column.cells) {
-        if (cell.paneId === null) continue;
-        const rank = rowByPane.get(cell.paneId)!;
-        first ??= rank;
-        if (first !== rank) mixed.add(index);
-        const previous = savedRows.get(rank);
-        savedRows.set(rank, previous === undefined || previous === index ? index : null);
-      }
-    }
-  }
-  const rows = [...savedRows].flatMap(([rank, index]) =>
-    index === null || mixed.has(index) ? [] : [{ rank, index, row: occupied.get(index)! }],
-  );
-  const slots = rows.map(({ index }) => index).sort((a, b) => a - b);
-  rows.sort((a, b) => a.rank - b.rank);
-  rows.forEach(({ row }, i) => {
-    for (const column of row) column.planeIndex = slots[i]!;
-  });
-}
-
 function alignGroupRows(fresh: OnirigiriLayout, current: OnirigiriLayout, rowGap: number) {
   const destinations = new Map(
     fresh.columns.flatMap((column) =>
@@ -209,7 +177,7 @@ export function reconcilePaneLayout(
   current: OnirigiriLayout,
   focusedPaneId?: string | null,
   rowGap = 0,
-  mode: WorkspaceLayoutMode = "rows",
+  mode: WorkspaceLayoutMode = "freeform",
 ): OnirigiriLayout {
   if (mode === "group-columns") {
     return transpose(
@@ -242,9 +210,11 @@ export function reconcilePaneLayout(
   for (const source of fresh.columns) {
     if (source.cells.every((cell) => cell.paneId === null || ownerByPane.has(cell.paneId)))
       continue;
-    const neighbors = fresh.columns
-      .filter((column) => column.planeIndex === source.planeIndex)
-      .toSorted((a, b) => slot(a) - slot(b));
+    const neighbors = usesSidebarGroups(mode)
+      ? fresh.columns
+          .filter((column) => column.planeIndex === source.planeIndex)
+          .toSorted((a, b) => slot(a) - slot(b))
+      : [];
     const at = neighbors.indexOf(source);
     const before = neighbors.slice(0, at).toReversed();
     const after = neighbors.slice(at + 1);
@@ -259,19 +229,19 @@ export function reconcilePaneLayout(
         .map((item) => ownerByPane.get(item.paneId))
         .find(Boolean);
       const anchor = previous ?? next;
-      let planeIndex = anchor?.planeIndex ?? source.planeIndex;
-      if (
-        mode === "rows" &&
-        !anchor &&
-        columns.some((column) => column.planeIndex === planeIndex)
-      ) {
-        planeIndex = Math.max(...columns.map((column) => column.planeIndex)) + 1;
-      }
-      const slotIndex = anchor ? slot(anchor) + (previous ? 1 : 0) : slot(source);
-      for (const column of columns) {
-        if (column.planeIndex === planeIndex && slot(column) >= slotIndex) {
-          column.slotIndex = slot(column) + 1;
+      const planeIndex = anchor?.planeIndex ?? source.planeIndex;
+      let slotIndex = anchor ? slot(anchor) + (previous ? 1 : 0) : slot(source);
+      if (anchor) {
+        for (const column of columns) {
+          if (column.planeIndex === planeIndex && slot(column) >= slotIndex) {
+            column.slotIndex = slot(column) + 1;
+          }
         }
+      } else {
+        const occupied = new Set(
+          columns.filter((column) => column.planeIndex === planeIndex).map(slot),
+        );
+        while (occupied.has(slotIndex)) slotIndex++;
       }
       let columnId = `spatial:${cell.paneId}`;
       for (let suffix = 1; columnIds.has(columnId); suffix += 1)
@@ -295,7 +265,6 @@ export function reconcilePaneLayout(
       ownerByPane.set(cell.paneId, added);
     }
   }
-  if (mode === "rows") orderProjectRows(fresh, columns);
   const ordered = columns.toSorted(columnOrder);
   const selectedId =
     focusedPaneId ??

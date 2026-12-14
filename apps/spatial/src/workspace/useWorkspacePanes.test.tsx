@@ -65,19 +65,11 @@ const data = vi.hoisted(() => ({
     },
   ],
   projects: ["p1", "p2"].map((id) => ({ environmentId: "e", id, title: id })),
-  groups: ["p1", "p2"].map((projectId) => ({
-    projectKey: projectId,
-    displayName: projectId,
-    memberProjectRefs: [{ environmentId: "e", projectId }],
-  })),
 }));
 vi.mock("@t3tools/web/src/state/entities", () => ({
   useAllEnvironmentShellsBootstrapped: () => data.bootstrapped,
   useProjects: () => data.projects,
   useQuietThreadShells: () => data.threads,
-}));
-vi.mock("@t3tools/web/src/hooks/useSidebarProjectGroups", () => ({
-  useSidebarProjectGroups: () => data.groups,
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => ({ isReady: data.catalogReady }) }));
 vi.mock("@t3tools/web/src/connection/catalog", () => ({
@@ -137,10 +129,10 @@ beforeEach(() => {
 
 it("waits for the environment catalog before providing an initial pane layout", async () => {
   data.catalogReady = false;
-  await render("rows");
+  await render("freeform");
   expect(panes).toBeNull();
   data.catalogReady = true;
-  await render("rows");
+  await render("freeform");
   expect(positions()).toEqual([
     [id("one"), 0, 0],
     [id("two"), 0, 1],
@@ -156,7 +148,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it.each(["strip", "rows"] as const)(
+it.each(["strip", "freeform"] as const)(
   "adds beside the requested chat and dismisses only that chat in %s",
   async (mode) => {
     await render(mode);
@@ -188,15 +180,15 @@ it.each(["strip", "rows"] as const)(
       [id("one"), 0, 0],
       [id("two"), 0, 1],
       [second, 0, 2],
-      [first, 0, 3],
-      [id("three"), mode === "strip" ? 0 : 1, mode === "strip" ? 4 : 0],
+      [first, mode === "strip" ? 0 : 1, mode === "strip" ? 3 : 0],
+      [id("three"), mode === "strip" ? 0 : 1, mode === "strip" ? 4 : 1],
     ]);
     await render(mode, new Set([id("two")]));
     expect(positions()).toEqual([
       [id("one"), 0, 0],
       [second, 0, 1],
-      [first, 0, 2],
-      [id("three"), mode === "strip" ? 0 : 1, mode === "strip" ? 3 : 0],
+      [first, mode === "strip" ? 0 : 1, mode === "strip" ? 2 : 0],
+      [id("three"), mode === "strip" ? 0 : 1, mode === "strip" ? 3 : 1],
     ]);
     expect(panes!.find((pane) => pane.paneId === first)?.data).toBe(terminal);
     expect(tools.toolPanes.find((pane) => pane.paneId === first)).toBe(terminal);
@@ -227,7 +219,7 @@ it("waits for local primary discovery even when the persisted catalog is already
   expect(panes?.map((pane) => pane.paneId)).toEqual([id("one"), id("two"), id("three")]);
 });
 
-it.each(["strip", "rows"] as const)(
+it.each(["strip", "freeform"] as const)(
   "loads remote %s panes when the local environment is disabled",
   async (mode) => {
     data.primaryEnvironmentId = null;
@@ -253,10 +245,10 @@ it("keeps layout changes responsive without repeated synchronous desktop setting
   await render("strip");
   expect(panes?.map((pane) => pane.paneId)).toEqual([id("one"), id("two"), id("three")]);
 
-  await render("rows", new Set([id("two")]));
+  await render("freeform", new Set([id("two")]));
   expect(positions()).toEqual([
     [id("one"), 0, 0],
-    [id("three"), 1, 0],
+    [id("three"), 0, 1],
   ]);
   await render("strip");
   expect(positions()).toEqual([
@@ -323,54 +315,39 @@ it("uses groups across projects, keeps tools with their owner and puts ungrouped
   }
 });
 
-it("follows project picker reordering without adding or removing chats", async () => {
-  const initial = data.groups;
-  try {
-    await render("rows");
-    data.groups = initial.toReversed();
-    await render("rows");
-    expect(positions()).toEqual([
-      [id("three"), 0, 0],
-      [id("one"), 1, 0],
-      [id("two"), 1, 1],
-    ]);
-  } finally {
-    data.groups = initial;
-  }
-});
-
-it("seeds Freeform by activity across projects and keeps chats and drafts independent of sidebar groups", async () => {
-  const { groups, threads } = data;
-  try {
-    data.groups = groups.toReversed();
-    data.threads = threads.map((t) => (t.id === "three" ? { ...t, updatedAt: "4" } : t));
-    useWorkspaceFocusedThreadStore
-      .getState()
-      .setSidebarThreadKeys([
-        scopedThreadKey(scopeThreadRef("e" as EnvironmentId, "two" as ThreadId)),
+it.each(["freeform", "strip"] as const)(
+  "seeds %s by activity across projects and keeps chats and drafts independent of sidebar groups",
+  async (mode) => {
+    const { threads } = data;
+    try {
+      data.threads = threads.map((t) => (t.id === "three" ? { ...t, updatedAt: "4" } : t));
+      useWorkspaceFocusedThreadStore
+        .getState()
+        .setSidebarThreadKeys([
+          scopedThreadKey(scopeThreadRef("e" as EnvironmentId, "two" as ThreadId)),
+        ]);
+      drafts = [
+        { environmentId: "e", projectId: "p1", threadId: "fresh", draftId: "d1" } as WorkspaceDraft,
+      ];
+      await render(mode);
+      const original = positions();
+      expect(original).toEqual([
+        [id("fresh"), 0, 0],
+        [id("three"), 0, 1],
+        [id("one"), mode === "strip" ? 0 : 1, mode === "strip" ? 2 : 0],
+        [id("two"), mode === "strip" ? 0 : 1, mode === "strip" ? 3 : 1],
       ]);
-    drafts = [
-      { environmentId: "e", projectId: "p1", threadId: "fresh", draftId: "d1" } as WorkspaceDraft,
-    ];
-    await render("freeform");
-    const original = positions();
-    expect(original).toEqual([
-      [id("fresh"), 0, 0],
-      [id("three"), 0, 1],
-      [id("one"), 1, 0],
-      [id("two"), 1, 1],
-    ]);
-    expect(panes?.map((pane) => pane.subtitle)).toEqual(["p1", "p2", "p1", "p1"]);
-    data.groups = [];
-    data.threads = data.threads.map((t) => ({ ...t, group: { id: "new", name: "New" } }));
-    await render("freeform");
-    expect(positions()).toEqual(original);
-    expect(panes?.some((pane) => pane.laneGroup !== undefined)).toBe(false);
-  } finally {
-    data.groups = groups;
-    data.threads = threads;
-  }
-});
+      expect(panes?.map((pane) => pane.subtitle)).toEqual(["p1", "p2", "p1", "p1"]);
+      useWorkspaceFocusedThreadStore.getState().setSidebarThreadKeys([]);
+      data.threads = data.threads.map((t) => ({ ...t, group: { id: "new", name: "New" } }));
+      await render(mode);
+      expect(positions()).toEqual(original);
+      expect(panes?.some((pane) => pane.laneGroup !== undefined)).toBe(false);
+    } finally {
+      data.threads = threads;
+    }
+  },
+);
 
 it("uses sidebar order for groups and members even when activity order disagrees", async () => {
   const initial = data.threads;

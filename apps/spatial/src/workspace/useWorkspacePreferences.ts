@@ -6,7 +6,7 @@ import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 const STORAGE_KEY = "onirigiri-t3:workspace-preferences";
 const FOCUS_ANCHOR_KEY = "onirigiri-t3:focus-anchor";
-const GRID_MODE_KEY = "onirigiri-t3:last-grid";
+
 const GROUP_MODE_KEY = "onirigiri-t3:last-group-direction";
 const LAYOUT_MODE_KEY = "onirigiri-t3:layout-mode";
 const MINIMAP_PLACEMENT_KEY = "onirigiri-t3:minimap-placement";
@@ -174,25 +174,17 @@ export function useFocusAnchorPreference(stageWidth: number) {
 
 type GridMode = Exclude<WorkspaceLayoutMode, "strip" | "group-strip">;
 
-function isGridMode(value: string | null): value is GridMode {
-  return value === "rows" || value === "freeform" || isGroupGrid(value);
-}
-
 function isLayoutMode(value: string | null): value is WorkspaceLayoutMode {
-  return isGridMode(value) || isStripMode(value);
+  return value === "freeform" || isGroupGrid(value) || isStripMode(value);
 }
 
 function readLayoutSelection() {
   const requested = new URLSearchParams(window.location.search).get("layout");
   const mode = isLayoutMode(requested) ? requested : readItem(LAYOUT_MODE_KEY);
-  const lastGrid = readItem(GRID_MODE_KEY);
   const lastGroup = readItem(GROUP_MODE_KEY) === "group-columns" ? "group-columns" : "group-rows";
-  const strip = isStripMode(mode);
-  let gridMode: GridMode = "rows";
-  if (isGridMode(mode)) gridMode = mode;
-  else if (mode === "group-strip") gridMode = lastGroup;
-  else if (mode === "strip" && lastGrid === "freeform") gridMode = lastGrid;
-  return { gridMode, strip, groupMode: isGroupGrid(gridMode) ? gridMode : lastGroup } as const;
+  const groupMode = isGroupGrid(mode) ? mode : lastGroup;
+  const gridMode: GridMode = isGroupGrid(mode) || mode === "group-strip" ? groupMode : "freeform";
+  return { gridMode, groupMode, strip: isStripMode(mode) } as const;
 }
 
 export function useLayoutModePreference() {
@@ -207,14 +199,13 @@ export function useLayoutModePreference() {
     : gridMode;
   useEffect(() => {
     writeItem(LAYOUT_MODE_KEY, layoutMode);
-    writeItem(GRID_MODE_KEY, gridMode);
     writeItem(GROUP_MODE_KEY, groupMode);
     const url = new URL(window.location.href);
     if (isLayoutMode(url.searchParams.get("layout"))) {
       url.searchParams.delete("layout");
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [layoutMode, gridMode, groupMode]);
+  }, [layoutMode, groupMode]);
   const onGridModeChange = (next: GridMode) => {
     setSelection((prev) => ({
       ...prev,

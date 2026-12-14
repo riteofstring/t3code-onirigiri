@@ -200,21 +200,21 @@ it("keeps a pane's actual 2D position, identity and size through fresh metadata 
   expect(store.focusedPaneId()).toBe("moved");
 });
 
-it("opens a new tool to the right of its moved owner and shifts the occupied neighbor", () => {
+it("keeps saved panes in place when a new pane joins Freeform", () => {
   const fresh = layoutFor([pane("owner", 0, 0), pane("new-tool", 0, 1), pane("neighbor", 0, 2)]);
   const current = layoutFor([pane("owner", 0, 4), pane("neighbor", 0, 5)]);
   for (const column of current.columns) column.planeIndex = 3;
   const reconciled = reconcilePaneLayout(fresh, current, "new-tool");
   assertOnirigiriLayout(reconciled);
   expect(threadLayoutPositions(reconciled)).toEqual([
+    { paneId: "new-tool", plane: 0, slot: 1 },
     { paneId: "owner", plane: 3, slot: 4 },
-    { paneId: "new-tool", plane: 3, slot: 5 },
-    { paneId: "neighbor", plane: 3, slot: 6 },
+    { paneId: "neighbor", plane: 3, slot: 5 },
   ]);
-  expect(reconciled.cursor).toEqual({ column: 5, row: 3, split: 0 });
+  expect(reconciled.cursor).toEqual({ column: 1, row: 0, split: 0 });
 });
 
-it("preserves separate Freeform, Strip and Projects arrangements across reload and excludes stale panes", () => {
+it("preserves separate Freeform, Strip and Sidebar groups arrangements across reload and excludes stale panes", () => {
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -231,7 +231,7 @@ it("preserves separate Freeform, Strip and Projects arrangements across reload a
     { plane: 3, slot: 4 },
   );
   writePaneLayout("strip", strip);
-  writePaneLayout("rows", rows);
+  writePaneLayout("group-rows", rows);
   writePaneLayout("freeform", freeform);
   const manual = reconcilePaneLayout(
     layoutFor([pane("saved", 0, 0), pane("other", 0, 1)]),
@@ -246,32 +246,43 @@ it("preserves separate Freeform, Strip and Projects arrangements across reload a
     { paneId: "saved", plane: 3, slot: 4 },
   ]);
   expect(manual.cursor).toEqual({ row: 3, column: 4, split: 0 });
-  const restored = reconcilePaneLayout(layoutFor([pane("saved", 0, 0)]), readPaneLayout("rows")!);
+  const restored = reconcilePaneLayout(
+    layoutFor([pane("saved", 0, 0)]),
+    readPaneLayout("group-rows")!,
+    undefined,
+    0,
+    "group-rows",
+  );
   const { scene } = createWorkspaceScene({ initialLayout: restored });
   expect(scene.panes.map((pane) => pane.paneId)).toEqual(["saved"]);
-  expect(threadLayoutPositions(restored)).toEqual([{ paneId: "saved", plane: 3, slot: -2 }]);
+  expect(threadLayoutPositions(restored)).toEqual([{ paneId: "saved", plane: 0, slot: -2 }]);
   expect(readPaneLayout("strip")).toEqual(strip);
-  storage.set("onirigiri-t3:layout:rows", "malformed");
-  expect(readPaneLayout("rows")).toBeNull();
-  storage.set("onirigiri-t3:layout:rows", JSON.stringify({ ...rows, id: "another-app" }));
-  expect(readPaneLayout("rows")).toBeNull();
+  storage.set("onirigiri-t3:layout:group-rows", "malformed");
+  expect(readPaneLayout("group-rows")).toBeNull();
+  storage.set("onirigiri-t3:layout:group-rows", JSON.stringify({ ...rows, id: "another-app" }));
+  expect(readPaneLayout("group-rows")).toBeNull();
 });
 
-it("gives a newly encountered project its own row without moving a user-arranged row", () => {
-  const current = layoutFor([pane("existing", 0, 0)]);
-  current.columns[0]!.planeIndex = 1;
-  const fresh = layoutFor([
-    pane("existing", 0, 0),
-    pane("new-project", 1, 0),
-    pane("same-project", 1, 1),
+it("fills a free cell without shifting manual Freeform positions when a chat arrives", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
+  writePaneLayout("freeform", layoutFor([pane("first", 0, 4), pane("second", 0, 10)]));
+  const fresh = layoutFor([pane("new", 0, 0), pane("first", 0, 1), pane("second", 1, 0)]);
+  writePaneLayout(
+    "strip",
+    layoutFor([pane("new", 0, 0), pane("first", 0, 1), pane("second", 0, 2)]),
+  );
+  const restored = reconcilePaneLayout(fresh, readPaneLayout("freeform")!, "first", 0, "freeform");
+  assertOnirigiriLayout(restored);
+  expect(threadLayoutPositions(restored)).toEqual([
+    { paneId: "new", plane: 0, slot: 0 },
+    { paneId: "first", plane: 0, slot: 4 },
+    { paneId: "second", plane: 0, slot: 10 },
   ]);
-  const next = reconcilePaneLayout(fresh, current);
-  assertOnirigiriLayout(next);
-  expect(threadLayoutPositions(next)).toEqual([
-    { paneId: "existing", plane: 1, slot: 0 },
-    { paneId: "new-project", plane: 2, slot: 0 },
-    { paneId: "same-project", plane: 2, slot: 1 },
-  ]);
+  expect(restored.cursor).toEqual({ row: 0, column: 4, split: 0 });
 });
 
 it("coalesces repeated resizing writes and flushes the latest arrangement before reload", () => {
@@ -281,19 +292,19 @@ it("coalesces repeated resizing writes and flushes the latest arrangement before
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
   });
-  const persistence = createPaneLayoutPersistence("rows");
+  const persistence = createPaneLayoutPersistence("group-rows");
   persistence.save(layoutFor([pane("one", 0, 0)]));
   vi.advanceTimersByTime(100);
   persistence.save(layoutFor([pane("one", 0, 2)]));
   vi.advanceTimersByTime(100);
-  expect(readPaneLayout("rows")).toBeNull();
+  expect(readPaneLayout("group-rows")).toBeNull();
   vi.advanceTimersByTime(100);
-  expect(threadLayoutPositions(readPaneLayout("rows")!)).toEqual([
+  expect(threadLayoutPositions(readPaneLayout("group-rows")!)).toEqual([
     { paneId: "one", plane: 0, slot: 2 },
   ]);
   persistence.save(layoutFor([pane("one", 0, 4)]));
   persistence.flush();
-  expect(threadLayoutPositions(readPaneLayout("rows")!)).toEqual([
+  expect(threadLayoutPositions(readPaneLayout("group-rows")!)).toEqual([
     { paneId: "one", plane: 0, slot: 4 },
   ]);
   expect(vi.getTimerCount()).toBe(0);
@@ -441,7 +452,7 @@ const below = (anchorPaneId: string) => ({ anchorPaneId, position: "below" as co
 const columnsOf = (layout: ReturnType<typeof stripLayout>) =>
   layout.columns.map((column) => column.cells.map((cell) => cell.paneId));
 
-it("restores group order in a strip without losing a split or changing the project strip", () => {
+it("restores group order in a strip without losing a split or changing the Freeform strip", () => {
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -743,31 +754,6 @@ it("keeps a split when two groups merge into the same slot", () => {
   expect(after.cursor).toEqual({ row: 0, column: 1, split: 1 });
 });
 
-it("moves a saved project row and its split as a unit when the picker order changes", () => {
-  const saved = layoutFor([
-    pane("last", 0, 0),
-    { ...pane("one", 1, 1), columnId: "stack", weight: 1 },
-    { ...pane("two", 1, 1), columnId: "stack", weight: 2 },
-    pane("three", 1, 0),
-  ]);
-  const fresh = layoutFor([
-    pane("one", 0, 0),
-    pane("two", 0, 1),
-    pane("three", 0, 2),
-    pane("inserted", 1, 0),
-    pane("last", 2, 0),
-  ]);
-  const restored = reconcilePaneLayout(fresh, saved, "two", 0, "rows");
-  assertOnirigiriLayout(restored);
-  expect(restored.columns.map((c) => [c.planeIndex, c.cells.map((cell) => cell.paneId)])).toEqual([
-    [0, ["three"]],
-    [0, ["one", "two"]],
-    [1, ["inserted"]],
-    [2, ["last"]],
-  ]);
-  expect(restored.cursor).toEqual({ row: 0, column: 1, split: 1 });
-});
-
 it.each(["group-rows", "group-columns"] as const)(
   "updates stale member and group positions in %s",
   (mode) => {
@@ -788,7 +774,7 @@ it("leaves a manually detached pane above its project on reload", () => {
   const saved = layoutFor([pane("detached", 0, 0), pane("a", 1, 0), pane("b", 2, 0)]);
   for (const column of saved.columns) column.planeIndex--;
   const fresh = layoutFor([pane("a", 0, 0), pane("b", 1, 0), pane("detached", 1, 1)]);
-  const restored = reconcilePaneLayout(fresh, saved, "detached", 0, "rows");
+  const restored = reconcilePaneLayout(fresh, saved, "detached", 0, "freeform");
   assertOnirigiriLayout(restored);
   expect(threadLayoutPositions(restored)).toEqual(threadLayoutPositions(saved));
   expect(restored.cursor).toEqual({ row: -1, column: 0, split: 0 });

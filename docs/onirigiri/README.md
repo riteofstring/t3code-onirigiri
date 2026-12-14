@@ -76,21 +76,21 @@ For hot reload while editing, replace the `preview` command with
 ## Using the workspace
 
 Open **Workspace controls** at the bottom right, then **Advanced workspace controls**.
-Choose **Projects** for one row per project, **Sidebar groups** to follow T3 thread groups, or
-**Freeform** to place panes anywhere. Moving a pane between group rows updates its sidebar group.
-It keeps its working folder. Moving past the last group creates an Ungrouped row if needed.
+Choose **2D** for a grid or **Strip** for one horizontal row. Switching views keeps your
+organization choice. Each combination has its own saved layout.
 
-In **Freeform**, moving panes leaves the sidebar alone. Reordering projects or changing sidebar
-groups leaves your pane positions intact.
-Turn on **Strip** for a single horizontal row. Projects and Freeform share one strip layout.
-Sidebar groups has its own strip in sidebar order. Turn Strip off to return to your saved grid.
+- **Freeform** lets you arrange panes independently in either view. Sidebar changes leave your
+  positions intact.
+- **Sidebar groups** follows the sidebar in either view. In 2D, moving a pane between groups
+  updates its sidebar group. Moving past the last group creates an Ungrouped row if needed.
+  In Strip, panes follow sidebar order and moving them leaves group membership alone.
 
-**Sidebar groups** starts with one row per group. Choose **Columns** to move left and right between groups
+Every chat keeps its working folder. In 2D, **Sidebar groups** starts with one row per group. Choose **Columns** to move left and right between groups
 and up and down within a group. Ungrouped chats come last. If you only see one group, check
 **Settings → Labs → Thread groups** and assign chats to groups in the sidebar.
 The settings pane overlays the right side of the workspace. Try layouts and sizes while you work.
 Changes apply immediately. Close the pane with **×** or press **Escape** inside it to keep working
-with the full workspace visible. The browser remembers each grid separately.
+with the full workspace visible. The browser remembers each layout separately.
 
 The same pane has pane sizes, overview zoom and **Keyboard shortcuts**. The main shortcuts use
 Option on macOS and Alt elsewhere.

@@ -271,7 +271,7 @@ beforeEach(() => {
     storageKey,
     JSON.stringify([{ ...owner, paneId: "tool-group", kind: "surface", surface: tabs[0], tabs }]),
   );
-  window.history.replaceState(null, "", "/?layout=rows");
+  window.history.replaceState(null, "", "/?layout=freeform");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

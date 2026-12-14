@@ -278,7 +278,7 @@ it("handles Escape from portalled controls", async () => {
   expect(document.activeElement).toBe(button("Workspace controls"));
 });
 
-it("starts Groups in rows, remembers columns and switches back to project rows", async () => {
+it("starts Groups in rows, remembers columns and switches back to Freeform", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
   await click("Option hints");
@@ -289,8 +289,8 @@ it("starts Groups in rows, remembers columns and switches back to project rows",
   expect(button("Rows").getAttribute("aria-pressed")).toBe("true");
   await click("Columns");
   expect(document.activeElement).toBe(button("Columns"));
-  expect(button("Sidebar groups").querySelector("svg")?.dataset.layout).toBe("group-columns");
-  expect(button("Sidebar groups").textContent).toContain("Syncs moves");
+  expect(button("2D").getAttribute("aria-pressed")).toBe("true");
+  expect(host.textContent).toContain("Moving panes updates sidebar groups");
   expect(document.querySelector('[aria-label="Pane size"]')?.textContent).toContain(
     "Enter 0 for no limit.",
   );
@@ -298,7 +298,7 @@ it("starts Groups in rows, remembers columns and switches back to project rows",
   expect(host.querySelector("[data-layout-mode]")?.getAttribute("data-layout-mode")).toBe(
     "group-columns",
   );
-  expect(button("Projects").textContent).toContain("By folder");
+  expect(host.querySelector('[aria-label="Projects"]')).toBeNull();
   expect(document.querySelector(".spatial-settings")).not.toBeNull();
   await click("Close");
   expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("group-columns");
@@ -308,8 +308,8 @@ it("starts Groups in rows, remembers columns and switches back to project rows",
   await click("Workspace controls");
   await click("Advanced workspace controls");
   expect(button("Columns").getAttribute("aria-pressed")).toBe("true");
-  await click("Projects");
-  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("rows");
+  await click("Freeform");
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("freeform");
   expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
   await click("Sidebar groups");
   expect(button("Columns").getAttribute("aria-pressed")).toBe("true");
@@ -402,7 +402,7 @@ it("sets a 2D maximum row height that stays at least the minimum, turns off at 0
   expect(maximum.value).toBe("0");
   await click("Strip");
   expect(document.querySelector('[aria-label="Maximum row height in pixels"]')).toBeNull();
-  await click("Strip");
+  await click("2D");
   expect(control("Maximum row height in pixels")).not.toBeNull();
 });
 
@@ -529,11 +529,12 @@ it("keeps Strip on across organization changes and restores the group direction 
   expect(button("Sidebar groups").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
   await click("Freeform");
-  expect(document.body.textContent).toContain("Turn off Strip to return to Freeform.");
-  await click("Projects");
-  expect(document.body.textContent).toContain("Turn off Strip to return to Projects.");
+  expect(mode()).toBe("strip");
   expect(button("Strip").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Projects").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Freeform").getAttribute("aria-pressed")).toBe("true");
+  await click("2D");
+  expect(mode()).toBe("freeform");
+  await click("Strip");
   await click("Sidebar groups");
   expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("true");
   expect(mode()).toBe("group-strip");
@@ -576,12 +577,12 @@ it("returns from Strip to Freeform after reload without losing the linked grid d
 
 it("switches between the strip and 2D layouts", async () => {
   const mode = () => host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode");
-  expect(mode()).toBe("rows");
+  expect(mode()).toBe("freeform");
   await click("Workspace controls");
   await click("Switch to strip layout");
   expect(mode()).toBe("strip");
   await click("Switch to 2D layout");
-  expect(mode()).toBe("rows");
+  expect(mode()).toBe("freeform");
 });
 
 it("switches pane pictures off for the next load and reloads", async () => {
@@ -643,14 +644,14 @@ it("saves whether a pane's maximize button maximizes that pane alone", async () 
   ).toBe(true);
 });
 
-it("opens a sidebar rows link over saved project rows and remembers a later manual change", async () => {
+it("opens a sidebar rows link over saved Freeform and remembers a later manual change", async () => {
   const mode = () => host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode");
   const reload = async () => {
     await act(() => root.unmount());
     root = createRoot(host);
     await act(() => root.render(<Workspace />));
   };
-  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("rows");
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("freeform");
   window.history.replaceState({ key: "chat" }, "", "/chat?layout=group-rows&view=files#readme");
   await reload();
   expect(mode()).toBe("group-rows");
@@ -701,7 +702,7 @@ it("exposes the preferences and keyboard shortcuts as named icon buttons", async
   await click("Option hints");
   expect(grid.getAttribute("data-hints")).toBe("true");
   expect(button("8 recent chats").querySelector("small")?.textContent).toBe("Keep loaded");
-  expect(dialog.textContent).toContain("Freeform and Strip leave groups unchanged");
+  expect(dialog.textContent).toContain("Each view remembers separate layouts");
   expect(dialog.textContent).toContain("Max caps the pane size");
   await click("Option hints");
   expect(button("Option hints").getAttribute("aria-pressed")).toBe("false");

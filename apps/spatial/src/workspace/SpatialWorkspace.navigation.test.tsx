@@ -338,7 +338,7 @@ beforeEach(() => {
   fixture.threadRenders = [];
   fixture.lifecycle = null;
   localStorage.clear();
-  window.history.replaceState(null, "", "/?layout=rows");
+  window.history.replaceState(null, "", "/?layout=freeform");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -505,7 +505,7 @@ it("applies row height to manually sized rows without changing widths or selecti
       cells: column.cells.map((cell) => ({ ...cell, heightPx: 500 })),
     })),
   };
-  writePaneLayout("rows", pinned);
+  writePaneLayout("freeform", pinned);
   await render("right");
   expect(paneHeights()).toEqual([500, 500, 500]);
   const widths = pinned.columns.map((column) => column.widthSpec);
@@ -524,7 +524,7 @@ it("applies row height to manually sized rows without changing widths or selecti
   root = createRoot(host);
   await render("right");
   expect(paneHeights()).toEqual([420, 420, 420]);
-  expect(readPaneLayout("rows")!.columns.map((column) => column.widthSpec)).toEqual(widths);
+  expect(readPaneLayout("freeform")!.columns.map((column) => column.widthSpec)).toEqual(widths);
 });
 
 it.each([
@@ -1014,7 +1014,7 @@ it("visits empty cells within and beyond the pane bounds, leaving the chat route
   await key("ArrowDown");
   expect(status()).toContain("Grid cell (1, 3), split 1: Empty cell.");
   await act(() => vi.advanceTimersByTime(1000));
-  expect(readPaneLayout("rows")?.cursor).toEqual({ column: 1, row: 3, split: 0 });
+  expect(readPaneLayout("freeform")?.cursor).toEqual({ column: 1, row: 3, split: 0 });
   expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/" });
   expect(pictureLayoutChanged).toHaveBeenCalledTimes(pictureUpdates);
 
@@ -1051,7 +1051,7 @@ it("moves a pane to an empty row and negative column with Control+Alt, and resto
   await key("ArrowDown", true);
   await key("ArrowLeft", true);
   await act(() => window.dispatchEvent(new Event("pagehide")));
-  expect(threadLayoutPositions(readPaneLayout("rows")!)).toContainEqual({
+  expect(threadLayoutPositions(readPaneLayout("freeform")!)).toContainEqual({
     paneId: "thread:e:origin",
     plane: 1,
     slot: -1,
@@ -1115,7 +1115,7 @@ async function command(code: string, shiftKey = false) {
 }
 
 const columnsOf = () =>
-  readPaneLayout("rows")!
+  readPaneLayout("freeform")!
     .columns.filter((column) => column.planeIndex === 0)
     .map((column) => column.cells.map((cell) => cell.paneId?.replace("thread:e:", "")));
 
@@ -1140,7 +1140,7 @@ it("splits a new pane below, pulls panes into and out of columns, and cycles a c
   expect(columnsOf()).toEqual([["origin", "added"], ["right"]]);
 
   const width = () =>
-    readPaneLayout("rows")!.columns.find((column) =>
+    readPaneLayout("freeform")!.columns.find((column) =>
       column.cells.some((cell) => cell.paneId === "thread:e:right"),
     )!.widthSpec;
   await key("ArrowRight");
@@ -1668,6 +1668,31 @@ it("keeps the requested split when sidebar membership arrives after detaching", 
   expect(row.map((c) => c.cells.map((cell) => cell.paneId))).toEqual([
     ["thread:e:target", "thread:e:parked"],
   ]);
+});
+
+it.each(["timeout", "anchor move"])("discards an obsolete group split after %s", async (reason) => {
+  const { tab, other } = await renderGroupedTabs("group-rows");
+  await dropOnTarget(tab);
+  if (reason === "timeout") vi.setSystemTime(Date.now() + 60_000);
+  else {
+    fixture.panes = fixture.panes.map((p) =>
+      p.paneId === "thread:e:target" ? { ...p, laneGroup: { id: "c", name: "Third" } } : p,
+    );
+    await render();
+  }
+  fixture.panes = fixture.panes.map((p) =>
+    p.paneId === "thread:e:origin"
+      ? p
+      : {
+          ...p,
+          laneGroup: other,
+          planeIndex: 1,
+          slotIndex: p.paneId === "thread:e:target" ? 0 : 1,
+        },
+  );
+  await render();
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(readPaneLayout("group-rows")!.columns.filter((c) => c.planeIndex === 1)).toHaveLength(2);
 });
 
 it("keeps a detached chat in its original row when the sidebar rejects a drop", async () => {

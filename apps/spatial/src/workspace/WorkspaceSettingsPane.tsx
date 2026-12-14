@@ -25,62 +25,6 @@ export interface WorkspaceSettings extends ReturnType<typeof useLayoutModePrefer
   onPreferencesChange: (change: Partial<WorkspacePreferences>) => void;
 }
 
-function LayoutPreview({ mode }: { mode: WorkspaceSettings["layoutMode"] }) {
-  const columns = mode === "group-columns";
-  return (
-    <svg aria-hidden="true" data-layout={mode} viewBox="0 0 60 32" fill="currentColor">
-      {mode === "strip" ? (
-        <g opacity=".65">
-          <rect x="1" y="3" width="17" height="26" rx="3" />
-          <rect x="21" y="3" width="18" height="26" rx="3" />
-          <rect x="42" y="3" width="17" height="26" rx="3" />
-        </g>
-      ) : mode === "freeform" ? (
-        <>
-          <rect x="1" y="2" width="22" height="15" rx="2" opacity=".75" />
-          <rect x="28" y="1" width="13" height="9" rx="2" opacity=".6" />
-          <rect x="28" y="14" width="30" height="16" rx="2" opacity=".6" />
-          <rect x="11" y="21" width="12" height="9" rx="2" opacity=".6" />
-        </>
-      ) : mode === "rows" ? (
-        <>
-          {[2, 18].map((y) => (
-            <g key={y} transform={`translate(1 ${y})`}>
-              <path d="M0 2Q0 0 2 0h4l2 2h6q2 0 2 2v6q0 2-2 2H2Q0 12 0 10Z" />
-              <rect x="20" width="17" height="12" rx="2" opacity=".56" />
-              <rect x="40" width={y === 2 ? 18 : 11} height="12" rx="2" opacity=".56" />
-            </g>
-          ))}
-        </>
-      ) : columns ? (
-        [2, 32].map((x) => (
-          <g key={x} transform={`translate(${x} 1)`}>
-            <rect width="26" height="3" rx="1.5" />
-            <rect y="6" width="26" height="11" rx="2" opacity=".6" />
-            <rect y="20" width="26" height="10" rx="2" opacity=".6" />
-          </g>
-        ))
-      ) : (
-        [2, 18].map((y) => (
-          <g key={y} transform={`translate(1 ${y})`}>
-            <rect width="3" height="12" rx="1.5" />
-            <rect x="6" width="24" height="12" rx="2" opacity=".6" />
-            <rect x="33" width="25" height="12" rx="2" opacity=".6" />
-          </g>
-        ))
-      )}
-    </svg>
-  );
-}
-
-export function gridLabel(gridMode: WorkspaceSettings["gridMode"]) {
-  return isGroupGrid(gridMode)
-    ? "Sidebar groups"
-    : gridMode === "freeform"
-      ? "Freeform"
-      : "Projects";
-}
-
 function LayoutChoices({
   gridMode,
   strip,
@@ -92,87 +36,75 @@ function LayoutChoices({
   "gridMode" | "strip" | "onToggleStrip" | "groupMode" | "onGridModeChange"
 >) {
   const grouped = isGroupGrid(gridMode);
-  const gridName = gridLabel(gridMode);
   return (
     <>
-      <div className="spatial-layout-choices" data-strip={strip}>
+      <div className="spatial-layout-choices">
         <ToggleGroup
           variant="default"
-          aria-label={strip ? "Strip order and return grid" : "Organize by"}
-          value={[grouped ? "groups" : gridMode]}
+          aria-label="View"
+          value={[strip ? "strip" : "2d"]}
           onValueChange={([value]) => {
-            if (value === "groups") onGridModeChange(groupMode);
-            if (value === "rows" || value === "freeform") onGridModeChange(value);
+            if (value && (value === "strip") !== strip) onToggleStrip();
           }}
         >
           <Toggle
-            value="rows"
-            data-layout-choice="rows"
-            aria-label="Projects"
-            aria-description={
-              strip ? "Use the standard strip and return to Projects" : "One row per project folder"
-            }
+            value="strip"
+            data-layout-choice="strip"
+            aria-label="Strip"
+            aria-description="One horizontal row"
           >
-            <LayoutPreview mode="rows" />
-            Projects<small>By folder</small>
+            <svg aria-hidden="true" viewBox="0 0 60 32" fill="currentColor">
+              {[1, 21, 41].map((x) => (
+                <rect key={x} x={x} y="3" width="18" height="26" rx="3" />
+              ))}
+            </svg>
+            Strip
           </Toggle>
           <Toggle
-            value="groups"
-            data-layout-choice="groups"
-            aria-label="Sidebar groups"
-            aria-description={
-              strip
-                ? "Use sidebar order and return to Sidebar groups"
-                : "Moving chats updates the sidebar and keeps their working folders"
-            }
+            value="2d"
+            data-layout-choice="2d"
+            aria-label="2D"
+            aria-description="Rows and columns"
           >
-            <LayoutPreview mode={grouped ? gridMode : groupMode} />
-            <span>
-              <span className="spatial-group-prefix">Sidebar </span>Groups
-            </span>
-            <small>{strip ? "Sidebar order" : "Syncs moves"}</small>
-          </Toggle>
-          <Toggle
-            value="freeform"
-            data-layout-choice="freeform"
-            aria-label="Freeform"
-            aria-description={
-              strip
-                ? "Use the standard strip and return to Freeform"
-                : "Arrange panes independently of the sidebar"
-            }
-          >
-            <LayoutPreview mode="freeform" />
-            Freeform<small>Independent</small>
+            <svg aria-hidden="true" viewBox="0 0 60 32" fill="currentColor">
+              {[1, 31].map((x) => (
+                <g key={x}>
+                  <rect x={x} y="1" width="27" height="13" rx="3" />
+                  <rect x={x} y="18" width="27" height="13" rx="3" />
+                </g>
+              ))}
+            </svg>
+            2D
           </Toggle>
         </ToggleGroup>
-        <Toggle
-          data-layout-choice="strip"
-          pressed={strip}
-          onPressedChange={onToggleStrip}
-          aria-label="Strip"
-          aria-description={
-            strip
-              ? `Turn off to return to ${gridName}`
-              : "Show one horizontal row without changing sidebar groups"
-          }
-        >
-          <LayoutPreview mode="strip" />
-          Strip<small>{strip ? "On" : "Off"} · One row</small>
-        </Toggle>
       </div>
-      {strip ? (
-        <small role="status">
-          {grouped
-            ? "Strip follows sidebar order. Moves leave groups unchanged."
-            : "Strip shows all panes in one row."}{" "}
-          Turn off Strip to return to {gridName}.
-        </small>
-      ) : grouped ? (
-        <small>Moving panes updates sidebar groups. Working folders stay the same.</small>
-      ) : gridMode === "freeform" ? (
-        <small>Arrange panes independently of the sidebar.</small>
-      ) : null}
+      <div className="spatial-settings-row">
+        <span>Organize by</span>
+        <ToggleGroup
+          aria-label="Organize by"
+          value={[grouped ? "groups" : "freeform"]}
+          onValueChange={([value]) => {
+            if (value === "groups") onGridModeChange(groupMode);
+            if (value === "freeform") onGridModeChange(value);
+          }}
+        >
+          <Toggle value="freeform" data-layout-choice="freeform">
+            Freeform
+          </Toggle>
+          <Toggle value="groups" data-layout-choice="groups">
+            Sidebar groups
+          </Toggle>
+        </ToggleGroup>
+      </div>
+      <small role="status">
+        {grouped
+          ? strip
+            ? "Panes follow sidebar order. Moving them leaves groups unchanged."
+            : "Moving panes updates sidebar groups. Working folders stay the same."
+          : strip
+            ? "Arrange panes in one row independently of the sidebar."
+            : "Arrange panes freely without changing sidebar groups."}
+      </small>
       {grouped && !strip && (
         <div className="spatial-settings-row">
           <span>Group direction</span>
@@ -341,9 +273,7 @@ export function WorkspaceSettingsPane({
             onGridModeChange={onGridModeChange}
           />
           {showHints && (
-            <small>
-              Each grid remembers its layout. Freeform and Strip leave groups unchanged.
-            </small>
+            <small>Each view remembers separate layouts for Freeform and Sidebar groups.</small>
           )}
           <PaneAlignment alignment={alignment} />
           <div className="spatial-settings-row">

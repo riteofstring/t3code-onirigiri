@@ -258,7 +258,7 @@ beforeEach(() => {
       },
     ]),
   );
-  window.history.replaceState(null, "", "/?layout=rows");
+  window.history.replaceState(null, "", "/?layout=freeform");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

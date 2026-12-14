@@ -141,6 +141,7 @@ const WORKSPACE_CHROME = { WorkspaceControlButton };
 const WORKSPACE_ID = "onirigiri-t3";
 const COMPACT_STAGE_WIDTH = 640;
 const LAYOUT_SETTLE_MS = 150;
+const GROUP_DOCK_TIMEOUT_MS = 15_000;
 const SNAP_CAMERA = { navigation: { durationMs: 0 } };
 
 function whileEditing(key: string) {
@@ -853,6 +854,10 @@ function SpatialWorkspaceView({
         next = placePaneInSplit(next, paneId, split, rowGap());
       }
       for (const [paneId, dock] of pendingDockRef.current) {
+        if (dock.expiresAt !== undefined && Date.now() >= dock.expiresAt) {
+          pendingDockRef.current.delete(paneId);
+          continue;
+        }
         const moving = panes.find((pane) => pane.paneId === paneId);
         if (!moving) continue;
         const anchor = panes.find((pane) => pane.paneId === dock.anchorPaneId);
@@ -882,9 +887,7 @@ function SpatialWorkspaceView({
       const before = previousById.get(pane.paneId);
       if (
         before &&
-        (before.surfaceKind !== pane.surfaceKind ||
-          ((grouped || layoutMode === "freeform" || pane.surfaceKind === "empty") &&
-            before.subtitle !== pane.subtitle))
+        (before.surfaceKind !== pane.surfaceKind || before.subtitle !== pane.subtitle)
       ) {
         workspace.configurePane(pane.paneId, {
           data: pane.data,
@@ -1225,7 +1228,12 @@ function SpatialWorkspaceView({
   const pendingDockRef = useRef(
     new Map<
       string,
-      { anchorPaneId: string; side: DockSide; destination?: string | null | undefined }
+      {
+        anchorPaneId: string;
+        side: DockSide;
+        destination?: string | null | undefined;
+        expiresAt?: number;
+      }
     >(),
   );
   const newThread = useNewThreadHandler();
@@ -1656,7 +1664,13 @@ function SpatialWorkspaceView({
             ? (chatTabGroupOf(change.groups, anchorPaneId)?.hostId ?? anchorPaneId)
             : undefined;
         const move = onDock(source.tabId, anchor, remainingHost);
-        const dock = { anchorPaneId, side, destination: move?.destination };
+        const dock = {
+          anchorPaneId,
+          side,
+          ...(move
+            ? { destination: move.destination, expiresAt: Date.now() + GROUP_DOCK_TIMEOUT_MS }
+            : {}),
+        };
         pendingDockRef.current.set(source.tabId, dock);
         void move?.result.then((success) => {
           if (!success && pendingDockRef.current.get(source.tabId) === dock)

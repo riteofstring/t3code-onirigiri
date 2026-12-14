@@ -42,10 +42,10 @@ To build from source or run it in a browser, see the [Onirigiri guide](docs/onir
 
 ## Using the workspace
 
-Open **Workspace controls → Advanced workspace controls** at the bottom right. Choose **Projects**
-for project rows, **Sidebar groups** for a row or column per T3 thread group, or **Freeform**
-to arrange panes independently of the sidebar. Each grid remembers its layout. Turn on **Strip**
-to see one horizontal row. Turn it off to return to your grid.
+Open **Workspace controls → Advanced workspace controls** at the bottom right. Choose **2D**
+for a grid or **Strip** for one horizontal row. In either view, choose **Freeform** for a manual
+layout or **Sidebar groups** to follow the sidebar. Moving chats between groups in 2D updates
+the sidebar and keeps their working folders. Each combination remembers its own layout.
 Changes appear immediately while the settings pane is open. Use Option on macOS and Alt elsewhere.
 
 In the **Sidebar groups** grid, the workspace labels each row or column. Press **Option + Control + ↑/↓** to move
