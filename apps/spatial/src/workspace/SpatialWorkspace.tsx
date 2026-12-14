@@ -74,6 +74,7 @@ import {
   type WorkspacePreferences,
 } from "./useWorkspacePreferences";
 import {
+  isGroupGrid,
   isStripMode,
   usesSidebarGroups,
   readPaneLayout,
@@ -88,6 +89,7 @@ import {
   fitRows,
   dockPane,
   replacePane,
+  restoreChatTabSlots,
   type DockSide,
   type PanePlacement,
   type SplitPlacement,
@@ -353,6 +355,7 @@ function SpatialWorkspaceView({
   );
   const gridAxes = isStripMode(layoutMode) ? "horizontal" : "spatial";
   const [savedLayout] = useState(() => readPaneLayout(layoutMode));
+  const [initialTabs] = useState(chatTabs.groups);
   const initialLayout = useMemo(() => {
     if (!initialPanes) return null;
     const fresh = createWorkspaceScene({
@@ -363,9 +366,15 @@ function SpatialWorkspaceView({
     });
     const layout = serializeWorkspaceLayout(fresh.scene, fresh.cursor);
     return savedLayout
-      ? reconcilePaneLayout(layout, savedLayout, undefined, 0, layoutMode)
+      ? reconcilePaneLayout(
+          layout,
+          restoreChatTabSlots(savedLayout, initialTabs, layout),
+          undefined,
+          0,
+          layoutMode,
+        )
       : layout;
-  }, [gridAxes, initialPanes, layoutMode, paneDefaults, savedLayout]);
+  }, [gridAxes, initialPanes, initialTabs, layoutMode, paneDefaults, savedLayout]);
   const workspaceRef = useRef<OnirigiriWorkspaceHandle>(null);
   useEffect(() => {
     if (!active) return;
@@ -836,8 +845,17 @@ function SpatialWorkspaceView({
         next = placePaneInSplit(next, paneId, split, rowGap());
       }
       for (const [paneId, dock] of pendingDockRef.current) {
-        if (!panes.some((pane) => pane.paneId === paneId)) continue;
+        const moving = panes.find((pane) => pane.paneId === paneId);
+        if (!moving) continue;
         pendingDockRef.current.delete(paneId);
+        if (
+          isGroupGrid(layoutMode) &&
+          (moving.surfaceKind === "thread" || moving.surfaceKind === "draft")
+        ) {
+          if (layoutMode === "group-columns" && dock.side === "right") continue;
+          const anchor = panes.find((pane) => pane.paneId === dock.anchorPaneId);
+          if (moving.laneGroup?.id !== anchor?.laneGroup?.id) continue;
+        }
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
       }
       workspace.restoreLayout(fitSplits(next), { keepPresentation: true });

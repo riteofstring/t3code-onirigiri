@@ -6,6 +6,7 @@ import {
   type WorkspaceLayout,
 } from "@riteofstring/onirigiri-t3";
 import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { DraftId } from "@t3tools/web/src/composerDraftStore";
 import { useMemo, useState } from "react";
 
@@ -39,8 +40,15 @@ export interface WorkspaceDraft {
   readonly threadId: ThreadId;
 }
 
-export type WorkspaceLayoutMode = "rows" | "strip" | "group-rows" | "group-columns" | "group-strip";
+export type WorkspaceLayoutMode =
+  | "rows"
+  | "freeform"
+  | "strip"
+  | "group-rows"
+  | "group-columns"
+  | "group-strip";
 
+const FREEFORM = "freeform";
 const UNGROUPED = "ungrouped";
 const groupKey = (group?: ThreadGroup | null) => (group ? `group:${group.id}` : UNGROUPED);
 
@@ -78,12 +86,13 @@ export function useWorkspacePanes(
   const projects = useProjects();
   const groups = useSidebarProjectGroups();
   const grouped = usesSidebarGroups(layoutMode);
+  const freeform = layoutMode === "freeform";
 
   const sidebarKeys = useWorkspaceFocusedThreadStore((state) =>
     grouped ? state.sidebarThreadKeys : null,
   );
-  const live = useMemo((): LiveWorkspace | null => {
-    if (!bootstrapped || !catalogRegistered) return null;
+  const projectRow = useMemo(() => {
+    if (freeform) return () => FREEFORM;
     const groupByProject = new Map(
       groups.flatMap((group) =>
         group.memberProjectRefs.map(
@@ -91,10 +100,14 @@ export function useWorkspacePanes(
         ),
       ),
     );
+    return (item: ProjectItem) => groupByProject.get(scopedKey(item.environmentId, item.projectId));
+  }, [freeform, groups]);
+  const live = useMemo((): LiveWorkspace | null => {
+    if (!bootstrapped || !catalogRegistered) return null;
     const ranks = new Map(sidebarKeys?.map((key, i) => [key, i]));
     const liveThreads = threads
       .flatMap((thread) => {
-        const projectId = groupByProject.get(scopedKey(thread.environmentId, thread.projectId));
+        const projectId = projectRow(thread);
         return projectId
           ? [
               {
@@ -112,6 +125,7 @@ export function useWorkspacePanes(
       })
       .sort((a, b) => a.rank - b.rank || b.updatedAt.localeCompare(a.updatedAt))
       .map(({ id, projectId, archived }) => ({ id, projectId, archived }));
+    if (freeform) return { projects: [{ id: FREEFORM }], threads: liveThreads };
     const lanes = grouped
       ? [
           ...new Set(
@@ -120,7 +134,16 @@ export function useWorkspacePanes(
         ]
       : groups.map((group) => group.projectKey);
     return { projects: lanes.map((id) => ({ id })), threads: liveThreads };
-  }, [bootstrapped, catalogRegistered, grouped, groups, sidebarKeys, threads]);
+  }, [
+    bootstrapped,
+    catalogRegistered,
+    freeform,
+    grouped,
+    groups,
+    projectRow,
+    sidebarKeys,
+    threads,
+  ]);
 
   const liveKey = useMemo(() => (live ? JSON.stringify(live) : null), [live]);
   const [arrangement, setArrangement] = useState<{
@@ -155,7 +178,12 @@ export function useWorkspacePanes(
       const key = scopedKey(tool.environmentId, tool.threadId);
       toolPanesByThread.set(key, [...(toolPanesByThread.get(key) ?? []), tool]);
     }
-    const draftPanes = draftsByRow(drafts, grouped, groups, titleByGroup);
+    const subtitle = (item: ProjectItem, rowId: string) => {
+      if (grouped) return item.group?.name ?? "Ungrouped";
+      if (freeform) return titleByProject.get(scopedKey(item.environmentId, item.projectId)) ?? "";
+      return titleByGroup.get(rowId) ?? "";
+    };
+    const draftPanes = draftsByRow(drafts, grouped, projectRow, subtitle);
     const draftPaneIds = new Set(drafts.map((draft) => draftPaneId(draft)));
     const rowProjects = new Set(layout.rows.map((row) => row.projectId));
     const ordered = [
@@ -166,7 +194,7 @@ export function useWorkspacePanes(
     ];
     if (grouped)
       ordered.sort((a, b) => Number(a.projectId === UNGROUPED) - Number(b.projectId === UNGROUPED));
-    else
+    else if (!freeform)
       ordered.sort(
         (a, b) =>
           (groupOrder.get(a.projectId) ?? Infinity) - (groupOrder.get(b.projectId) ?? Infinity),
@@ -184,9 +212,7 @@ export function useWorkspacePanes(
           surfaceId: `surface:${paneId}`,
           surfaceKind: "thread",
           title: thread.title,
-          subtitle: grouped
-            ? (thread.group?.name ?? "Ungrouped")
-            : (titleByGroup.get(row.projectId) ?? ""),
+          subtitle: subtitle(thread, row.projectId),
           data,
         };
         const added = toolPanesByThread.get(pane.threadId) ?? [];
@@ -225,9 +251,11 @@ export function useWorkspacePanes(
     chatTabs,
     dismissedPaneIds,
     drafts,
+    freeform,
     grouped,
     groups,
     layoutMode,
+    projectRow,
     projects,
     threads,
     toolPanes,
@@ -274,21 +302,19 @@ function placeChatTabs(rows: OnirigiriPaneDefinition[][], groups: ChatTabGroups)
   });
 }
 
+type ProjectItem = WorkspaceDraft | EnvironmentThreadShell;
+
 function draftsByRow(
   drafts: readonly WorkspaceDraft[],
   grouped: boolean,
-  groups: ReturnType<typeof useSidebarProjectGroups>,
-  titleByGroup: ReadonlyMap<string, string>,
+  projectRow: (item: ProjectItem) => string | undefined,
+  subtitle: (item: ProjectItem, rowId: string) => string,
 ) {
   const draftPanes = new Map<string, OnirigiriPaneDefinition[]>();
   for (const draft of drafts) {
     const projectKey = grouped
       ? groupKey(draft.group)
-      : (groups.find((group) =>
-          group.memberProjectRefs.some(
-            (ref) => ref.environmentId === draft.environmentId && ref.projectId === draft.projectId,
-          ),
-        )?.projectKey ?? `draft-project:${draft.environmentId}:${draft.projectId}`);
+      : (projectRow(draft) ?? `draft-project:${draft.environmentId}:${draft.projectId}`);
     const paneId = draftPaneId(draft);
     draftPanes.set(projectKey, [
       ...(draftPanes.get(projectKey) ?? []),
@@ -297,9 +323,7 @@ function draftsByRow(
         surfaceId: `surface:${paneId}`,
         surfaceKind: "draft",
         title: "New thread",
-        subtitle: grouped
-          ? (draft.group?.name ?? "Ungrouped")
-          : (titleByGroup.get(projectKey) ?? ""),
+        subtitle: subtitle(draft, projectKey),
         data: draft,
       },
     ]);

@@ -537,6 +537,32 @@ it("keeps Strip on across organization changes and restores the group direction 
   expect(mode()).toBe("group-strip");
 });
 
+it("returns from Strip to Freeform after reload without losing the linked grid direction", async () => {
+  const mode = () => host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode");
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("Sidebar groups");
+  await click("Columns");
+  await click("Freeform");
+  expect(button("Freeform").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
+  expect(mode()).toBe("rows");
+  await click("Done");
+  expect(mode()).toBe("freeform");
+  await click("Workspace controls");
+  await click("Switch to strip layout");
+  expect(mode()).toBe("strip");
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
+  await click("Workspace controls");
+  await click("Switch to 2D layout");
+  expect(mode()).toBe("freeform");
+  await click("Advanced workspace controls");
+  await click("Sidebar groups");
+  expect(button("Columns").getAttribute("aria-pressed")).toBe("true");
+});
+
 it("switches between the strip and 2D layouts", async () => {
   const mode = () => host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode");
   expect(mode()).toBe("rows");
@@ -627,6 +653,9 @@ it("opens a sidebar rows link over saved project rows and remembers a later manu
   await click("Close");
   await reload();
   expect(mode()).toBe("group-columns");
+  window.history.replaceState(null, "", "/?layout=strip");
+  await reload();
+  expect(mode()).toBe("strip");
 });
 
 it("keeps the saved layout when a link has an unknown layout", async () => {
@@ -661,7 +690,7 @@ it("exposes the preferences and keyboard shortcuts as named icon buttons", async
   await click("Option hints");
   expect(grid.getAttribute("data-hints")).toBe("true");
   expect(button("8 recent chats").querySelector("small")?.textContent).toBe("Keep loaded");
-  expect(dialog.textContent).toContain("Sidebar groups can mix chats from different projects");
+  expect(dialog.textContent).toContain("Freeform and Strip leave groups unchanged");
   expect(dialog.textContent).toContain("Max caps the pane size");
   await click("Option hints");
   expect(button("Option hints").getAttribute("aria-pressed")).toBe("false");

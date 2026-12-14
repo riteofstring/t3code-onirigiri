@@ -5,7 +5,12 @@ import {
   serializeWorkspaceLayout,
   assertOnirigiriLayout,
 } from "@riteofstring/onirigiri";
-import { reconcilePaneLayout, replacePane, placePaneInSplit } from "./workspaceLayout";
+import {
+  reconcilePaneLayout,
+  replacePane,
+  placePaneInSplit,
+  restoreChatTabSlots,
+} from "./workspaceLayout";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -59,6 +64,7 @@ const data = vi.hoisted(() => ({
       updatedAt: "1",
     },
   ],
+  projects: ["p1", "p2"].map((id) => ({ environmentId: "e", id, title: id })),
   groups: ["p1", "p2"].map((projectId) => ({
     projectKey: projectId,
     displayName: projectId,
@@ -67,7 +73,7 @@ const data = vi.hoisted(() => ({
 }));
 vi.mock("@t3tools/web/src/state/entities", () => ({
   useAllEnvironmentShellsBootstrapped: () => data.bootstrapped,
-  useProjects: () => data.groups,
+  useProjects: () => data.projects,
   useQuietThreadShells: () => data.threads,
 }));
 vi.mock("@t3tools/web/src/hooks/useSidebarProjectGroups", () => ({
@@ -109,6 +115,14 @@ async function render(mode: WorkspaceLayoutMode, dismissed = new Set<string>()) 
 }
 const id = (thread: string) => threadPaneId("e", thread);
 const positions = () => panes!.map((pane) => [pane.paneId, pane.planeIndex, pane.slotIndex]);
+function currentLayout() {
+  const { scene, cursor } = createWorkspaceScene({
+    id: "onirigiri-t3",
+    gridAxes: "spatial",
+    panes: [...panes!],
+  });
+  return serializeWorkspaceLayout(scene, cursor);
+}
 beforeEach(() => {
   data.catalogReady = true;
   data.bootstrapped = true;
@@ -325,6 +339,39 @@ it("follows project picker reordering without adding or removing chats", async (
   }
 });
 
+it("seeds Freeform by activity across projects and keeps chats and drafts independent of sidebar groups", async () => {
+  const { groups, threads } = data;
+  try {
+    data.groups = groups.toReversed();
+    data.threads = threads.map((t) => (t.id === "three" ? { ...t, updatedAt: "4" } : t));
+    useWorkspaceFocusedThreadStore
+      .getState()
+      .setSidebarThreadKeys([
+        scopedThreadKey(scopeThreadRef("e" as EnvironmentId, "two" as ThreadId)),
+      ]);
+    drafts = [
+      { environmentId: "e", projectId: "p1", threadId: "fresh", draftId: "d1" } as WorkspaceDraft,
+    ];
+    await render("freeform");
+    const original = positions();
+    expect(original).toEqual([
+      [id("fresh"), 0, 0],
+      [id("three"), 0, 1],
+      [id("one"), 0, 2],
+      [id("two"), 0, 3],
+    ]);
+    expect(panes?.map((pane) => pane.subtitle)).toEqual(["p1", "p2", "p1", "p1"]);
+    data.groups = [];
+    data.threads = data.threads.map((t) => ({ ...t, group: { id: "new", name: "New" } }));
+    await render("freeform");
+    expect(positions()).toEqual(original);
+    expect(panes?.some((pane) => pane.laneGroup !== undefined)).toBe(false);
+  } finally {
+    data.groups = groups;
+    data.threads = threads;
+  }
+});
+
 it("uses sidebar order for groups and members even when activity order disagrees", async () => {
   const initial = data.threads;
   try {
@@ -426,19 +473,11 @@ it("keeps a cross-group tab in its target cell after reordering tabs and reloadi
   ]);
 });
 
-it.each(["group-rows", "group-columns"] as const)(
+it.each(["group-rows", "group-columns", "freeform"] as const)(
   "keeps the focused split and the rest of the layout through a tab round trip in %s",
   async (mode) => {
-    const layout = () => {
-      const { scene, cursor } = createWorkspaceScene({
-        id: "onirigiri-t3",
-        gridAxes: "spatial",
-        panes: [...panes!],
-      });
-      return serializeWorkspaceLayout(scene, cursor);
-    };
     await render(mode);
-    const original = placePaneInSplit(layout(), id("three"), {
+    const original = placePaneInSplit(currentLayout(), id("three"), {
       anchorPaneId: id("one"),
       position: "below",
     });
@@ -448,14 +487,14 @@ it.each(["group-rows", "group-columns"] as const)(
     ];
     await render(mode);
     const swapped = replacePane(original, id("three"), id("fresh"));
-    const updated = reconcilePaneLayout(layout(), swapped, id("fresh"), 0, mode);
+    const updated = reconcilePaneLayout(currentLayout(), swapped, id("fresh"), 0, mode);
     assertOnirigiriLayout(updated);
     expect(updated.columns).toEqual(swapped.columns);
     expect(updated.cursor).toEqual(original.cursor);
     tabs = selectChatTab(tabs, id("three")).groups;
     await render(mode);
     const restored = reconcilePaneLayout(
-      layout(),
+      currentLayout(),
       replacePane(updated, id("fresh"), id("three")),
       id("three"),
       0,
@@ -466,6 +505,33 @@ it.each(["group-rows", "group-columns"] as const)(
     expect(restored.cursor).toEqual(original.cursor);
   },
 );
+
+it("restores a Freeform split after switching tabs in a different layout", async () => {
+  tabs = joinChat(joinChat([], id("one"), id("two")).groups, id("two"), id("three")).groups;
+  drafts = [
+    { environmentId: "e", projectId: "p1", threadId: "fresh", draftId: "d1" } as WorkspaceDraft,
+  ];
+  await render("freeform");
+  const saved = placePaneInSplit(currentLayout(), id("three"), {
+    anchorPaneId: id("fresh"),
+    position: "below",
+  });
+  tabs = selectChatTab(tabs, id("two")).groups;
+  await render("freeform");
+  const fresh = currentLayout();
+  const restored = reconcilePaneLayout(
+    fresh,
+    restoreChatTabSlots(saved, tabs, fresh),
+    undefined,
+    0,
+    "freeform",
+  );
+  assertOnirigiriLayout(restored);
+  expect(restored.columns.map((column) => column.cells.map((cell) => cell.paneId))).toEqual([
+    [id("fresh"), id("two")],
+  ]);
+  expect(restored.cursor).toEqual(saved.cursor);
+});
 
 it("keeps one visible tab when the host or selected thread is unavailable", async () => {
   tabs = joinChat([], id("missing"), id("three")).groups;

@@ -117,7 +117,10 @@ This page records constraints that span files and are easy to break without noti
 - Strip flattens project or group rows after placing tabs and tools. Both group directions share
   one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
   Horizontal navigation and pane moves in a strip do not change conversation groups.
-  Docking a chat as a tab still uses the host group.
+  Docking a chat beside another pane updates its sidebar group only in a linked grid.
+- Freeform starts with a single row across projects. It preserves manual positions without applying
+  project order or group alignment. Project names remain visible as pane subtitles. Switching to
+  Strip from Freeform uses the ordinary project strip and keeps the Freeform grid saved separately.
 - The project and group strips each keep a separate saved layout from the grids. Switching
   layouts remounts the workspace. A valid
   `?layout=` link selects the initial layout even when the browser remembers another mode. The

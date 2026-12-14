@@ -214,7 +214,7 @@ it("opens a new tool to the right of its moved owner and shifts the occupied nei
   expect(reconciled.cursor).toEqual({ column: 5, row: 3, split: 0 });
 });
 
-it("preserves separate strip and rows arrangements across reload and excludes stale panes", () => {
+it("preserves separate Freeform, Strip and Projects arrangements across reload and excludes stale panes", () => {
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -225,8 +225,27 @@ it("preserves separate strip and rows arrangements across reload and excludes st
   rows.columns[0]!.planeIndex = 3;
   rows.columns[0]!.slotIndex = -2;
   rows.columns[1]!.planeIndex = 5;
+  const freeform = placePane(
+    layoutFor([pane("other", 0, 2), pane("saved", 0, 3), pane("archived", 0, 4)]),
+    "saved",
+    { plane: 3, slot: 4 },
+  );
   writePaneLayout("strip", strip);
   writePaneLayout("rows", rows);
+  writePaneLayout("freeform", freeform);
+  const manual = reconcilePaneLayout(
+    layoutFor([pane("saved", 0, 0), pane("other", 0, 1)]),
+    readPaneLayout("freeform")!,
+    "saved",
+    0,
+    "freeform",
+  );
+  assertOnirigiriLayout(manual);
+  expect(threadLayoutPositions(manual)).toEqual([
+    { paneId: "other", plane: 0, slot: 2 },
+    { paneId: "saved", plane: 3, slot: 4 },
+  ]);
+  expect(manual.cursor).toEqual({ row: 3, column: 4, split: 0 });
   const restored = reconcilePaneLayout(layoutFor([pane("saved", 0, 0)]), readPaneLayout("rows")!);
   const { scene } = createWorkspaceScene({ initialLayout: restored });
   expect(scene.panes.map((pane) => pane.paneId)).toEqual(["saved"]);

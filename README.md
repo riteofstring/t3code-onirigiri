@@ -43,8 +43,9 @@ To build from source or run it in a browser, see the [Onirigiri guide](docs/onir
 ## Using the workspace
 
 Open **Workspace controls → Advanced workspace controls** at the bottom right. Choose **Projects**
-for project rows or **Sidebar groups** for a row or column per T3 thread group. Toggle **Strip**
-with either choice to put the panes in one horizontal row. Toggle it off to restore the grid.
+for project rows, **Sidebar groups** for a row or column per T3 thread group, or **Freeform**
+to arrange panes independently of the sidebar. Each grid remembers its layout. Turn on **Strip**
+to see one horizontal row. Turn it off to return to your grid.
 Close the dialog to apply your layout. Use Option on macOS and Alt elsewhere.
 
 In the **Sidebar groups** grid, the workspace labels each row or column. Press **Option + Control + ↑/↓** to move

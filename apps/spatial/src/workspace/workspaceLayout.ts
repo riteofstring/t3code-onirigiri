@@ -4,14 +4,19 @@ import {
   type WorkspaceColumn,
 } from "@riteofstring/onirigiri";
 
+import type { ChatTabGroups } from "./chatTabs";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 export function isStripMode(mode: string | null): mode is "strip" | "group-strip" {
   return mode === "strip" || mode === "group-strip";
 }
 
+export function isGroupGrid(mode: string | null) {
+  return mode === "group-rows" || mode === "group-columns";
+}
+
 export function usesSidebarGroups(mode: WorkspaceLayoutMode) {
-  return mode !== "rows" && mode !== "strip";
+  return isGroupGrid(mode) || mode === "group-strip";
 }
 
 export function readPaneLayout(mode: WorkspaceLayoutMode): OnirigiriLayout | null {
@@ -179,6 +184,24 @@ function alignGroupRows(fresh: OnirigiriLayout, current: OnirigiriLayout, rowGap
     });
   }
   return aligned;
+}
+
+export function restoreChatTabSlots(
+  saved: OnirigiriLayout,
+  groups: ChatTabGroups,
+  fresh: OnirigiriLayout,
+): OnirigiriLayout {
+  if (!groups.length) return saved;
+  const shown = new Set(fresh.panes.map((pane) => pane.paneId));
+  const previous = new Set(saved.panes.map((pane) => pane.paneId));
+  let layout = saved;
+  for (const { hostId, tabs } of groups) {
+    const current = tabs.find((tab) => shown.has(tab.id));
+    if (!current) continue;
+    const from = [hostId, current.id, ...tabs.map((tab) => tab.id)].find((id) => previous.has(id));
+    if (from && from !== current.id) layout = replacePane(layout, from, current.id);
+  }
+  return layout;
 }
 
 export function reconcilePaneLayout(

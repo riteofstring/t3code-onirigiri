@@ -1,7 +1,7 @@
 import type { OnirigiriMinimapPlacement, WorkspaceFocusAnchor } from "@riteofstring/onirigiri";
 import { useCallback, useEffect, useState } from "react";
 
-import { isStripMode } from "./workspaceLayout";
+import { isGroupGrid, isStripMode } from "./workspaceLayout";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 const STORAGE_KEY = "onirigiri-t3:workspace-preferences";
@@ -175,7 +175,7 @@ export function useFocusAnchorPreference(stageWidth: number) {
 type GridMode = Exclude<WorkspaceLayoutMode, "strip" | "group-strip">;
 
 function isGridMode(value: string | null): value is GridMode {
-  return value === "rows" || value === "group-rows" || value === "group-columns";
+  return value === "rows" || value === "freeform" || isGroupGrid(value);
 }
 
 function isLayoutMode(value: string | null): value is WorkspaceLayoutMode {
@@ -191,14 +191,14 @@ function readLayoutSelection() {
   let gridMode: GridMode = "rows";
   if (isGridMode(mode)) gridMode = mode;
   else if (mode === "group-strip") gridMode = lastGroup;
-  else if (strip && isGridMode(lastGrid)) gridMode = lastGrid;
-  return { gridMode, strip, groupMode: gridMode === "rows" ? lastGroup : gridMode } as const;
+  else if (mode === "strip" && lastGrid === "freeform") gridMode = lastGrid;
+  return { gridMode, strip, groupMode: isGroupGrid(gridMode) ? gridMode : lastGroup } as const;
 }
 
 export function useLayoutModePreference() {
   const [{ gridMode, groupMode, strip }, setSelection] = useState(readLayoutSelection);
   const [layoutAtOpen, setLayoutAtOpen] = useState<WorkspaceLayoutMode | null>(null);
-  const layoutMode = strip ? (gridMode === "rows" ? "strip" : "group-strip") : gridMode;
+  const layoutMode = strip ? (isGroupGrid(gridMode) ? "group-strip" : "strip") : gridMode;
   useEffect(() => {
     writeItem(LAYOUT_MODE_KEY, layoutMode);
     writeItem(GRID_MODE_KEY, gridMode);
@@ -213,7 +213,7 @@ export function useLayoutModePreference() {
     setSelection((prev) => ({
       ...prev,
       gridMode: next,
-      groupMode: next === "rows" ? prev.groupMode : next,
+      groupMode: isGroupGrid(next) ? next : prev.groupMode,
     }));
   };
   return {

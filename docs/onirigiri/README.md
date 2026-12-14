@@ -76,9 +76,14 @@ For hot reload while editing, replace the `preview` command with
 ## Using the workspace
 
 Open **Workspace controls** at the bottom right, then **Advanced workspace controls**.
-Choose **Projects** for one row per project or **Sidebar groups** to arrange chats by T3 thread group.
-Turn on **Strip** with either choice to see one horizontal row. You can switch between projects and
-groups while Strip stays on. Turn it off to restore your grid, including the last group direction.
+Choose **Projects** for one row per project, **Sidebar groups** to follow T3 thread groups, or
+**Freeform** to place panes anywhere. Moving a pane between group rows updates its sidebar group.
+It keeps its working folder. Moving past the last group creates an Ungrouped row if needed.
+
+In **Freeform**, moving panes leaves the sidebar alone. Reordering projects or changing sidebar
+groups leaves your pane positions intact.
+Turn on **Strip** for a single horizontal row. Projects and Freeform share one strip layout.
+Sidebar groups has its own strip in sidebar order. Turn Strip off to return to your saved grid.
 
 **Sidebar groups** starts with one row per group. Choose **Columns** to move left and right between groups
 and up and down within a group. Ungrouped chats come last. If you only see one group, check

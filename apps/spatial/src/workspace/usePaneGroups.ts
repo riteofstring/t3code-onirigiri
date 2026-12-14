@@ -11,7 +11,7 @@ import { useOrchestrationCommand } from "@t3tools/web/src/state/use-orchestratio
 import { toastManager } from "@t3tools/web/src/components/ui/toast";
 import { useStableCallback } from "@t3tools/web/src/hooks/useStableCallback";
 import { useMemo } from "react";
-import { usesSidebarGroups } from "./workspaceLayout";
+import { isGroupGrid, usesSidebarGroups } from "./workspaceLayout";
 import { chatTabGroupOf, type ChatTabGroups } from "./chatTabs";
 import {
   threadPaneId,
@@ -56,7 +56,10 @@ function destinationGroup(
 ) {
   const { cursor } = workspace.getSnapshot();
   const lane = (columns ? cursor.column : cursor.row) + delta;
-  return panes.find((p) => (columns ? p.slotIndex : p.planeIndex) === lane)?.laneGroup;
+  const target = panes.find((p) => (columns ? p.slotIndex : p.planeIndex) === lane);
+  if (target) return target.laneGroup;
+  if (delta > 0 && panes.every((p) => p.laneGroup != null)) return null;
+  return undefined;
 }
 
 function isChat(pane: WorkspacePaneDefinition) {
@@ -89,12 +92,15 @@ export function usePaneGroups(
   drafts: readonly WorkspaceDraft[],
   tabs: ChatTabGroups,
 ) {
-  const panes = usesSidebarGroups(mode) ? workspacePanes : null;
+  const panes = isGroupGrid(mode) ? workspacePanes : null;
   const setGroup = useOrchestrationCommand(threadEnvironment.setGroup, { reportFailure: false });
 
   const labels = useMemo(
-    () => (panes ? new Map(panes.map((p) => [p.paneId, p.laneGroup?.name ?? "Ungrouped"])) : null),
-    [panes],
+    () =>
+      usesSidebarGroups(mode) && workspacePanes
+        ? new Map(workspacePanes.map((p) => [p.paneId, p.laneGroup?.name ?? "Ungrouped"]))
+        : null,
+    [mode, workspacePanes],
   );
   const apply = useStableCallback(async (ids: readonly string[], group: Destination) => {
     const moved = new Set(ids);
@@ -127,7 +133,7 @@ export function usePaneGroups(
     void apply(stack?.tabs.map((tab) => tab.id) ?? [id], group);
   });
   const move = useStableCallback((workspace: OnirigiriWorkspaceHandle, event: KeyboardEvent) => {
-    if (!panes || mode === "group-strip") return false;
+    if (!panes) return false;
     const direction = groupDirection(mode, event);
     if (!direction) return false;
     const { focusedPaneId } = workspace.getSnapshot();

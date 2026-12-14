@@ -15,6 +15,7 @@ import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environ
 import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
 import type { WorkspacePaneDefinition } from "./useWorkspacePanes";
 import { SpatialWorkspace } from "./SpatialWorkspace";
+import { usePaneGroups } from "./usePaneGroups";
 import {
   createPaneLifecycleStore,
   PaneLifecycleContext,
@@ -47,6 +48,7 @@ const fixture = vi.hoisted(() => ({
   addEmpty: vi.fn(),
   newThread: vi.fn(),
   setGroup: vi.fn(),
+  readLocalApi: vi.fn(),
   threadRenders: [] as string[],
   shells: [] as {
     environmentId: string;
@@ -116,7 +118,7 @@ vi.mock("@t3tools/web/src/components/ChatView.logic", () => ({
 vi.mock("@t3tools/web/src/components/pullRequest/LinkPullRequestDialog", () => ({
   LinkPullRequestDialogHost: () => null,
 }));
-vi.mock("@t3tools/web/src/localApi", () => ({ readLocalApi: vi.fn() }));
+vi.mock("@t3tools/web/src/localApi", () => ({ readLocalApi: fixture.readLocalApi }));
 vi.mock("./SavedPanePicture", () => ({ SavedPanePicture: () => null }));
 vi.mock("./ThreadCard", () => ({
   PaneLoading: () => null,
@@ -1483,4 +1485,147 @@ it("moves the host and all parked tabs with their pane", async () => {
       environmentId: "e",
       input: { threadId, group: second, expectedGroup: first },
     });
+});
+
+it("leaves the last group when there is no Ungrouped row yet", async () => {
+  window.history.replaceState(null, "", "/?layout=group-rows");
+  const group = { id: "g1", name: "Playlists" };
+  fixture.shells = [
+    { environmentId: "e", id: "origin", projectId: "p1", group, archivedAt: null, updatedAt: "1" },
+  ];
+  fixture.panes = [{ ...pane("origin", 0, 0), laneGroup: group }];
+  await render();
+  await key("ArrowUp", true);
+  expect(fixture.setGroup).not.toHaveBeenCalled();
+  await key("ArrowDown", true);
+  expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "e",
+    input: { threadId: "origin", group: null, expectedGroup: group },
+  });
+});
+
+it("keeps a manual row through a quick Strip round trip without moving chats in the sidebar", async () => {
+  window.history.replaceState(null, "", "/?layout=freeform");
+  fixture.panes = [pane("origin", 0, 0), pane("right", 0, 1)];
+  await render();
+  await key("ArrowDown", true);
+  const click = async (label: string) => {
+    await act(() => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click());
+  };
+  await click("Workspace controls");
+  await click("Switch to strip layout");
+  const position = { paneId: "thread:e:origin", plane: 1, slot: 0 };
+  expect(threadLayoutPositions(readPaneLayout("freeform")!)).toContainEqual(position);
+  await key("ArrowRight", true);
+  await click("Workspace controls");
+  await click("Switch to 2D layout");
+  expect(threadLayoutPositions(readPaneLayout("strip")!)).toContainEqual({
+    paneId: "thread:e:origin",
+    plane: 0,
+    slot: 1,
+  });
+  expect(status()).toContain("Grid cell (0, 1), split 1: origin");
+  expect(fixture.setGroup).not.toHaveBeenCalled();
+});
+
+it.each(["freeform", "strip", "group-strip", "group-rows"] as const)(
+  "applies the destination sidebar group only when docking in a linked grid (%s)",
+  async (mode) => {
+    const group = { id: "g1", name: "Playlists" };
+    fixture.shells = [
+      { environmentId: "e", id: "origin", projectId: "p1", archivedAt: null, updatedAt: "1" },
+    ];
+    const target = { ...pane("right", 0, 1), laneGroup: group };
+    function Dock() {
+      const { onDock } = usePaneGroups(mode, [target], [], []);
+      return <button onClick={() => onDock("thread:e:origin", target.paneId)}>Dock</button>;
+    }
+    await act(() => root.render(<Dock />));
+    await act(() => host.querySelector("button")!.click());
+    if (mode === "group-rows") {
+      expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
+        environmentId: "e",
+        input: { threadId: "origin", group, expectedGroup: null },
+      });
+    } else {
+      expect(fixture.setGroup).not.toHaveBeenCalled();
+    }
+  },
+);
+
+async function renderGroupedTabs(mode: "group-rows" | "group-columns") {
+  window.history.replaceState(null, "", "/?layout=" + mode);
+  const group = { id: "a", name: "Playlists" };
+  const other = { id: "b", name: "Playback" };
+  const rows = mode === "group-rows";
+  const origin = { ...pane("origin", 0, 0), laneGroup: group };
+  const target = { ...pane("target", rows ? 1 : 0, rows ? 0 : 1), laneGroup: other };
+  const parked = { ...pane("parked", rows ? 0 : 1, rows ? 1 : 0), laneGroup: group };
+  localStorage.setItem(
+    "onirigiri-t3:chat-tabs",
+    JSON.stringify([
+      {
+        hostId: origin.paneId,
+        activeId: origin.paneId,
+        tabs: [{ id: origin.paneId }, { id: parked.paneId }],
+      },
+    ]),
+  );
+  fixture.shells = ["origin", "parked", "target"].map((id) => ({
+    environmentId: "e",
+    id,
+    projectId: "music",
+    group: id === "target" ? other : group,
+    archivedAt: null,
+    updatedAt: "1",
+  }));
+  fixture.panes = [origin, target];
+  await act(async () => render());
+  const tab = host.querySelector<HTMLElement>('[data-spatial-tab-id="thread:e:parked"]')!;
+  fixture.panes = [origin, parked, target];
+  return { tab, group, other };
+}
+
+it("keeps a detached chat in its original row when the sidebar rejects a drop", async () => {
+  const { tab, group, other } = await renderGroupedTabs("group-rows");
+  fixture.setGroup.mockResolvedValue({ _tag: "Failure" });
+  const anchor = host.querySelector('[data-onirigiri-pane-id="thread:e:target"]')!;
+  Object.defineProperty(document, "elementsFromPoint", {
+    configurable: true,
+    value: () => [anchor],
+  });
+  try {
+    await act(() => {
+      tab.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      window.dispatchEvent(new PointerEvent("pointermove", { clientY: 700 }));
+      window.dispatchEvent(new PointerEvent("pointerup"));
+    });
+  } finally {
+    Reflect.deleteProperty(document, "elementsFromPoint");
+  }
+  expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "e",
+    input: { threadId: "parked", group: other, expectedGroup: group },
+  });
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(threadLayoutPositions(readPaneLayout("group-rows")!)).toContainEqual({
+    paneId: "thread:e:parked",
+    plane: 0,
+    slot: 1,
+  });
+});
+
+it("detaches a tab into its sidebar column without shifting neighboring groups", async () => {
+  const { tab } = await renderGroupedTabs("group-columns");
+  fixture.readLocalApi.mockReturnValueOnce({ contextMenu: { show: async () => "new-column" } });
+  await act(async () => {
+    tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+  });
+  expect(fixture.setGroup).not.toHaveBeenCalled();
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(threadLayoutPositions(readPaneLayout("group-columns")!)).toEqual([
+    { paneId: "thread:e:origin", plane: 0, slot: 0 },
+    { paneId: "thread:e:target", plane: 0, slot: 1 },
+    { paneId: "thread:e:parked", plane: 1, slot: 0 },
+  ]);
 });

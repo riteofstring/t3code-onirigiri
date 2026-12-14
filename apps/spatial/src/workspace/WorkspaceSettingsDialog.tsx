@@ -9,6 +9,7 @@ import {
 import { Button } from "@t3tools/web/src/components/ui/button";
 import { Input } from "@t3tools/web/src/components/ui/input";
 import { WorkspaceOptions } from "./WorkspaceOptions";
+import { isGroupGrid } from "./workspaceLayout";
 import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group";
 
 import {
@@ -41,6 +42,13 @@ function LayoutPreview({ mode }: { mode: WorkspaceSettings["layoutMode"] }) {
           <rect x="21" y="3" width="18" height="26" rx="3" />
           <rect x="42" y="3" width="17" height="26" rx="3" />
         </g>
+      ) : mode === "freeform" ? (
+        <>
+          <rect x="1" y="2" width="22" height="15" rx="2" />
+          <rect x="28" y="1" width="13" height="9" rx="2" opacity=".6" />
+          <rect x="28" y="14" width="30" height="16" rx="2" opacity=".8" />
+          <rect x="11" y="21" width="12" height="9" rx="2" opacity=".6" />
+        </>
       ) : mode === "rows" ? (
         <>
           {[2, 18].map((y) => (
@@ -82,7 +90,7 @@ function LayoutChoices({
   WorkspaceSettings,
   "gridMode" | "strip" | "onToggleStrip" | "groupMode" | "onGridModeChange"
 >) {
-  const grouped = gridMode === "group-rows" || gridMode === "group-columns";
+  const grouped = isGroupGrid(gridMode);
   return (
     <>
       <div className="spatial-layout-choices">
@@ -92,7 +100,7 @@ function LayoutChoices({
           value={[grouped ? "groups" : gridMode]}
           onValueChange={([value]) => {
             if (value === "groups") onGridModeChange(groupMode);
-            if (value === "rows") onGridModeChange(value);
+            if (value === "rows" || value === "freeform") onGridModeChange(value);
           }}
         >
           <Toggle value="rows" aria-label="Projects" aria-description="One row per project folder">
@@ -102,10 +110,18 @@ function LayoutChoices({
           <Toggle
             value="groups"
             aria-label="Sidebar groups"
-            aria-description="Sidebar groups can combine chats across projects"
+            aria-description="Moving chats between groups updates the sidebar and keeps their working folders"
           >
             <LayoutPreview mode={grouped ? gridMode : groupMode} />
             Sidebar groups<small>Across projects</small>
+          </Toggle>
+          <Toggle
+            value="freeform"
+            aria-label="Freeform"
+            aria-description="Arrange panes independently of the sidebar"
+          >
+            <LayoutPreview mode="freeform" />
+            Freeform<small>Manual layout</small>
           </Toggle>
         </ToggleGroup>
         <Toggle
@@ -235,8 +251,8 @@ export function WorkspaceSettingsDialog({
             />
             {showHints && (
               <small>
-                Projects follow folders. Sidebar groups can mix chats from different projects. Strip
-                works with either.
+                Moving between sidebar groups keeps each chat’s working folder. Freeform and Strip
+                leave groups unchanged.
               </small>
             )}
             <PaneAlignment alignment={alignment} />
