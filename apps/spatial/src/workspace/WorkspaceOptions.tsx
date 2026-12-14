@@ -1,7 +1,11 @@
 import { useId, useState, type ReactNode } from "react";
 
 import { WorkspaceTooltipButton } from "./WorkspaceTooltips";
-import { panePicturesEnabled, setPanePicturesEnabled } from "./useWorkspacePreferences";
+import {
+  AUTO_CENTER_WIDTH,
+  panePicturesEnabled,
+  setPanePicturesEnabled,
+} from "./useWorkspacePreferences";
 import type { WorkspaceSettings } from "./WorkspaceSettingsDialog";
 
 function Option({
@@ -50,12 +54,8 @@ function Option({
 export function WorkspaceOptions({
   preferences,
   onPreferencesChange: update,
-  focusAnchor,
-  onToggleAnchor,
-}: Pick<
-  WorkspaceSettings,
-  "preferences" | "onPreferencesChange" | "focusAnchor" | "onToggleAnchor"
->) {
+  alignment,
+}: Pick<WorkspaceSettings, "preferences" | "onPreferencesChange" | "alignment">) {
   const [pictures] = useState(panePicturesEnabled);
   return (
     <div role="group" aria-label="Workspace options" className="spatial-options">
@@ -78,10 +78,10 @@ export function WorkspaceOptions({
         <path d="m7.5 7.5 7 2.5-3.3 1.2-1.2 3.3z" />
       </Option>
       <Option
-        label="Center focus"
-        detail="Keep the focused pane in the center of the workspace."
-        active={focusAnchor === "center"}
-        onChange={onToggleAnchor}
+        label="Auto center"
+        detail={`Center the focused pane when the workspace is at least ${AUTO_CENTER_WIDTH} px wide. Align it left otherwise. Turn off to choose a fixed position.`}
+        active={alignment.automatic}
+        onChange={(enabled) => alignment.changeMode(enabled ? "auto" : alignment.focusAnchor)}
       >
         <rect x="5" y="2" width="6" height="12" rx="1.25" />
         <path d="M2.5 4H1v8h1.5M13.5 4H15v8h-1.5" />

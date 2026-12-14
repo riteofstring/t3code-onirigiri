@@ -422,7 +422,6 @@ function SpatialWorkspaceView({
     },
     [updatePreferences],
   );
-  const [focusAnchor, toggleFocusAnchor] = useFocusAnchorPreference();
   const overviewCardWidth = overviewZoomChoices.find(
     (choice) => choice.value === preferences.overviewZoom,
   )?.width;
@@ -504,6 +503,8 @@ function SpatialWorkspaceView({
     focusedAt,
     moving: cameraMoving,
   });
+  const alignment = useFocusAnchorPreference(stageViewport.width);
+  const { focusAnchor, changeMode: changeFocusMode } = alignment;
   const readPictureStatus = useCallback(
     () => ({ ...pictureStatus(), ...lifecycle?.status() }),
     [lifecycle, pictureStatus],
@@ -1810,7 +1811,7 @@ function SpatialWorkspaceView({
           cycleFocusedColumnWidth();
           break;
         case "toggleCenter":
-          toggleFocusAnchor();
+          changeFocusMode(focusAnchor === "center" ? "start" : "center");
           break;
         case "newChatTab":
           if (!focused || !chatPane(focused)) return;
@@ -1838,7 +1839,8 @@ function SpatialWorkspaceView({
     pullFocusedPane,
     runPaneTabCommand,
     tabIntoNeighbour,
-    toggleFocusAnchor,
+    changeFocusMode,
+    focusAnchor,
   ]);
 
   const renderPane = useCallback(
@@ -2152,8 +2154,7 @@ function SpatialWorkspaceView({
         data-spatial-full-screen-transition={fullScreenPhase ?? undefined}
       >
         <WorkspaceToolbar
-          focusAnchor={focusAnchor}
-          onToggleAnchor={toggleFocusAnchor}
+          alignment={alignment}
           preferences={preferences}
           focusedRowHeight={focusedRowHeight}
           maxRowHeight={

@@ -153,18 +153,22 @@ export function useWorkspacePreferences() {
   return [preferences, update] as const;
 }
 
-export function useFocusAnchorPreference() {
-  const [focusAnchor, setFocusAnchor] = useState<WorkspaceFocusAnchor>(() =>
-    readItem(FOCUS_ANCHOR_KEY) === "start" ? "start" : "center",
-  );
-  const toggle = useCallback(() => {
-    setFocusAnchor((current) => {
-      const next = current === "center" ? "start" : "center";
-      writeItem(FOCUS_ANCHOR_KEY, next);
-      return next;
-    });
+export const AUTO_CENTER_WIDTH = 1600;
+
+type FocusMode = WorkspaceFocusAnchor | "auto";
+
+export function useFocusAnchorPreference(stageWidth: number) {
+  const [mode, setMode] = useState<FocusMode>(() => {
+    const stored = readItem(FOCUS_ANCHOR_KEY);
+    return stored === "start" || stored === "center" ? stored : "auto";
+  });
+  const changeMode = useCallback((next: FocusMode) => {
+    writeItem(FOCUS_ANCHOR_KEY, next);
+    setMode(next);
   }, []);
-  return [focusAnchor, toggle] as const;
+  const automatic = mode === "auto";
+  const focusAnchor = automatic ? (stageWidth >= AUTO_CENTER_WIDTH ? "center" : "start") : mode;
+  return { automatic, focusAnchor, changeMode } as const;
 }
 
 function isLayoutMode(value: string | null): value is WorkspaceLayoutMode {

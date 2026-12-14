@@ -363,6 +363,10 @@ app keeps one routed thread.
   color: the card on the desktop navigation bar, the workspace grey on the compact bar. Its buttons
   then read as part of the bar and cover controls they slide over on narrow screens. Its transparent 1 px border stays unpainted,
   so the bar's top line shows where a 40 px bar and the control share an edge.
+- Auto center defaults to left alignment below 1,600 CSS pixels of workspace width and centers the
+  focused pane at or above that width. The existing stage measurement accounts for the sidebar and
+  window resizing. Resizing never saves an alignment. Turning Auto center off fixes the current
+  position until the user chooses Left or Center. Alt+C switches to the opposite fixed position.
 - Advanced settings use the T3 dialog portal outside the hover controls. The active layout stays
   mounted until the dialog closes so switching direction preserves focus. The toolbar remembers
   the last grid layout and the dialog remembers the last group direction independently.

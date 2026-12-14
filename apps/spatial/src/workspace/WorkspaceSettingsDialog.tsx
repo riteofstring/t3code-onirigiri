@@ -1,4 +1,3 @@
-import type { WorkspaceFocusAnchor } from "@riteofstring/onirigiri";
 import { useState, type RefObject, type CSSProperties } from "react";
 import {
   Dialog,
@@ -19,12 +18,12 @@ import {
   MIN_ROW_HEIGHT,
   overviewZoomChoices,
   type WorkspacePreferences,
+  type useFocusAnchorPreference,
   type useLayoutModePreference,
 } from "./useWorkspacePreferences";
 
 export interface WorkspaceSettings extends ReturnType<typeof useLayoutModePreference> {
-  focusAnchor: WorkspaceFocusAnchor;
-  onToggleAnchor: () => void;
+  alignment: ReturnType<typeof useFocusAnchorPreference>;
   preferences: WorkspacePreferences;
   focusedRowHeight: number | null;
   maxRowHeight: number | null;
@@ -148,8 +147,7 @@ function LayoutChoices({
 }
 
 export function WorkspaceSettingsDialog({
-  focusAnchor,
-  onToggleAnchor,
+  alignment,
   preferences,
   focusedRowHeight,
   maxRowHeight,
@@ -183,7 +181,7 @@ export function WorkspaceSettingsDialog({
             </DialogDescription>
           )}
         </DialogHeader>
-        <DialogPanel>
+        <DialogPanel className={alignment.automatic ? undefined : "max-sm:space-y-2 max-sm:pb-3"}>
           <section className="spatial-settings-layout">
             <LayoutChoices
               layoutMode={layoutMode}
@@ -244,9 +242,23 @@ export function WorkspaceSettingsDialog({
           <WorkspaceOptions
             preferences={preferences}
             onPreferencesChange={update}
-            focusAnchor={focusAnchor}
-            onToggleAnchor={onToggleAnchor}
+            alignment={alignment}
           />
+          {!alignment.automatic && (
+            <div className="spatial-settings-row">
+              <span>Pane alignment</span>
+              <ToggleGroup
+                aria-label="Pane alignment"
+                value={[alignment.focusAnchor]}
+                onValueChange={([value]) => {
+                  if (value === "start" || value === "center") alignment.changeMode(value);
+                }}
+              >
+                <Toggle value="start">Left</Toggle>
+                <Toggle value="center">Center</Toggle>
+              </ToggleGroup>
+            </div>
+          )}
           <div className="spatial-settings-footer">
             <Button
               size="sm"

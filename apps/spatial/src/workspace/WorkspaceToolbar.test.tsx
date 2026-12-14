@@ -19,15 +19,14 @@ function Workspace() {
   const [preferences, update] = useWorkspacePreferences();
   const [maximum, setMaximum] = useState(880);
   const layout = useLayoutModePreference();
-  const [anchor, toggleAnchor] = useFocusAnchorPreference();
+  const alignment = useFocusAnchorPreference(1280);
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
   return (
     <WorkspaceTooltips>
       <WorkspaceToolbar
         key={layout.activeMode}
         {...layout}
-        focusAnchor={anchor}
-        onToggleAnchor={toggleAnchor}
+        alignment={alignment}
         controlsRef={setControls}
         shortcuts={{}}
         preferences={preferences}
@@ -602,10 +601,34 @@ it("exposes all eight preferences as named icon buttons with keyboard help", asy
     expect(document.getElementById(id!)?.textContent).toBeTruthy();
     expect(option.querySelector("span")?.textContent).toBe(option.getAttribute("aria-label"));
   }
-  expect(button("Center focus").getAttribute("aria-pressed")).toBe("true");
-  await click("Center focus");
-  expect(button("Center focus").getAttribute("aria-pressed")).toBe("false");
-  expect(localStorage.getItem("onirigiri-t3:focus-anchor")).toBe("start");
   await click("Keyboard shortcuts");
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
+});
+
+it("defaults to auto centering and remembers fixed alignment and returning to auto", async () => {
+  const open = async () => {
+    await click("Workspace controls");
+    await click("Advanced workspace controls");
+  };
+  const remount = async () => {
+    await act(() => root.render(null));
+    await act(() => root.render(<Workspace />));
+    await open();
+  };
+  await open();
+  expect(button("Auto center").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
+  await click("Auto center");
+  expect(button("Left").getAttribute("aria-pressed")).toBe("true");
+  await click("Center");
+  await remount();
+  expect(button("Auto center").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Center").getAttribute("aria-pressed")).toBe("true");
+  await click("Left");
+  await remount();
+  expect(button("Left").getAttribute("aria-pressed")).toBe("true");
+  await click("Auto center");
+  await remount();
+  expect(button("Auto center").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
 });

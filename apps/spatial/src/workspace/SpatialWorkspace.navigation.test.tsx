@@ -353,6 +353,35 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
+it("aligns the focused pane to the workspace width until a manual shortcut overrides it", async () => {
+  setViewport(1599, 900);
+  await render();
+  const stage = workspace();
+  expect(stage.dataset.focusAnchor).toBe("start");
+  setViewport(1600, 900);
+  await render();
+  expect(workspace()).toBe(stage);
+  expect(stage.dataset.focusAnchor).toBe("center");
+  setViewport(1280, 900);
+  await render();
+  expect(stage.dataset.focusAnchor).toBe("start");
+  expect(localStorage.getItem("onirigiri-t3:focus-anchor")).toBeNull();
+
+  await key("c");
+  expect(stage.dataset.focusAnchor).toBe("center");
+  expect(localStorage.getItem("onirigiri-t3:focus-anchor")).toBe("center");
+  setViewport(1920, 1080);
+  await render();
+  setViewport(1366, 768);
+  await render();
+  expect(stage.dataset.focusAnchor).toBe("center");
+  setViewport(1920, 1080);
+  await render();
+  await key("c");
+  expect(stage.dataset.focusAnchor).toBe("start");
+  expect(localStorage.getItem("onirigiri-t3:focus-anchor")).toBe("start");
+});
+
 it("keeps every chat mounted through navigation and overview in all-live builds", async () => {
   vi.stubEnv("MODE", "all-live");
   fixture.panes = Array.from({ length: 40 }, (_, index) => pane(`live-${index}`, 0, index));
