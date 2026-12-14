@@ -100,7 +100,7 @@ function LayoutChoices({
         {grouped
           ? strip
             ? "Panes follow sidebar order. Moving them leaves groups unchanged."
-            : "Moving panes updates sidebar groups. Working folders stay the same."
+            : `Moving between ${gridMode === "group-columns" ? "columns" : "rows"} updates sidebar groups. Working folders stay the same.`
           : strip
             ? "Arrange panes in one row independently of the sidebar."
             : "Arrange panes freely without changing sidebar groups."}
@@ -169,26 +169,29 @@ function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
       <small>
         {focusCamera === "always"
           ? "Follow focus whenever you select another pane."
-          : "Keep the view still until the focused pane is partly or fully out of view."}
+          : "Stay still until the focused pane is partly or fully out of view."}
       </small>
       <div className="spatial-settings-row">
-        <span>Move to</span>
+        <span>Focus position</span>
         <ToggleGroup
-          aria-label="Move to"
+          aria-label="Focus position"
           value={[focusPlacement]}
           onValueChange={([value]) => {
             if (value === "nearest" || value === "anchor") changePlacement(value);
           }}
         >
-          <Toggle value="nearest">Nearest edge</Toggle>
           <Toggle value="anchor">Alignment</Toggle>
+          <Toggle value="nearest">Nearest edge</Toggle>
         </ToggleGroup>
       </div>
-      {nearest ? (
-        <small>Bring the focused pane to the closest edge of the view.</small>
-      ) : (
-        <PaneAlignment alignment={alignment} />
-      )}
+      <small>
+        {!nearest
+          ? "Place the focused pane at the alignment selected below."
+          : focusCamera === "always"
+            ? "Snap even fully visible panes to the nearest edge as focus moves."
+            : "Move just far enough to reveal the focused pane."}
+      </small>
+      {!nearest && <PaneAlignment alignment={alignment} />}
     </>
   );
 }

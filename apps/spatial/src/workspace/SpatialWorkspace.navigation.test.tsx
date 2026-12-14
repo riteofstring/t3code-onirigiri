@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { toastManager } from "@t3tools/web/src/components/ui/toast";
 import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
 import type { WorkspacePaneDefinition } from "./useWorkspacePanes";
 import { SpatialWorkspace } from "./SpatialWorkspace";
@@ -1113,6 +1114,27 @@ it.each(["freeform", "strip"] as const)(
   },
 );
 
+it("keeps grouped Strip in sidebar order across keyboard moves and reload", async () => {
+  window.history.replaceState(null, "", "/?layout=group-strip");
+  fixture.panes = ["origin", "right", "last"].map((id, slot) => ({
+    ...pane(id, 0, slot),
+    laneGroup: { id: slot === 2 ? "b" : "a", name: "Design" },
+  }));
+  await render();
+  await key("ArrowRight");
+  expect((await key("ArrowRight", true)).defaultPrevented).toBe(true);
+  expect(status()).toContain("Grid cell (1, 0), split 1: right");
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await render();
+  expect(status()).toContain("Grid cell (0, 0), split 1: origin");
+  await key("ArrowRight");
+  expect(status()).toContain("Grid cell (1, 0), split 1: right");
+  await key("ArrowRight");
+  expect(status()).toContain("Grid cell (2, 0), split 1: last");
+  expect(fixture.setGroup).not.toHaveBeenCalled();
+});
+
 it("keeps Strip splits inside sidebar groups on pull, sidebar updates and reload", async () => {
   window.history.replaceState(null, "", "/?layout=group-strip");
   const group = { id: "g", name: "Work" };
@@ -1575,41 +1597,54 @@ it("lets a tool reorder within a split without leaving its sidebar group", async
   expect(fixture.setGroup).not.toHaveBeenCalled();
 });
 
-it("moves the host and all parked tabs with their pane", async () => {
-  window.history.replaceState(null, "", "/?layout=group-rows");
-  const first = { id: "a", name: "Playlists" };
-  const second = { id: "b", name: "Playback" };
-  localStorage.setItem(
-    "onirigiri-t3:chat-tabs",
-    JSON.stringify([
-      {
-        hostId: "thread:e:parked",
-        activeId: "thread:e:origin",
-        tabs: [{ id: "thread:e:parked" }, { id: "thread:e:origin" }],
-      },
-    ]),
-  );
-  fixture.shells = ["parked", "origin"].map((id) => ({
-    environmentId: "e",
-    id,
-    projectId: id,
-    group: first,
-    archivedAt: null,
-    updatedAt: "1",
-  }));
-  fixture.panes = [
-    { ...pane("origin", 0, 0), laneGroup: first },
-    { ...pane("right", 1, 0), laneGroup: second },
-  ];
-  await render();
-  await key("ArrowDown", true);
-  expect(fixture.setGroup).toHaveBeenCalledTimes(2);
-  for (const threadId of ["origin", "parked"])
-    expect(fixture.setGroup).toHaveBeenCalledWith({
+it.each([false, true])(
+  "moves the host and parked tabs and reports failed chats (rejection %s)",
+  async (reject) => {
+    const notify = vi.spyOn(toastManager, "add");
+    if (reject) fixture.setGroup.mockResolvedValueOnce({ _tag: "Failure" });
+    window.history.replaceState(null, "", "/?layout=group-rows");
+    const first = { id: "a", name: "Playlists" };
+    const second = { id: "b", name: "Playback" };
+    localStorage.setItem(
+      "onirigiri-t3:chat-tabs",
+      JSON.stringify([
+        {
+          hostId: "thread:e:parked",
+          activeId: "thread:e:origin",
+          tabs: [{ id: "thread:e:parked" }, { id: "thread:e:origin" }],
+        },
+      ]),
+    );
+    fixture.shells = ["parked", "origin"].map((id) => ({
       environmentId: "e",
-      input: { threadId, group: second, expectedGroup: first },
-    });
-});
+      id,
+      title: id + " chat",
+      projectId: id,
+      group: first,
+      archivedAt: null,
+      updatedAt: "1",
+    }));
+    fixture.panes = [
+      { ...pane("origin", 0, 0), laneGroup: first },
+      { ...pane("right", 1, 0), laneGroup: second },
+    ];
+    await render();
+    await key("ArrowDown", true);
+    if (reject) {
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Could not move parked chat" }),
+      );
+    } else {
+      expect(notify).not.toHaveBeenCalled();
+    }
+    expect(fixture.setGroup).toHaveBeenCalledTimes(2);
+    for (const threadId of ["origin", "parked"])
+      expect(fixture.setGroup).toHaveBeenCalledWith({
+        environmentId: "e",
+        input: { threadId, group: second, expectedGroup: first },
+      });
+  },
+);
 
 it("leaves the last group when there is no Ungrouped row yet", async () => {
   window.history.replaceState(null, "", "/?layout=group-rows");

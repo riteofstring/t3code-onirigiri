@@ -116,7 +116,8 @@ This page records constraints that span files and are easy to break without noti
   moves them with the panes, and the inverse scale keeps the text readable in overview.
 - Strip flattens Freeform or group rows after placing tabs and tools. Both group directions share
   one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
-  Horizontal navigation and pane moves in a strip do not change conversation groups.
+  Grouped Strip keeps sidebar order when a horizontal move is attempted. Freeform Strip supports
+  manual reordering. Neither strip changes conversation groups.
   Docking a chat beside another pane updates its sidebar group only in a linked grid.
   A pending split waits up to 15 seconds for the destination membership. A rejected move leaves the detached
   chat in its original group. In Columns, detaching stays within the group, and horizontal

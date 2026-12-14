@@ -290,7 +290,7 @@ it("starts Groups in rows, remembers columns and switches back to Freeform", asy
   await click("Columns");
   expect(document.activeElement).toBe(button("Columns"));
   expect(button("2D").getAttribute("aria-pressed")).toBe("true");
-  expect(host.textContent).toContain("Moving panes updates sidebar groups");
+  expect(host.textContent).toContain("updates sidebar groups");
   expect(document.querySelector('[aria-label="Pane size"]')?.textContent).toContain(
     "Enter 0 for no limit.",
   );

@@ -4,6 +4,7 @@
 
 .spatial-workspace {
   isolation: isolate;
+  background: var(--spatial-stage);
   --spatial-compact-toolbar-height: 52px;
   --spatial-stage: color-mix(in oklch, var(--background) 94%, var(--foreground));
   --spatial-navigation-bar: var(--card);
@@ -715,6 +716,10 @@
   color: var(--settings-secondary);
 }
 
+.spatial-settings-layout > small {
+  margin-top: -4px;
+}
+
 .spatial-settings .spatial-alignment {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -865,6 +870,7 @@
   .spatial-settings {
     width: 100%;
     top: 20%;
+    border-left: 0;
     border-top: 1px solid var(--border);
   }
 }

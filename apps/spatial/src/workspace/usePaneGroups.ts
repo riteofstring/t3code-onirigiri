@@ -24,13 +24,14 @@ type Destination = ThreadGroup | null;
 
 export function groupShortcuts(mode: WorkspaceLayoutMode, shortcuts: OnirigiriShortcutBindings) {
   if (mode === "group-rows") return { ...shortcuts, movePaneUp: [], movePaneDown: [] };
-  if (mode === "group-columns") return { ...shortcuts, movePaneLeft: [], movePaneRight: [] };
+  if (mode === "group-columns" || mode === "group-strip")
+    return { ...shortcuts, movePaneLeft: [], movePaneRight: [] };
   return shortcuts;
 }
 
 function groupDirection(mode: WorkspaceLayoutMode, event: KeyboardEvent) {
   if (!event.altKey || !event.ctrlKey || event.metaKey || event.shiftKey) return null;
-  const keys = mode === "group-columns" ? columnKeys : rowKeys;
+  const keys = mode === "group-columns" || mode === "group-strip" ? columnKeys : rowKeys;
   return keys[event.code] ?? null;
 }
 
@@ -123,8 +124,13 @@ export function usePaneGroups(
         }),
       ),
     );
-    if (results.some((result) => result._tag === "Failure")) {
-      toastManager.add({ type: "error", title: "Could not update conversation groups" });
+    const failed = threads.filter((_, index) => results[index]?._tag === "Failure");
+    if (failed.length) {
+      toastManager.add({
+        type: "error",
+        title: "Could not move " + failed.map((thread) => thread.title || thread.id).join(", "),
+        description: "These chats kept their sidebar groups. You can move them from the sidebar.",
+      });
       return false;
     }
     return true;
@@ -135,9 +141,16 @@ export function usePaneGroups(
     void apply(stack?.tabs.map((tab) => tab.id) ?? [id], group);
   });
   const move = useStableCallback((workspace: OnirigiriWorkspaceHandle, event: KeyboardEvent) => {
-    if (!panes) return false;
     const direction = groupDirection(mode, event);
     if (!direction) return false;
+    if (mode === "group-strip") {
+      toastManager.add({
+        type: "info",
+        title: "Strip follows sidebar order. Choose Freeform to reorder panes.",
+      });
+      return true;
+    }
+    if (!panes) return false;
     const { focusedPaneId } = workspace.getSnapshot();
     const pane = panes.find((p) => p.paneId === focusedPaneId);
     if (!pane) return false;
