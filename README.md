@@ -43,10 +43,11 @@ To build from source or run it in a browser, see the [Onirigiri guide](docs/onir
 ## Using the workspace
 
 Open **Workspace controls → Advanced workspace controls** at the bottom right. Choose **Projects**
-for project rows, **Groups** for one row or column per T3 thread group, or **Strip** for a single
-row. Close the dialog to apply your layout. Use Option on macOS and Alt elsewhere.
+for project rows or **Sidebar groups** for a row or column per T3 thread group. Toggle **Strip**
+with either choice to put the panes in one horizontal row. Toggle it off to restore the grid.
+Close the dialog to apply your layout. Use Option on macOS and Alt elsewhere.
 
-In **Groups**, the workspace labels each row or column. Press **Option + Control + ↑/↓** to move
+In the **Sidebar groups** grid, the workspace labels each row or column. Press **Option + Control + ↑/↓** to move
 a chat pane and its tabs into the adjacent group. In Columns mode use **←/→** instead. Moving
 to **Ungrouped** removes group membership. Each conversation keeps its project.
 

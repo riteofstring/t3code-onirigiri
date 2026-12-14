@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { usesSidebarGroups } from "./workspaceLayout";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 interface LabelPane {
@@ -17,8 +18,8 @@ export function groupLabelAnchors(
   view: { left: number; top: number; right: number; bottom: number },
   scale: number,
 ) {
-  if (mode !== "group-rows" && mode !== "group-columns") return [];
-  const columns = mode === "group-columns";
+  if (!usesSidebarGroups(mode)) return [];
+  const columns = mode !== "group-rows";
   const lanes = new Map<number, { id: string; edge: number; start: number; end: number }>();
   for (const pane of placed) {
     const lane = columns ? pane.slot : pane.plane;

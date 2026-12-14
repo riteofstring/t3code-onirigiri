@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import { groupLabelAnchors, type GroupAnchor } from "./GroupLabels";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
-import type { PanePlacement } from "./workspaceLayout";
+import { isStripMode, type PanePlacement } from "./workspaceLayout";
 
 const DRAG_TOLERANCE_PX = 4;
 const DEFAULT_GAP_PX = 8;
@@ -179,7 +179,7 @@ function measureGrid(
   const cells: EmptySpot[] = [];
   for (const [plane, row] of rows) {
     const panes = planes.get(plane);
-    if (!panes && mode === "strip") continue;
+    if (!panes && isStripMode(mode)) continue;
     for (const [slot, column] of columns) {
       if (column.start + column.size < topLeft.x || column.start > bottomRight.x) continue;
       if (occupied.has(`${plane}|${slot}`)) continue;

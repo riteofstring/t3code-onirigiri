@@ -393,7 +393,7 @@ it("sets a 2D maximum row height that stays at least the minimum, turns off at 0
   expect(maximum.value).toBe("0");
   await click("Strip");
   expect(document.querySelector('[aria-label="Maximum row height in pixels"]')).toBeNull();
-  await click("Projects");
+  await click("Strip");
   expect(control("Maximum row height in pixels")).not.toBeNull();
 });
 
@@ -504,6 +504,37 @@ it("maximizes all panes edge to edge through the preference", async () => {
   await click("Full screen panes");
   expect(settings().maximizeAll).toBe(false);
   expect(button("Full screen panes").getAttribute("aria-pressed")).toBe("false");
+});
+
+it("keeps Strip on across organization changes and restores the group direction after reload", async () => {
+  const open = async () => {
+    await click("Workspace controls");
+    await click("Advanced workspace controls");
+  };
+  const mode = () => host.querySelector("[data-layout-mode]")!.getAttribute("data-layout-mode");
+  await open();
+  await click("Sidebar groups");
+  await click("Columns");
+  await click("Strip");
+  expect(button("Strip").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Sidebar groups").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
+  await click("Projects");
+  expect(button("Strip").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Projects").getAttribute("aria-pressed")).toBe("true");
+  await click("Sidebar groups");
+  expect(mode()).toBe("rows");
+  await click("Done");
+  expect(mode()).toBe("group-strip");
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
+  expect(mode()).toBe("group-strip");
+  await click("Workspace controls");
+  await click("Switch to 2D layout");
+  expect(mode()).toBe("group-columns");
+  await click("Switch to strip layout");
+  expect(mode()).toBe("group-strip");
 });
 
 it("switches between the strip and 2D layouts", async () => {

@@ -74,6 +74,8 @@ import {
   type WorkspacePreferences,
 } from "./useWorkspacePreferences";
 import {
+  isStripMode,
+  usesSidebarGroups,
   readPaneLayout,
   createPaneLayoutPersistence,
   reconcilePaneLayout,
@@ -349,7 +351,7 @@ function SpatialWorkspaceView({
     () => ({ height: preferences.rowHeight, width: preferences.columnWidth }),
     [preferences.rowHeight, preferences.columnWidth],
   );
-  const gridAxes = layoutMode === "strip" ? "horizontal" : "spatial";
+  const gridAxes = isStripMode(layoutMode) ? "horizontal" : "spatial";
   const [savedLayout] = useState(() => readPaneLayout(layoutMode));
   const initialLayout = useMemo(() => {
     if (!initialPanes) return null;
@@ -562,7 +564,8 @@ function SpatialWorkspaceView({
     maxColumnWidth === null
       ? preferences.columnWidth
       : Math.max(MIN_COLUMN_WIDTH, Math.min(preferences.columnWidth, maxColumnWidth));
-  const maxRowHeight = layoutMode === "strip" ? undefined : preferences.maxRowHeight || undefined;
+  const maxRowHeight =
+    gridAxes === "horizontal" ? undefined : preferences.maxRowHeight || undefined;
   const workspacePaneDefaults = useMemo(
     () => ({
       height: preferences.rowHeight,
@@ -728,7 +731,7 @@ function SpatialWorkspaceView({
       return;
     }
     panesRef.current = panes;
-    const grouped = layoutMode === "group-rows" || layoutMode === "group-columns";
+    const grouped = usesSidebarGroups(layoutMode);
     if (
       panes.length !== previous.length ||
       panes.some((pane) => {
@@ -2223,7 +2226,7 @@ function SpatialWorkspaceView({
           container={emptySpots.container}
           anchors={emptySpots.anchors}
           labels={labels}
-          columns={layoutMode === "group-columns"}
+          columns={layoutMode === "group-columns" || layoutMode === "group-strip"}
           overview={overview}
         />
         <EmptySpotGrid

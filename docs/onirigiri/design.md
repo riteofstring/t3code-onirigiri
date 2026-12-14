@@ -114,7 +114,12 @@ This page records constraints that span files and are easy to break without noti
 - The workspace draws one group name per visible row or column, including Ungrouped.
   Labels use the same settled pane measurements as the empty grid cells. The world transform
   moves them with the panes, and the inverse scale keeps the text readable in overview.
-- Each layout mode keeps its own saved layout and switching remounts the workspace. A valid
+- Strip flattens project or group rows after placing tabs and tools. Both group directions share
+  one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
+  Horizontal navigation and pane moves in a strip do not change conversation groups.
+  Docking a chat as a tab still uses the host group.
+- The project and group strips each keep a separate saved layout from the grids. Switching
+  layouts remounts the workspace. A valid
   `?layout=` link selects the initial layout even when the browser remembers another mode. The
   workspace removes the parameter after applying it so a reload honors later manual choices.
   Persisted state uses the `onirigiri-t3:*` local storage keys and the

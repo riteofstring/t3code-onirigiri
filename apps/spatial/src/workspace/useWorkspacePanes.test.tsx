@@ -283,6 +283,14 @@ it("uses groups across projects, keeps tools with their owner and puts ungrouped
     [id("three"), 2, 0],
     [id("two"), 0, 1],
   ]);
+  await render("group-strip");
+  expect(positions()).toEqual([
+    [id("one"), 0, 0],
+    [tool, 0, 1],
+    [id("three"), 0, 2],
+    [id("two"), 0, 3],
+  ]);
+  expect(panes?.map((pane) => pane.laneGroup?.id ?? null)).toEqual(["g", "g", "g", null]);
   const initial = data.threads;
   try {
     data.threads = initial.map((t) =>

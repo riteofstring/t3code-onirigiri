@@ -410,6 +410,7 @@ it("puts a chat started in an empty pane in that pane's cell after the empty pan
 
 function stripLayout(ids: readonly string[]) {
   const { scene, cursor } = createWorkspaceScene({
+    id: "onirigiri-t3",
     gridAxes: "horizontal",
     panes: ids.map((id, index) => pane(id, 0, index)),
   });
@@ -420,6 +421,29 @@ const below = (anchorPaneId: string) => ({ anchorPaneId, position: "below" as co
 
 const columnsOf = (layout: ReturnType<typeof stripLayout>) =>
   layout.columns.map((column) => column.cells.map((cell) => cell.paneId));
+
+it("restores group order in a strip without losing a split or changing the project strip", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
+  const projects = stripLayout(["a", "b", "c"]);
+  const grouped = placePaneInSplit(stripLayout(["a", "b", "c"]), "b", below("a"));
+  writePaneLayout("group-strip", grouped);
+  writePaneLayout("strip", projects);
+  const next = reconcilePaneLayout(
+    stripLayout(["c", "a", "b"]),
+    readPaneLayout("group-strip")!,
+    "b",
+    0,
+    "group-strip",
+  );
+  assertOnirigiriLayout(next);
+  expect(columnsOf(next)).toEqual([["c"], ["a", "b"]]);
+  expect(next.cursor).toEqual({ column: 1, row: 0, split: 1 });
+  expect(readPaneLayout("strip")).toEqual(projects);
+});
 
 it("places a new pane below another as a split of its column and focuses it", () => {
   const layout = placePaneInSplit(stripLayout(["a", "b", "new", "c"]), "new", below("a"));

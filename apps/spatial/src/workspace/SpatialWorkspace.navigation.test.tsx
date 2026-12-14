@@ -1061,37 +1061,40 @@ it("moves a pane to an empty row and negative column with Control+Alt, and resto
   expect(status()).toContain("Grid cell (0, 1), split 1: Empty cell.");
 });
 
-it("visits gaps and positions beyond either end of the strip without leaving its row", async () => {
-  window.history.replaceState(null, "", "/?layout=strip");
-  fixture.panes = [pane("origin", 0, 0), pane("right", 0, 2)];
-  await render();
-  const pictureUpdates = pictureLayoutChanged.mock.calls.length;
-  await key("ArrowRight");
-  expect(status()).toContain("Grid cell (1, 0), split 1: Empty cell.");
-  await act(() => vi.advanceTimersByTime(1000));
-  expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/" });
-  await key("ArrowRight");
-  expect(status()).toContain("right");
-  await key("ArrowRight");
-  expect(status()).toContain("Grid cell (3, 0), split 1: Empty cell.");
-  await key("ArrowDown");
-  await key("ArrowUp");
-  expect(status()).toContain("Grid cell (3, 0), split 1: Empty cell.");
-  await key("ArrowLeft");
-  expect(status()).toContain("right");
-  await key("ArrowLeft");
-  expect(status()).toContain("Grid cell (1, 0), split 1: Empty cell.");
-  await key("ArrowLeft");
-  expect(status()).toContain("origin");
-  await key("ArrowLeft");
-  expect(status()).toContain("Grid cell (-1, 0), split 1: Empty cell.");
-  await act(() => window.dispatchEvent(new Event("pagehide")));
-  expect(readPaneLayout("strip")?.cursor).toEqual({ column: -1, row: 0, split: 0 });
-  expect(pictureLayoutChanged).toHaveBeenCalledTimes(pictureUpdates);
-  await explicitRoute("right");
-  expect(status()).toContain("right");
-  expect(status()).not.toContain("Empty cell");
-});
+it.each(["strip", "group-strip"] as const)(
+  "visits gaps and positions beyond either end of %s without leaving its row",
+  async (mode) => {
+    window.history.replaceState(null, "", "/?layout=" + mode);
+    fixture.panes = [pane("origin", 0, 0), pane("right", 0, 2)];
+    await render();
+    const pictureUpdates = pictureLayoutChanged.mock.calls.length;
+    await key("ArrowRight");
+    expect(status()).toContain("Grid cell (1, 0), split 1: Empty cell.");
+    await act(() => vi.advanceTimersByTime(1000));
+    expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/" });
+    await key("ArrowRight");
+    expect(status()).toContain("right");
+    await key("ArrowRight");
+    expect(status()).toContain("Grid cell (3, 0), split 1: Empty cell.");
+    await key("ArrowDown");
+    await key("ArrowUp");
+    expect(status()).toContain("Grid cell (3, 0), split 1: Empty cell.");
+    await key("ArrowLeft");
+    expect(status()).toContain("right");
+    await key("ArrowLeft");
+    expect(status()).toContain("Grid cell (1, 0), split 1: Empty cell.");
+    await key("ArrowLeft");
+    expect(status()).toContain("origin");
+    await key("ArrowLeft");
+    expect(status()).toContain("Grid cell (-1, 0), split 1: Empty cell.");
+    await act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(readPaneLayout(mode)?.cursor).toEqual({ column: -1, row: 0, split: 0 });
+    expect(pictureLayoutChanged).toHaveBeenCalledTimes(pictureUpdates);
+    await explicitRoute("right");
+    expect(status()).toContain("right");
+    expect(status()).not.toContain("Empty cell");
+  },
+);
 
 async function command(code: string, shiftKey = false) {
   await act(() =>

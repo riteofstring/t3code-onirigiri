@@ -11,6 +11,7 @@ import { useOrchestrationCommand } from "@t3tools/web/src/state/use-orchestratio
 import { toastManager } from "@t3tools/web/src/components/ui/toast";
 import { useStableCallback } from "@t3tools/web/src/hooks/useStableCallback";
 import { useMemo } from "react";
+import { usesSidebarGroups } from "./workspaceLayout";
 import { chatTabGroupOf, type ChatTabGroups } from "./chatTabs";
 import {
   threadPaneId,
@@ -88,7 +89,7 @@ export function usePaneGroups(
   drafts: readonly WorkspaceDraft[],
   tabs: ChatTabGroups,
 ) {
-  const panes = mode === "group-rows" || mode === "group-columns" ? workspacePanes : null;
+  const panes = usesSidebarGroups(mode) ? workspacePanes : null;
   const setGroup = useOrchestrationCommand(threadEnvironment.setGroup, { reportFailure: false });
 
   const labels = useMemo(
@@ -126,7 +127,7 @@ export function usePaneGroups(
     void apply(stack?.tabs.map((tab) => tab.id) ?? [id], group);
   });
   const move = useStableCallback((workspace: OnirigiriWorkspaceHandle, event: KeyboardEvent) => {
-    if (!panes) return false;
+    if (!panes || mode === "group-strip") return false;
     const direction = groupDirection(mode, event);
     if (!direction) return false;
     const { focusedPaneId } = workspace.getSnapshot();

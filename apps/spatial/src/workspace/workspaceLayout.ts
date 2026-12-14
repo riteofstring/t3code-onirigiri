@@ -6,6 +6,14 @@ import {
 
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
+export function isStripMode(mode: string | null): mode is "strip" | "group-strip" {
+  return mode === "strip" || mode === "group-strip";
+}
+
+export function usesSidebarGroups(mode: WorkspaceLayoutMode) {
+  return mode !== "rows" && mode !== "strip";
+}
+
 export function readPaneLayout(mode: WorkspaceLayoutMode): OnirigiriLayout | null {
   try {
     const layout = JSON.parse(
@@ -192,18 +200,17 @@ export function reconcilePaneLayout(
     );
   }
   const liveIds = new Set(fresh.panes.map((pane) => pane.paneId));
-  const columns =
-    mode === "group-rows"
-      ? alignGroupRows(fresh, current, rowGap)
-      : current.columns
-          .map((column) =>
-            withCells(
-              column,
-              column.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
-              rowGap,
-            ),
-          )
-          .filter((column) => column.cells.length > 0);
+  const columns = usesSidebarGroups(mode)
+    ? alignGroupRows(fresh, current, rowGap)
+    : current.columns
+        .map((column) =>
+          withCells(
+            column,
+            column.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
+            rowGap,
+          ),
+        )
+        .filter((column) => column.cells.length > 0);
   const ownerByPane = new Map(
     columns.flatMap((column) => column.cells.map((cell) => [cell.paneId, column] as const)),
   );
@@ -231,7 +238,7 @@ export function reconcilePaneLayout(
       const anchor = previous ?? next;
       let planeIndex = anchor?.planeIndex ?? source.planeIndex;
       if (
-        mode !== "group-rows" &&
+        mode === "rows" &&
         !anchor &&
         columns.some((column) => column.planeIndex === planeIndex)
       ) {

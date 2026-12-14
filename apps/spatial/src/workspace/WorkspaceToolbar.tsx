@@ -15,9 +15,8 @@ export function WorkspaceToolbar({
   const {
     preferences,
     onPreferencesChange,
-    layoutMode,
-    gridMode,
-    onLayoutModeChange,
+    strip,
+    onToggleStrip,
     advancedOpen,
     onAdvancedOpenChange,
   } = settings;
@@ -217,13 +216,13 @@ export function WorkspaceToolbar({
               </svg>
             </Button>
             <Button
-              aria-label={layoutMode === "strip" ? "Switch to 2D layout" : "Switch to strip layout"}
+              aria-label={strip ? "Switch to 2D layout" : "Switch to strip layout"}
               tooltip={
-                layoutMode === "strip"
+                strip
                   ? "Return to the previous 2D layout"
-                  : "Switch to the strip layout: every thread in one row"
+                  : "Show all panes in one row and keep the current grouping"
               }
-              onClick={() => onLayoutModeChange(layoutMode === "strip" ? gridMode : "strip")}
+              onClick={onToggleStrip}
             >
               <svg
                 aria-hidden="true"
@@ -232,7 +231,7 @@ export function WorkspaceToolbar({
                 stroke="currentColor"
                 strokeWidth="1.5"
               >
-                {layoutMode === "strip" ? (
+                {strip ? (
                   <>
                     <rect x="1.5" y="2" width="7" height="4.5" rx="1" />
                     <rect x="11" y="2" width="3.5" height="4.5" rx="1" />

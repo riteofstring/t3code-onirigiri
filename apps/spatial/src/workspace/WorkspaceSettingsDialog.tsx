@@ -73,48 +73,59 @@ function LayoutPreview({ mode }: { mode: WorkspaceSettings["layoutMode"] }) {
 }
 
 function LayoutChoices({
-  layoutMode,
+  gridMode,
+  strip,
+  onToggleStrip,
   groupMode,
-  onLayoutModeChange,
-}: Pick<WorkspaceSettings, "layoutMode" | "groupMode" | "onLayoutModeChange">) {
-  const grouped = layoutMode === "group-rows" || layoutMode === "group-columns";
+  onGridModeChange,
+}: Pick<
+  WorkspaceSettings,
+  "gridMode" | "strip" | "onToggleStrip" | "groupMode" | "onGridModeChange"
+>) {
+  const grouped = gridMode === "group-rows" || gridMode === "group-columns";
   return (
     <>
-      <ToggleGroup
-        variant="default"
-        className="spatial-layout-choices"
-        aria-label="Workspace layout"
-        value={[grouped ? "groups" : layoutMode]}
-        onValueChange={([value]) => {
-          if (value === "groups") onLayoutModeChange(groupMode);
-          if (value === "strip" || value === "rows") onLayoutModeChange(value);
-        }}
-      >
-        <Toggle value="rows" aria-label="Projects" aria-description="One row per project folder">
-          <LayoutPreview mode="rows" />
-          Projects<small>By folder</small>
-        </Toggle>
-        <Toggle
-          value="groups"
-          aria-label="Sidebar groups"
-          aria-description="Sidebar groups can combine chats across projects"
+      <div className="spatial-layout-choices">
+        <ToggleGroup
+          variant="default"
+          aria-label="Organize by"
+          value={[grouped ? "groups" : gridMode]}
+          onValueChange={([value]) => {
+            if (value === "groups") onGridModeChange(groupMode);
+            if (value === "rows") onGridModeChange(value);
+          }}
         >
-          <LayoutPreview mode={grouped ? layoutMode : groupMode} />
-          Sidebar groups<small>Across projects</small>
-        </Toggle>
-        <Toggle value="strip" aria-label="Strip" aria-description="All chats in one horizontal row">
+          <Toggle value="rows" aria-label="Projects" aria-description="One row per project folder">
+            <LayoutPreview mode="rows" />
+            Projects<small>By folder</small>
+          </Toggle>
+          <Toggle
+            value="groups"
+            aria-label="Sidebar groups"
+            aria-description="Sidebar groups can combine chats across projects"
+          >
+            <LayoutPreview mode={grouped ? gridMode : groupMode} />
+            Sidebar groups<small>Across projects</small>
+          </Toggle>
+        </ToggleGroup>
+        <Toggle
+          pressed={strip}
+          onPressedChange={onToggleStrip}
+          aria-label="Strip"
+          aria-description="Show the selected arrangement in one horizontal row"
+        >
           <LayoutPreview mode="strip" />
           Strip<small>One row</small>
         </Toggle>
-      </ToggleGroup>
-      {grouped && (
+      </div>
+      {grouped && !strip && (
         <div className="spatial-settings-row">
           <span>Group direction</span>
           <ToggleGroup
             aria-label="Group direction"
-            value={[layoutMode]}
+            value={[gridMode]}
             onValueChange={([value]) => {
-              if (value === "group-rows" || value === "group-columns") onLayoutModeChange(value);
+              if (value === "group-rows" || value === "group-columns") onGridModeChange(value);
             }}
           >
             <Toggle value="group-rows">
@@ -191,7 +202,10 @@ export function WorkspaceSettingsDialog({
   layoutMode,
   groupMode,
   activeMode,
-  onLayoutModeChange,
+  gridMode,
+  strip,
+  onToggleStrip,
+  onGridModeChange,
   advancedOpen,
   onAdvancedOpenChange,
   triggerRef,
@@ -203,9 +217,7 @@ export function WorkspaceSettingsDialog({
   const [showHints, setShowHints] = useState(false);
   const height = preferences.maximizeAll ? "viewport" : (focusedRowHeight ?? preferences.rowHeight);
   const capped =
-    layoutMode !== "strip" &&
-    preferences.maxRowHeight > 0 &&
-    maxRowHeight === preferences.maxRowHeight;
+    !strip && preferences.maxRowHeight > 0 && maxRowHeight === preferences.maxRowHeight;
   return (
     <Dialog open={advancedOpen} onOpenChange={onAdvancedOpenChange}>
       <DialogPopup finalFocus={triggerRef} className="spatial-settings max-w-xl">
@@ -215,13 +227,16 @@ export function WorkspaceSettingsDialog({
         <DialogPanel className="max-sm:space-y-2 max-sm:pb-3">
           <section className="spatial-settings-layout">
             <LayoutChoices
-              layoutMode={layoutMode}
+              gridMode={gridMode}
+              strip={strip}
+              onToggleStrip={onToggleStrip}
               groupMode={groupMode}
-              onLayoutModeChange={onLayoutModeChange}
+              onGridModeChange={onGridModeChange}
             />
             {showHints && (
               <small>
-                Projects follow folders. Sidebar groups can mix chats from different projects.
+                Projects follow folders. Sidebar groups can mix chats from different projects. Strip
+                works with either.
               </small>
             )}
             <PaneAlignment alignment={alignment} />
@@ -251,7 +266,7 @@ export function WorkspaceSettingsDialog({
                 capped={capped}
                 onChange={(rowHeight) => update({ rowHeight, maximizeAll: false })}
               />
-              {layoutMode !== "strip" && (
+              {!strip && (
                 <MaxSizeControl
                   ariaLabel="Maximum row height in pixels"
                   minimum={MIN_ROW_HEIGHT}

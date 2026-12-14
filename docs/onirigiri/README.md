@@ -76,10 +76,11 @@ For hot reload while editing, replace the `preview` command with
 ## Using the workspace
 
 Open **Workspace controls** at the bottom right, then **Advanced workspace controls**.
-Under **Layout**, choose **Projects** for one row per project, **Strip** for one horizontal row,
-or **Groups** to arrange chats by T3 thread group.
+Choose **Projects** for one row per project or **Sidebar groups** to arrange chats by T3 thread group.
+Turn on **Strip** with either choice to see one horizontal row. You can switch between projects and
+groups while Strip stays on. Turn it off to restore your grid, including the last group direction.
 
-**Groups** starts with one row per group. Choose **Columns** to move left and right between groups
+**Sidebar groups** starts with one row per group. Choose **Columns** to move left and right between groups
 and up and down within a group. Ungrouped chats come last. If you only see one group, check
 **Settings → Labs → Thread groups** and assign chats to groups in the sidebar.
 Close the dialog to apply the layout. The browser remembers each layout separately.

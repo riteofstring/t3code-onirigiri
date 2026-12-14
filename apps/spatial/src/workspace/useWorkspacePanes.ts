@@ -22,6 +22,7 @@ import {
 } from "@t3tools/web/src/state/entities";
 import { usePrimaryEnvironmentId } from "@t3tools/web/src/state/environments";
 
+import { isStripMode, usesSidebarGroups } from "./workspaceLayout";
 import type { ChatTabGroups } from "./chatTabs";
 import type { ToolPane } from "./useToolPanes";
 
@@ -38,7 +39,7 @@ export interface WorkspaceDraft {
   readonly threadId: ThreadId;
 }
 
-export type WorkspaceLayoutMode = "rows" | "strip" | "group-rows" | "group-columns";
+export type WorkspaceLayoutMode = "rows" | "strip" | "group-rows" | "group-columns" | "group-strip";
 
 const UNGROUPED = "ungrouped";
 const groupKey = (group?: ThreadGroup | null) => (group ? `group:${group.id}` : UNGROUPED);
@@ -76,7 +77,7 @@ export function useWorkspacePanes(
   const threads = useQuietThreadShells();
   const projects = useProjects();
   const groups = useSidebarProjectGroups();
-  const grouped = layoutMode === "group-rows" || layoutMode === "group-columns";
+  const grouped = usesSidebarGroups(layoutMode);
 
   const sidebarKeys = useWorkspaceFocusedThreadStore((state) =>
     grouped ? state.sidebarThreadKeys : null,
@@ -210,7 +211,7 @@ export function useWorkspacePanes(
     const rows = grouped
       ? withLaneGroups(projected, ordered, threads, drafts)
       : projected.filter((row) => row.length > 0);
-    const planes = layoutMode === "strip" ? [rows.flat()] : rows;
+    const planes = isStripMode(layoutMode) ? [rows.flat()] : rows;
     const panes = planes.flatMap((plane, planeIndex) =>
       plane.map((pane, slotIndex) =>
         layoutMode === "group-columns"

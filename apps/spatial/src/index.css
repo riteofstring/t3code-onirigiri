@@ -605,6 +605,24 @@
   gap: 8px;
 }
 
+.spatial-settings .spatial-layout-choices {
+  grid-template-columns: minmax(0, 2fr) 1px minmax(0, 1fr);
+}
+
+.spatial-settings .spatial-layout-choices::before {
+  content: "";
+  grid-area: 1 / 2;
+  background: var(--border);
+  margin-block: 8px;
+}
+
+.spatial-settings .spatial-layout-choices > [data-slot="toggle-group"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
 .spatial-settings .spatial-options {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }

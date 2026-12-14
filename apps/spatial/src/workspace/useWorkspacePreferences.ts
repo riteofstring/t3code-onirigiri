@@ -1,6 +1,7 @@
 import type { OnirigiriMinimapPlacement, WorkspaceFocusAnchor } from "@riteofstring/onirigiri";
 import { useCallback, useEffect, useState } from "react";
 
+import { isStripMode } from "./workspaceLayout";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 const STORAGE_KEY = "onirigiri-t3:workspace-preferences";
@@ -171,48 +172,58 @@ export function useFocusAnchorPreference(stageWidth: number) {
   return { automatic, focusAnchor, changeMode } as const;
 }
 
+type GridMode = Exclude<WorkspaceLayoutMode, "strip" | "group-strip">;
+
+function isGridMode(value: string | null): value is GridMode {
+  return value === "rows" || value === "group-rows" || value === "group-columns";
+}
+
 function isLayoutMode(value: string | null): value is WorkspaceLayoutMode {
-  return (
-    value === "rows" || value === "strip" || value === "group-rows" || value === "group-columns"
-  );
+  return isGridMode(value) || isStripMode(value);
+}
+
+function readLayoutSelection() {
+  const requested = new URLSearchParams(window.location.search).get("layout");
+  const mode = isLayoutMode(requested) ? requested : readItem(LAYOUT_MODE_KEY);
+  const lastGrid = readItem(GRID_MODE_KEY);
+  const lastGroup = readItem(GROUP_MODE_KEY) === "group-columns" ? "group-columns" : "group-rows";
+  const strip = isStripMode(mode);
+  let gridMode: GridMode = "rows";
+  if (isGridMode(mode)) gridMode = mode;
+  else if (mode === "group-strip") gridMode = lastGroup;
+  else if (strip && isGridMode(lastGrid)) gridMode = lastGrid;
+  return { gridMode, strip, groupMode: gridMode === "rows" ? lastGroup : gridMode } as const;
 }
 
 export function useLayoutModePreference() {
-  const [layoutMode, setLayoutMode] = useState((): WorkspaceLayoutMode => {
-    const stored = readItem(LAYOUT_MODE_KEY);
-    const requested = new URLSearchParams(window.location.search).get("layout");
-    return isLayoutMode(requested) ? requested : isLayoutMode(stored) ? stored : "rows";
-  });
+  const [{ gridMode, groupMode, strip }, setSelection] = useState(readLayoutSelection);
   const [layoutAtOpen, setLayoutAtOpen] = useState<WorkspaceLayoutMode | null>(null);
-  const [gridMode, setGridMode] = useState(() => {
-    const saved = readItem(GRID_MODE_KEY);
-    return isLayoutMode(saved) && saved !== "strip" ? saved : "rows";
-  });
-  const [groupMode, setGroupMode] = useState<"group-rows" | "group-columns">(() =>
-    readItem(GROUP_MODE_KEY) === "group-columns" ? "group-columns" : "group-rows",
-  );
+  const layoutMode = strip ? (gridMode === "rows" ? "strip" : "group-strip") : gridMode;
   useEffect(() => {
     writeItem(LAYOUT_MODE_KEY, layoutMode);
-    if (layoutMode !== "strip") writeItem(GRID_MODE_KEY, layoutMode);
-    if (layoutMode === "group-rows" || layoutMode === "group-columns")
-      writeItem(GROUP_MODE_KEY, layoutMode);
+    writeItem(GRID_MODE_KEY, gridMode);
+    writeItem(GROUP_MODE_KEY, groupMode);
     const url = new URL(window.location.href);
-    if (url.searchParams.get("layout") === layoutMode) {
+    if (isLayoutMode(url.searchParams.get("layout"))) {
       url.searchParams.delete("layout");
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [layoutMode]);
-  const onLayoutModeChange = (next: WorkspaceLayoutMode) => {
-    if (layoutMode !== "strip") setGridMode(layoutMode);
-    if (layoutMode === "group-rows" || layoutMode === "group-columns") setGroupMode(layoutMode);
-    setLayoutMode(next);
+  }, [layoutMode, gridMode, groupMode]);
+  const onGridModeChange = (next: GridMode) => {
+    setSelection((prev) => ({
+      ...prev,
+      gridMode: next,
+      groupMode: next === "rows" ? prev.groupMode : next,
+    }));
   };
   return {
     activeMode: layoutAtOpen ?? layoutMode,
     layoutMode,
     gridMode,
     groupMode,
-    onLayoutModeChange,
+    strip,
+    onGridModeChange,
+    onToggleStrip: () => setSelection((prev) => ({ ...prev, strip: !prev.strip })),
     advancedOpen: layoutAtOpen !== null,
     onAdvancedOpenChange: (open: boolean) => setLayoutAtOpen(open ? layoutMode : null),
   };
