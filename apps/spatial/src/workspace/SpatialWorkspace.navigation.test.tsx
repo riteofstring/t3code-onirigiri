@@ -219,8 +219,12 @@ function rowHeight() {
   return document.querySelector<HTMLInputElement>('input[aria-label="Row height in pixels"]')!;
 }
 
+function manualSize() {
+  return host.querySelector<HTMLButtonElement>('[aria-label="Pane size mode"] button')!;
+}
+
 async function openRows() {
-  if (rowHeight()) return;
+  if (host.querySelector(".spatial-settings")) return;
   await act(() =>
     host.querySelector<HTMLButtonElement>('[aria-label="Workspace controls"]')!.click(),
   );
@@ -549,8 +553,10 @@ it.each([
     );
     const limitedHeight = Math.min((cap ?? 1200) || height, height - 20);
     const toggleFullScreen = async () => {
+      await openRows();
       await act(() => {
-        host.querySelector<HTMLButtonElement>('[aria-label="Full screen panes"]')!.click();
+        const full = host.querySelector<HTMLButtonElement>('[aria-label="Full screen panes"]')!;
+        (full.getAttribute("aria-pressed") === "true" ? manualSize() : full).click();
       });
       await act(() => vi.advanceTimersByTime(120));
     };
@@ -602,9 +608,8 @@ it("restores the height cap at the fullscreen exit geometry swap", async () => {
       value: () => ({ finished: Promise.resolve() }),
     });
   }
-  await act(() => {
-    host.querySelector<HTMLButtonElement>('[aria-label="Full screen panes"]')!.click();
-  });
+  await openRows();
+  await act(() => manualSize().click());
   expect(host.querySelector('[data-spatial-full-screen-transition="out"]')).not.toBeNull();
   await act(() => vi.advanceTimersByTime(119));
   expect(focusedPaneHeight()).toBe(2160);
@@ -614,7 +619,7 @@ it("restores the height cap at the fullscreen exit geometry swap", async () => {
   expect(status()).toContain("right");
 });
 
-it("leaves full screen panes when committing a shorter row height", async () => {
+it("restores the saved row height when returning to manual sizing", async () => {
   localStorage.setItem(
     "onirigiri-t3:workspace-preferences",
     JSON.stringify({
@@ -624,10 +629,11 @@ it("leaves full screen panes when committing a shorter row height", async () => 
   );
   await render();
   await openRows();
-  expect(rowHeight().value).toBe(rowHeight().max);
+  expect(rowHeight()).toBeNull();
   await act(() => vi.advanceTimersByTime(120));
   expect(paneHeights().every((height) => height > 420)).toBe(true);
-  await changeHeight("420");
+  await act(() => manualSize().click());
+  await act(() => vi.advanceTimersByTime(120));
   expect(paneHeights()).toEqual([420, 420, 420]);
   expect(host.querySelector('[aria-label="Full screen panes"]')!.getAttribute("aria-pressed")).toBe(
     "false",
@@ -958,6 +964,7 @@ it("adds a pane beside a draft, owned by the latest thread of the draft's projec
 
 it("turns on full screen panes from a pane's maximize button, focused on that pane", async () => {
   await render("right");
+  await openRows();
   const fullScreen = () =>
     host.querySelector<HTMLButtonElement>('[aria-label="Full screen panes"]')!;
   const button = (label: string) =>
@@ -1012,6 +1019,7 @@ it("switches a maximized pane to full screen instead of cancelling both", async 
     JSON.stringify({ maximizeOnePane: true }),
   );
   await render("right");
+  await openRows();
   const fullScreen = () =>
     host.querySelector<HTMLButtonElement>('[aria-label="Full screen panes"]')!;
   const button = (label: string) =>

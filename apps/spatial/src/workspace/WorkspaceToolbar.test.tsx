@@ -533,10 +533,12 @@ it("shows the minimap by default and toggles it from an icon button", async () =
 
 it("maximizes all panes edge to edge through the preference", async () => {
   await click("Workspace controls");
+  expect(host.querySelector('[aria-label="Full screen panes"]')).toBeNull();
+  await click("Advanced workspace controls");
   await click("Full screen panes");
   expect(settings().maximizeAll).toBe(true);
   expect(button("Full screen panes").getAttribute("aria-pressed")).toBe("true");
-  await click("Full screen panes");
+  await click("Manual");
   expect(settings().maximizeAll).toBe(false);
   expect(button("Full screen panes").getAttribute("aria-pressed")).toBe("false");
 });
@@ -778,7 +780,7 @@ it("remembers when to move the camera separately from where it lands", async () 
   };
   await open();
   expect(button("Always").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Alignment").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
   await click("Center");
   await click("If needed");
   await click("Nearest edge");
@@ -790,7 +792,7 @@ it("remembers when to move the camera separately from where it lands", async () 
   await open();
   expect(button("Nearest edge").getAttribute("aria-pressed")).toBe("true");
   expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
-  await click("Alignment");
+  await click("Aligned");
   expect(button("Center").getAttribute("aria-pressed")).toBe("true");
   expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
 });

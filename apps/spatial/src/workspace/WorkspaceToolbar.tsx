@@ -163,32 +163,6 @@ export function WorkspaceToolbar({
                 </svg>
               </Button>
               <Button
-                aria-label="Full screen panes"
-                aria-pressed={preferences.maximizeAll}
-                tooltip="Full screen panes"
-                onClick={() => onPreferencesChange({ maximizeAll: !preferences.maximizeAll })}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                >
-                  {preferences.maximizeAll ? (
-                    <>
-                      <rect x="2" y="5" width="9" height="9" rx="1" />
-                      <path d="M5 2h8a1 1 0 0 1 1 1v8" />
-                    </>
-                  ) : (
-                    <>
-                      <path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4" />
-                      <rect x="5" y="5" width="6" height="6" rx="1" />
-                    </>
-                  )}
-                </svg>
-              </Button>
-              <Button
                 aria-label="Minimap"
                 aria-pressed={preferences[minimapKey]}
                 tooltip={preferences[minimapKey] ? "Hide minimap" : "Show minimap"}

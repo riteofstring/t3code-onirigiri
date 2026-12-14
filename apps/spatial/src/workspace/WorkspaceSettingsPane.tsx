@@ -100,15 +100,15 @@ function LayoutChoices({
       <small role="status">
         {grouped
           ? strip
-            ? "Panes follow sidebar order. Choose Freeform to reorder them."
+            ? "Freeform lets you reorder the strip."
             : `Moving between ${gridMode === "group-columns" ? "columns" : "rows"} updates sidebar groups. Working folders stay the same.`
           : strip
-            ? "Arrange panes in one row independently of the sidebar."
-            : "Arrange panes freely without changing sidebar groups."}
+            ? "Reordering leaves sidebar groups unchanged."
+            : "Moves leave sidebar groups unchanged."}
       </small>
       {grouped && !strip && (
         <div className="spatial-settings-row">
-          <span>Group direction</span>
+          <span>Direction</span>
           <ToggleGroup
             aria-label="Group direction"
             value={[gridMode]}
@@ -173,10 +173,10 @@ function FocusCamera({
       <small>
         {focusCamera === "always"
           ? "Follow focus whenever you select another pane."
-          : "Stay still until the focused pane is partly or fully out of view."}
+          : "Move only when a pane is clipped or off screen."}
       </small>
       <div className="spatial-settings-row">
-        <span>Focus position</span>
+        <span>Position</span>
         <ToggleGroup
           aria-label="Focus position"
           value={[focusPlacement]}
@@ -184,15 +184,15 @@ function FocusCamera({
             if (value === "nearest" || value === "anchor") changePlacement(value);
           }}
         >
-          <Toggle value="anchor">Alignment</Toggle>
+          <Toggle value="anchor">Aligned</Toggle>
           <Toggle value="nearest">Nearest edge</Toggle>
         </ToggleGroup>
       </div>
       <small>
         {!nearest
           ? fitting
-            ? "Fit to window aligns the focused pane at the top left."
-            : "When the camera moves, use the alignment below."
+            ? "Fit to window aligns panes at the top left."
+            : "Use the chosen alignment when the camera moves."
           : focusCamera === "always"
             ? "Snap even fully visible panes to the nearest edge as focus moves."
             : "Move just far enough to reveal the focused pane."}
@@ -208,7 +208,7 @@ function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
   return (
     <div className="spatial-settings-row spatial-alignment">
       <span>
-        Pane alignment{automatic && <span className="spatial-alignment-result"> · {position}</span>}
+        Alignment{automatic && <span className="spatial-alignment-result"> · {position}</span>}
       </span>
       <small>Auto centers in workspaces {AUTO_CENTER_WIDTH} px or wider.</small>
       <ToggleGroup
@@ -246,7 +246,7 @@ function OverviewToggle({
 }) {
   return (
     <div className="spatial-settings-row">
-      <span>{label}</span>
+      <span>{label === "Overview statuses" ? "Chat statuses" : "Minimap"}</span>
       <ToggleGroup
         aria-label={label}
         value={[enabled ? "on" : "off"]}
@@ -306,7 +306,7 @@ export function WorkspaceSettingsPane({
       };
     };
   }, [settingsViewRef]);
-  const height = preferences.maximizeAll ? "viewport" : (focusedRowHeight ?? preferences.rowHeight);
+  const height = focusedRowHeight ?? preferences.rowHeight;
   const capped =
     !strip && preferences.maxRowHeight > 0 && maxRowHeight === preferences.maxRowHeight;
   return (
@@ -326,6 +326,26 @@ export function WorkspaceSettingsPane({
       <header className="spatial-settings-header">
         <h2>Workspace settings</h2>
         <Button
+          size="sm"
+          variant="ghost-muted"
+          aria-label="Option hints"
+          aria-pressed={showHints}
+          onClick={() => setShowHints(!showHints)}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          >
+            <circle cx="8" cy="8" r="6.25" />
+            <path d="M8 7.5v3.5M8 5h.01" />
+          </svg>
+          Hints
+        </Button>
+        <Button
           ref={closeRef}
           size="icon-sm"
           variant="ghost-muted"
@@ -344,8 +364,9 @@ export function WorkspaceSettingsPane({
           </svg>
         </Button>
       </header>
-      <div ref={bodyRef} className="spatial-settings-body">
+      <div ref={bodyRef} className="spatial-settings-body" data-hints={showHints}>
         <section className="spatial-settings-layout">
+          <h3>Layout</h3>
           <LayoutChoices
             gridMode={gridMode}
             strip={strip}
@@ -356,59 +377,29 @@ export function WorkspaceSettingsPane({
           {showHints && (
             <small>Each view remembers separate layouts for Freeform and Sidebar groups.</small>
           )}
-          <FocusCamera alignment={alignment} fitting={preferences.fitWindow} />
-          <div className="spatial-settings-row">
-            <span>Overview zoom</span>
-            <ToggleGroup
-              aria-label="Overview zoom"
-              value={[preferences.overviewZoom]}
-              onValueChange={([value]) => {
-                const choice = overviewZoomChoices.find((item) => item.value === value);
-                if (choice) update({ overviewZoom: choice.value });
-              }}
-            >
-              {overviewZoomChoices.map((choice) => (
-                <Toggle key={choice.value} value={choice.value}>
-                  {choice.label}
-                </Toggle>
-              ))}
-            </ToggleGroup>
-          </div>
-          <OverviewToggle
-            label="Overview statuses"
-            enabled={preferences.overviewStatuses}
-            onChange={(overviewStatuses) => update({ overviewStatuses })}
-          >
-            {showHints && (
-              <small>Show the status icon and label in the center of each chat in overview.</small>
-            )}
-          </OverviewToggle>
-          <OverviewToggle
-            label="Overview minimap"
-            enabled={preferences.overviewMinimap}
-            onChange={(overviewMinimap) => update({ overviewMinimap })}
-          >
-            {showHints && (
-              <small>Show the minimap in overview. Normal view keeps its own setting.</small>
-            )}
-          </OverviewToggle>
         </section>
         <section className="spatial-settings-sizes" aria-label="Pane size">
           <div className="spatial-settings-layout">
-            <div className="spatial-settings-row">
-              <span>Pane size</span>
+            <div className="spatial-settings-row spatial-size-mode">
+              <h3>Pane size</h3>
               <ToggleGroup
                 aria-label="Pane size mode"
-                value={[preferences.fitWindow ? "fit" : "manual"]}
+                value={[
+                  preferences.maximizeAll ? "full" : preferences.fitWindow ? "fit" : "manual",
+                ]}
                 onValueChange={([value]) => {
-                  if (value) update({ fitWindow: value === "fit", maximizeAll: false });
+                  if (value === "full") update({ maximizeAll: true });
+                  else if (value) update({ fitWindow: value === "fit", maximizeAll: false });
                 }}
               >
                 <Toggle value="manual">Manual</Toggle>
                 <Toggle value="fit">Fit to window</Toggle>
+                <Toggle value="full" aria-label="Full screen panes">
+                  Full screen
+                </Toggle>
               </ToggleGroup>
             </div>
-            {preferences.fitWindow && (
+            {!preferences.maximizeAll && preferences.fitWindow && (
               <>
                 {(["fitAcross", "fitDown"] as const).map((key) => {
                   const label = key === "fitAcross" ? "Panes across" : "Rows down";
@@ -441,7 +432,7 @@ export function WorkspaceSettingsPane({
               </>
             )}
           </div>
-          {!preferences.fitWindow && (
+          {!preferences.maximizeAll && !preferences.fitWindow && (
             <>
               <div className="spatial-settings-row">
                 <RowHeightControl
@@ -482,36 +473,58 @@ export function WorkspaceSettingsPane({
             </>
           )}
         </section>
-        <WorkspaceOptions
-          preferences={preferences}
-          onPreferencesChange={update}
-          showHints={showHints}
-          onShortcuts={onShortcuts}
-        />
-      </div>
-      <footer className="spatial-settings-footer">
-        <Button
-          size="sm"
-          variant="ghost-muted"
-          aria-label="Option hints"
-          aria-pressed={showHints}
-          onClick={() => setShowHints(!showHints)}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
+        <section className="spatial-settings-layout">
+          <h3>Focus</h3>
+          <FocusCamera alignment={alignment} fitting={preferences.fitWindow} />
+        </section>
+        <section className="spatial-settings-layout">
+          <h3>Overview</h3>
+          <div className="spatial-settings-row">
+            <span>Zoom</span>
+            <ToggleGroup
+              aria-label="Overview zoom"
+              value={[preferences.overviewZoom]}
+              onValueChange={([value]) => {
+                const choice = overviewZoomChoices.find((item) => item.value === value);
+                if (choice) update({ overviewZoom: choice.value });
+              }}
+            >
+              {overviewZoomChoices.map((choice) => (
+                <Toggle key={choice.value} value={choice.value}>
+                  {choice.label}
+                </Toggle>
+              ))}
+            </ToggleGroup>
+          </div>
+          <OverviewToggle
+            label="Overview statuses"
+            enabled={preferences.overviewStatuses}
+            onChange={(overviewStatuses) => update({ overviewStatuses })}
           >
-            <circle cx="8" cy="8" r="6.25" />
-            <path d="M8 7.5v3.5M8 5h.01" />
-          </svg>
-          Hints
-        </Button>
-        <span role="status">Changes apply live.</span>
-      </footer>
+            {showHints && (
+              <small>Show the status icon and label in the center of each chat in overview.</small>
+            )}
+          </OverviewToggle>
+          <OverviewToggle
+            label="Overview minimap"
+            enabled={preferences.overviewMinimap}
+            onChange={(overviewMinimap) => update({ overviewMinimap })}
+          >
+            {showHints && (
+              <small>Show the minimap in overview. Normal view keeps its own setting.</small>
+            )}
+          </OverviewToggle>
+        </section>
+        <section className="spatial-settings-layout">
+          <h3>Options</h3>
+          <WorkspaceOptions
+            preferences={preferences}
+            onPreferencesChange={update}
+            showHints={showHints}
+            onShortcuts={onShortcuts}
+          />
+        </section>
+      </div>
     </aside>
   );
 }
