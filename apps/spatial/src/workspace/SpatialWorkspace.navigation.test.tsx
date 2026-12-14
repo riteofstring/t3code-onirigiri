@@ -1487,12 +1487,13 @@ it.each(["group-rows", "group-columns"])(
     await render();
     const world = host.querySelector<HTMLElement>("[data-onirigiri-world-surface]")!;
     Object.defineProperty(world, "offsetWidth", { value: 2400 });
+    let width = 1200;
     let offset = 0;
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
       this: HTMLElement,
     ) {
       const pane = fixture.panes.find((p) => p.paneId === this.dataset.onirigiriPaneId);
-      if (!pane) return new DOMRect(0, 0, 1200, 900);
+      if (!pane) return new DOMRect(0, 0, width, 900);
       const x = (pane.slotIndex ?? 0) * 210 + 150;
       const y = (pane.planeIndex ?? 0) * 310 + 50;
       return new DOMRect(x + offset, y + offset, 200, 300);
@@ -1517,6 +1518,18 @@ it.each(["group-rows", "group-columns"])(
       columns ? ["275px", "485px"] : ["225px", "535px"],
     );
     expect(labels.every((label) => label.isConnected && !label.hidden)).toBe(true);
+    await act(() => {
+      width = 390;
+      world.style.transform = "translate(0px, 0px)";
+    });
+    const visibleNames = () =>
+      labels.filter((label) => !label.hidden).map((label) => label.textContent);
+    expect(visibleNames().sort()).toEqual(columns ? ["Playback", "Playlists"] : ["Playback"]);
+    if (!columns) {
+      await key("ArrowUp");
+      await act(() => vi.advanceTimersByTime(500));
+      expect(visibleNames()).toEqual(["Playlists"]);
+    }
     await key("o");
     await act(() => vi.advanceTimersByTime(1500));
     expect(host.querySelector(".spatial-group-labels")).toBeNull();

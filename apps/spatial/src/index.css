@@ -611,9 +611,18 @@
   max-width: 144px;
   padding-inline: 8px;
 }
-.spatial-group-labels[data-axis="rows"][data-narrow="true"] .spatial-group-label {
-  left: 32px;
-  border-left: none;
+.spatial-group-labels[data-narrow="true"] {
+  bottom: auto;
+  height: 36px;
+  background: var(--spatial-stage);
+  border-bottom: 1px solid var(--border);
+}
+.spatial-group-labels[data-narrow="true"] .spatial-group-label > span {
+  display: block;
+  max-width: calc(100vw - 48px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-block: 1px;
 }
 .spatial-group-labels[data-axis="columns"] .spatial-group-label:not([hidden]) {
   top: 0;

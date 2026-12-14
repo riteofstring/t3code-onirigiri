@@ -17,7 +17,7 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
 
   const position = () => {
     const view = stage.getBoundingClientRect();
-    const narrow = view.width < 600;
+    const narrow = !columns && view.width < 600;
     let focused: string | null | undefined;
     let firstTop = Infinity;
     const length = columns ? view.width : view.height;
@@ -36,22 +36,32 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
       } else bounds.set(id, { start, end });
     }
     overlay.dataset.narrow = String(narrow);
+    if (narrow && focused === undefined) {
+      let largest = 0;
+      for (const [id, band] of bounds) {
+        const visible = Math.min(length, band.end) - Math.max(0, band.start);
+        if (visible > largest) {
+          largest = visible;
+          focused = id;
+        }
+      }
+    }
     if (columns && Number.isFinite(firstTop)) overlay.style.top = Math.max(8, firstTop - 61) + "px";
     for (const [id, label] of names) {
       const band = bounds.get(id);
       const start = Math.max(0, band?.start ?? length);
       const end = Math.min(length, band?.end ?? 0);
       const extent = end - start;
-      label.hidden = extent <= 0 || (!columns && narrow && extent < 44 && id !== focused);
+      label.hidden = narrow ? id !== focused : extent <= 0;
       if (label.hidden) continue;
       label.dataset.active = String(id === focused);
       if (columns) {
         label.style.left = (start + end) / 2 + "px";
         label.style.width = Math.max(0, extent - 8) + "px";
       } else {
-        const center = (start + end) / 2;
-        const top = narrow ? Math.min(start + 24, center) : center;
-        label.style.top = Math.max(20, Math.min(length - 20, top)) + "px";
+        label.style.top = narrow
+          ? "18px"
+          : Math.max(20, Math.min(length - 20, (start + end) / 2)) + "px";
       }
     }
   };

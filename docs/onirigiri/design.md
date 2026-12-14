@@ -117,6 +117,8 @@ This page records constraints that span files and are easy to break without noti
   row names aligned on the left and column or Strip names along the top. Each group ID
   gets one label, including a single label for Ungrouped. The overlay tracks pane and world
   transforms during movement, independently of the delayed empty-cell measurements.
+  Below 600 px, row overview shows one fixed header for the focused group. When focus is
+  on an empty cell, the largest visible row supplies the name.
 - Strip flattens Freeform or group rows after placing tabs and tools. Both group directions share
   one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
   Grouped Strip keeps sidebar order when a horizontal move is attempted. Freeform Strip supports
