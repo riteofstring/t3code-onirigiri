@@ -202,7 +202,7 @@ This page records constraints that span files and are easy to break without noti
   within a second of a wheel, touch or key event outside the composer, so a timeline following a
   running turn does not hold its chat live.
   Nothing is removed for a move, because rebuilding a chat on arrival costs most of a second and
-  removing several froze the start of the move. Motion admits no new trees.
+  removing several froze the start of the move. A newly focused chat can start its composer during motion. Its timeline and other new panes wait for the camera to settle.
 - At rest visible chats load one at a time: the focused chat first, then the nearest. Each mounts
   its composer, then its timeline two frames later, and the next chat starts once the one before
   it is interactive, or 2.5 s after that one started waiting if it never is. Other visible panes
@@ -210,10 +210,8 @@ This page records constraints that span files and are easy to break without noti
   the move needs no loading: the focused one never left the screen, and the other
   visible ones leave their pictures one every two frames, nearest first, because rendering them
   all in the stopping frame was one long stall.
-- Overview uses saved pictures when available. Without one, a ready chat stays visible during
-  navigation. For other chats in or near the viewport, a read-only excerpt uses the thread
-  projection without mounting a composer or router. Only chats with no usable text, live
-  content or picture need a title card. The status overlay is independent of this choice.
+- Overview uses saved pictures when available. A ready chat stays live until a picture has
+  decoded. A chat with neither uses the title card. Status overlays work with all three.
   Normal arrival and neighbour preparation pause while overview is open. Background picture
   preparation still proceeds one chat at a time.
 - When idle, one offscreen chat at a time is mounted only to take its picture: the chat focused
@@ -240,8 +238,9 @@ This page records constraints that span files and are easy to break without noti
 
 ## Pictures
 
-Unmounted thread panes prefer the last synchronized picture, then recent messages from the thread
-projection. A shell card appears only when neither source is available.
+Unmounted thread panes use the last available capture of the same pane at its current geometry.
+With no usable capture or live content, the fallback is the existing thread card. Message excerpts
+cannot reproduce a pane's layout, scroll position or composer.
 
 - During motion a chat with a usable picture shows that picture, even when slightly out of date,
   including a chat with a running turn or a pending request. A mounted chat stays live until a picture at its current

@@ -1,4 +1,4 @@
-import { PaneLoading } from "./ThreadCard";
+import { PaneLoading, ThreadCard } from "./ThreadCard";
 import { COMPOSER_NAVIGATION } from "./composerNavigation";
 import { flushPaneVisualChanges, observePaneVisualChanges } from "./paneVisualChanges";
 import { useOnirigiriPaneContentReady, useOnirigiriPaneInteractive } from "@riteofstring/onirigiri";
@@ -60,7 +60,6 @@ import {
 
 import { usePaneActivity } from "./paneActivity";
 import { ThreadDataReady } from "./ThreadDataReady";
-import { ChatPaneStandIn } from "./ChatPaneStandIn";
 import { type ChatRemoval, PaneLifecycleContext, usePaneMounted } from "./paneLifecycle";
 import { hasLivePaneProducer, livePaneProducer } from "./panePictureSnapshot";
 import { describeElement, pictureLog, pictureStatusRequested } from "./PictureStatusPanel";
@@ -160,7 +159,7 @@ function usePaneContent(
         if (idle !== null) cancelIdleCallback(idle);
         if (dwell !== null) clearTimeout(dwell);
         idle = dwell = null;
-        if (lifecycle?.isMoving()) {
+        if (!focused && lifecycle?.isMoving()) {
           return;
         } else if (focused || visible) {
           if (focused || !snapshots?.hasFreshPicture(paneId)) show();
@@ -403,7 +402,13 @@ const PaneBody = memo(function PaneBody({
     [paneControls, preparing],
   );
 
-  const paneComposerRef = usePaneComposerHandle(active);
+  const arrivalText = useRef("");
+  const focusOnArrival = useRef(false);
+  const [composerNavigations, setComposerNavigations] = useState(0);
+  const onComposerAttach = useCallback(() => {
+    if (arrivalText.current) setComposerNavigations((count) => count + 1);
+  }, []);
+  const paneComposerRef = usePaneComposerHandle(active, onComposerAttach);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollPositions = useRef<{ top: number; atEnd: boolean }[]>([]);
@@ -411,7 +416,6 @@ const PaneBody = memo(function PaneBody({
   const scrollGestureAt = useRef(-Infinity);
   const scrollPointers = useRef(new Set<number>());
   const changedSincePicture = useRef(false);
-  const arrivalText = useRef("");
   const noteLocalEdit = (event: { target: EventTarget }) => {
     if (!(event.target instanceof Element && event.target.closest(COMPOSER_EDITOR)))
       localStateAtRisk.current = true;
@@ -487,8 +491,6 @@ const PaneBody = memo(function PaneBody({
   const activity = usePaneActivity(active, liveVisible, contentRef);
   const storedPicture = mounted ? null : (snapshots?.timelinePicture(paneId)?.url ?? null);
 
-  const focusOnArrival = useRef(false);
-  const [composerNavigations, setComposerNavigations] = useState(0);
   const focusedRef = useRef(focused);
   // oxlint-disable-next-line react/refs -- The window key listener reads the latest focus without being added again.
   focusedRef.current = focused;
@@ -527,7 +529,11 @@ const PaneBody = memo(function PaneBody({
     if (!lifecycle || !focused || !workspaceActive) return;
     const capture = (event: KeyboardEvent) => {
       if (
-        (!focusOnArrival.current && mounted && composerReady && interactive) ||
+        (!focusOnArrival.current &&
+          mounted &&
+          composerReady &&
+          interactive &&
+          paneComposerRef.current) ||
         event.defaultPrevented ||
         event.altKey ||
         event.ctrlKey ||
@@ -811,7 +817,8 @@ const PaneBody = memo(function PaneBody({
                   <ThreadDataReady thread={thread} />
                 ) : null}
                 {mounted || storedPicture ? null : (
-                  <ChatPaneStandIn
+                  <ThreadCard
+                    variant="summary"
                     environmentId={thread.environmentId}
                     threadId={thread.threadId}
                   />
@@ -953,7 +960,7 @@ function PaneScrollState({
   );
 }
 
-export function usePaneComposerHandle(active: boolean): ComposerHandleRef {
+export function usePaneComposerHandle(active: boolean, onAttach?: () => void): ComposerHandleRef {
   const appComposerRef = useComposerHandleContext();
   const [pane] = useState(() => {
     let handle: ChatComposerHandle | null = null;
@@ -966,6 +973,7 @@ export function usePaneComposerHandle(active: boolean): ComposerHandleRef {
         set current(next: ChatComposerHandle | null) {
           if (connected && connected.current === handle) connected.current = next;
           handle = next;
+          if (next) onAttach?.();
         },
       },
       connect(app: ComposerHandleRef) {

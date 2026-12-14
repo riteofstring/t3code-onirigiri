@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   mounted: true,
   interactive: false,
   composerVersion: 0,
+  handleAttached: true,
   composerActions: [] as number[],
   dataReadyThreads: new Set<string>(),
   activeKeys: 0,
@@ -93,6 +94,7 @@ vi.mock("@t3tools/web/src/state/entities", async () => {
         () => state.revision,
       );
       return {
+        title: "New thread",
         updatedAt: state.shellUpdatedAt,
         hasPendingApprovals: state.pendingApproval,
         hasPendingUserInput: state.pendingQuestion,
@@ -157,7 +159,7 @@ vi.mock("@t3tools/web/src/components/ThreadRouteView", async () => {
     const composerRef = useComposerHandleContext();
     const version = state.composerVersion;
     useImperativeHandle(
-      composerRef,
+      state.handleAttached ? composerRef : null,
       () =>
         ({
           isModelPickerOpen: () => version % 2 === 1,
@@ -223,7 +225,7 @@ vi.mock("@t3tools/web/src/components/ThreadRouteView", async () => {
           return () => state.listeners.delete(listener);
         },
         () =>
-          `${state.status}:${state.checkoutReady}:${state.timelineReady}:${state.hasChatView}:${state.composerVersion}:${state.suspended}`,
+          `${state.status}:${state.checkoutReady}:${state.timelineReady}:${state.hasChatView}:${state.composerVersion}:${state.handleAttached}:${state.suspended}`,
       );
       return state.hasChatView ? (
         <>
@@ -325,6 +327,7 @@ beforeEach(() => {
   state.mounted = true;
   state.interactive = false;
   state.composerVersion = 0;
+  state.handleAttached = true;
   state.composerActions = [];
   state.dataReadyThreads.clear();
   state.activeKeys = 0;
@@ -987,7 +990,7 @@ it.each(["route", "timeline", "suspended content"])(
     state.timelineReady = pending !== "timeline";
     state.suspended = pending === "suspended content";
     await render(true, false, true);
-    expect(state.engineReady).toBe(false);
+    expect(state.engineReady).toBe(pending !== "route");
     await act(() => lifecycle!.setMoving(false));
     await act(() => vi.advanceTimersByTimeAsync(100));
     expect(state.engineReady).toBe(pending !== "route");
@@ -1049,7 +1052,22 @@ it("shows the stored picture until the chat mounts instead of an empty pane", as
   ).toHaveLength(0);
 });
 
-it("shows a header stand-in until a chat without a picture mounts, and not over a stored picture", async () => {
+it("mounts a newly focused composer during motion before the timeline is ready", async () => {
+  const { createPaneLifecycleStore } =
+    await vi.importActual<typeof import("./paneLifecycle")>("./paneLifecycle");
+  lifecycle = createPaneLifecycleStore([{ paneId, plane: 0, slot: 0 }], null);
+  lifecycle.registerChat(paneId, { blocksRemoval: () => true, prepareRemoval: vi.fn() });
+  lifecycle.setMoving(true);
+  lifecycle.setFocus(paneId);
+  state.interactive = true;
+  live();
+  await render(true, false, true, false);
+  expect(container.querySelector("textarea")).not.toBeNull();
+  expect(appComposerRef.current).not.toBeNull();
+  expect(lifecycle.timelineDeferred(paneId)).toBe(true);
+});
+
+it("uses the existing summary card until an unpictured neighbour mounts", async () => {
   const { createPaneLifecycleStore } =
     await vi.importActual<typeof import("./paneLifecycle")>("./paneLifecycle");
   lifecycle = createPaneLifecycleStore([{ paneId, plane: 0, slot: 0 }], paneId);
@@ -1057,17 +1075,17 @@ it("shows a header stand-in until a chat without a picture mounts, and not over 
   vi.stubGlobal("requestIdleCallback", () => 99);
   lifecycle.setMoving(true);
   await render(false, false, true);
-  const standIn = () => container.querySelector("[data-spatial-chat-stand-in]");
+  const card = () => container.querySelector("[data-thread-card]");
   expect(container.querySelector("textarea")).toBeNull();
-  expect(standIn()?.hasAttribute("inert")).toBe(true);
-  expect(standIn()?.querySelector("header")?.textContent).toContain("New thread");
+  expect(card()?.hasAttribute("inert")).toBe(true);
+  expect(card()?.textContent).toContain("New thread");
   await act(() => lifecycle!.setMoving(false));
   await act(() => vi.advanceTimersByTimeAsync(300));
   expect(container.querySelector("textarea")).not.toBeNull();
-  expect(standIn()).toBeNull();
+  expect(card()).toBeNull();
 });
 
-it("shows no header stand-in over a stored picture", async () => {
+it("shows no fallback card over a stored picture", async () => {
   const { createPaneLifecycleStore } =
     await vi.importActual<typeof import("./paneLifecycle")>("./paneLifecycle");
   lifecycle = createPaneLifecycleStore([{ paneId, plane: 0, slot: 0 }], paneId);
@@ -1076,7 +1094,7 @@ it("shows no header stand-in over a stored picture", async () => {
   vi.stubGlobal("requestIdleCallback", () => 99);
   lifecycle.setMoving(true);
   await render(false, false, true);
-  expect(container.querySelector("[data-spatial-chat-stand-in]")).toBeNull();
+  expect(container.querySelector("[data-thread-card]")).toBeNull();
 });
 
 it("cancels an offscreen content mount if motion starts before its idle callback", async () => {
@@ -1804,3 +1822,25 @@ it.each([true, false])(
     expect(container.querySelector("textarea")?.value).toBe("xz");
   },
 );
+
+it("delivers buffered text when the editor handle attaches after readiness", async () => {
+  const { createPaneLifecycleStore } =
+    await vi.importActual<typeof import("./paneLifecycle")>("./paneLifecycle");
+  lifecycle = createPaneLifecycleStore([{ paneId, plane: 0, slot: 0 }], paneId);
+  live();
+  state.interactive = true;
+  state.handleAttached = false;
+  state.checkoutReady = false;
+  await render(true, false, true);
+  await act(() =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", cancelable: true })),
+  );
+  state.checkoutReady = true;
+  await render(true, false, true);
+  expect(container.querySelector("textarea")?.value).toBe("");
+  state.handleAttached = true;
+  await render(true, false, true);
+  expect(appComposerRef.current).not.toBeNull();
+  expect(container.querySelector("textarea")?.value).toBe("z");
+  expect(state.composerActions).toEqual([0]);
+});

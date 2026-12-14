@@ -113,7 +113,7 @@ import {
 import { PaneLifecycleContext, createPaneLifecycleStore } from "./paneLifecycle";
 import { SavedPanePicture } from "./SavedPanePicture";
 import { spatialBrowserOccluders } from "./spatialBrowserOccluders";
-import { OverviewChat } from "./OverviewChat";
+import { ThreadCard } from "./ThreadCard";
 import { SpatialWorkspaceActiveContext, ThreadPane } from "./ThreadPane";
 import { canTakeTab, toolPaneSurface, toolPaneSurfaces, type ToolPane } from "./useToolPanes";
 import { beginFullScreenGrow, FullScreenBorder, useFullScreenBorder } from "./FullScreenBorder";
@@ -2177,8 +2177,8 @@ function SpatialWorkspaceView({
       const inOverview =
         overview || workspaceRef.current?.getSnapshot().presentationMode === "overview";
       const card = (
-        <OverviewChat
-          overview={inOverview}
+        <ThreadCard
+          variant={inOverview ? "title" : "summary"}
           environmentId={data.environmentId}
           threadId={data.threadId}
         />

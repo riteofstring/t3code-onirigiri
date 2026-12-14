@@ -441,6 +441,7 @@ export function createPaneLifecycleStore(
   const store = {
     registerChat: (paneId: string, chat: ChatRemoval) => {
       chats.set(paneId, chat);
+      if (moving && !overview && paneId === focused) mount(paneId);
       return () => {
         chats.delete(paneId);
         deferred.delete(paneId);
@@ -586,8 +587,12 @@ export function createPaneLifecycleStore(
         seenAt.set(paneId, performance.now());
       }
       if (moving) {
-        const arrived = paneId !== null && covered.delete(paneId);
-        if (arrived) motionHolds.set(paneId, true);
+        const arrived = paneId !== null && !overview;
+        if (arrived) {
+          covered.delete(paneId);
+          motionHolds.set(paneId, true);
+          if (chats.has(paneId)) mount(paneId);
+        }
         const left = previous === null ? undefined : chats.get(previous);
         const leaves =
           left !== undefined &&

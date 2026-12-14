@@ -50,7 +50,11 @@ export function ThreadCard({
           ? RUN_STATUS_LABEL[runStatus]
           : null;
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-background p-8 text-center text-foreground">
+    <div
+      inert
+      data-thread-card={variant}
+      className="flex h-full w-full flex-col items-center justify-center bg-background p-8 text-center text-foreground"
+    >
       <div
         data-overview-title={variant === "title" ? "" : undefined}
         className="relative flex w-full flex-col items-center gap-6"

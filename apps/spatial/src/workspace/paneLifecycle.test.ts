@@ -73,15 +73,19 @@ it.each(["batch", "successive"])(
   },
 );
 
-it("does not mount or release destinations while moving", () => {
+it("admits the focused composer during motion and waits to load its timeline and neighbours", () => {
   const store = make();
+  store.registerChat("p30", releasable());
   store.setPictures(() => true);
   store.setMoving(true);
   store.setFocus("p30");
   store.setVisible("p27", true);
   vi.advanceTimersByTime(5000);
-  expect(mounted(store)).toEqual(["p0"]);
+  expect(mounted(store)).toEqual(["p0", "p30"]);
+  expect(store.timelineDeferred("p30")).toBe(true);
+  expect(store.holdsLiveInMotion("p30")).toBe(true);
   store.setMoving(false);
+  store.setPresented("p30", true);
   expect(mounted(store)).toEqual(["p0", "p27", "p30"]);
 });
 
@@ -408,7 +412,7 @@ it("keeps chat DOM through a move, then admits a cold focused chat whole before 
   vi.advanceTimersByTime(48);
   expect(departing.prepareRemoval).toHaveBeenCalledOnce();
   expect(store.holdsLiveInMotion("p0")).toBe(false);
-  expect(mounted(store)).toEqual(["p0"]);
+  expect(mounted(store)).toEqual(["p0", "p5"]);
   store.setMoving(false);
   expect(mounted(store)).toEqual(["p0", "p5"]);
   expect(store.timelineDeferred("p5")).toBe(true);
@@ -468,12 +472,13 @@ it("covers no chat that was live for the move, and forgets the turns when the ne
   store.setMoving(true);
   store.setFocus("p5");
   store.setMoving(false);
+  const stoppedStep = store.revealStep();
   expect(store.coveredAtRest("p0")).toBe(false);
   expect(store.coveredAtRest("p1")).toBe(true);
   store.setMoving(true);
   vi.advanceTimersByTime(64);
   expect(store.coveredAtRest("p1")).toBe(true);
-  expect(store.revealStep()).toBe(0);
+  expect(store.revealStep()).toBe(stoppedStep);
 });
 
 it("holds a blocked chat live for the entire move", () => {
@@ -521,7 +526,6 @@ it("keeps background picture preparation behind the visible arrival and mounts i
   store.setPictures((id) => id !== "p7");
   store.setBackgroundPictures(true);
   store.setMoving(true);
-  store.setFocus("p7");
   store.setFocus("p5");
   store.setVisible("p5", true);
   store.setVisible("p6", true);
