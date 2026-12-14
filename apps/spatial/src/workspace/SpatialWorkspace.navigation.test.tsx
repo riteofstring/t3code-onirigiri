@@ -1586,9 +1586,7 @@ async function renderGroupedTabs(mode: "group-rows" | "group-columns") {
   return { tab, group, other };
 }
 
-it("keeps a detached chat in its original row when the sidebar rejects a drop", async () => {
-  const { tab, group, other } = await renderGroupedTabs("group-rows");
-  fixture.setGroup.mockResolvedValue({ _tag: "Failure" });
+async function dropOnTarget(tab: HTMLElement) {
   const anchor = host.querySelector('[data-onirigiri-pane-id="thread:e:target"]')!;
   Object.defineProperty(document, "elementsFromPoint", {
     configurable: true,
@@ -1603,6 +1601,26 @@ it("keeps a detached chat in its original row when the sidebar rejects a drop", 
   } finally {
     Reflect.deleteProperty(document, "elementsFromPoint");
   }
+}
+
+it("keeps the requested split when sidebar membership arrives after detaching", async () => {
+  const { tab, other } = await renderGroupedTabs("group-rows");
+  await dropOnTarget(tab);
+  fixture.panes = fixture.panes.map((p) =>
+    p.paneId === "thread:e:parked" ? { ...p, laneGroup: other, planeIndex: 1, slotIndex: 1 } : p,
+  );
+  await render();
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  const row = readPaneLayout("group-rows")!.columns.filter((c) => c.planeIndex === 1);
+  expect(row.map((c) => c.cells.map((cell) => cell.paneId))).toEqual([
+    ["thread:e:target", "thread:e:parked"],
+  ]);
+});
+
+it("keeps a detached chat in its original row when the sidebar rejects a drop", async () => {
+  const { tab, group, other } = await renderGroupedTabs("group-rows");
+  fixture.setGroup.mockResolvedValue({ _tag: "Failure" });
+  await dropOnTarget(tab);
   expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
     environmentId: "e",
     input: { threadId: "parked", group: other, expectedGroup: group },
@@ -1627,5 +1645,62 @@ it("detaches a tab into its sidebar column without shifting neighboring groups",
     { paneId: "thread:e:origin", plane: 0, slot: 0 },
     { paneId: "thread:e:target", plane: 0, slot: 1 },
     { paneId: "thread:e:parked", plane: 1, slot: 0 },
+  ]);
+});
+
+it("protects the adjacent sidebar column when splitting a chat", async () => {
+  const { tab, other } = await renderGroupedTabs("group-columns");
+  const neighbor = { ...pane("neighbor", 1, 1), laneGroup: other };
+  fixture.panes.push(neighbor);
+  fixture.readLocalApi.mockReturnValueOnce({ contextMenu: { show: async () => "split-down" } });
+  await act(async () => {
+    tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+  });
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  const layout = readPaneLayout("group-columns")!;
+  expect(layout.columns[0]!.cells.map((cell) => cell.paneId)).toEqual([
+    "thread:e:origin",
+    "thread:e:parked",
+  ]);
+  expect(threadLayoutPositions(layout)).toContainEqual({
+    paneId: neighbor.paneId,
+    plane: 1,
+    slot: 1,
+  });
+  await key("ArrowRight", true);
+  expect(fixture.setGroup).toHaveBeenCalledWith({
+    environmentId: "e",
+    input: { threadId: "parked", group: other, expectedGroup: { id: "a", name: "Playlists" } },
+  });
+});
+
+it("does not pull a chat into a different sidebar column", async () => {
+  window.history.replaceState(null, "", "/?layout=group-columns");
+  fixture.panes = [
+    { ...pane("origin", 0, 0), laneGroup: { id: "a", name: "First" } },
+    { ...pane("target", 0, 1), laneGroup: { id: "b", name: "Second" } },
+  ];
+  await render();
+  await command("BracketRight");
+  await key("ArrowRight");
+  expect(status()).toContain("Grid cell (1, 0), split 1: target");
+  expect(fixture.setGroup).not.toHaveBeenCalled();
+});
+
+it("moves a parked chat from a different group when splitting onto its host", async () => {
+  const { tab, group, other } = await renderGroupedTabs("group-rows");
+  fixture.shells = fixture.shells.map((t) => (t.id === "parked" ? { ...t, group: other } : t));
+  fixture.readLocalApi.mockReturnValueOnce({ contextMenu: { show: async () => "split-down" } });
+  await act(async () => {
+    tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+  });
+  expect(fixture.setGroup).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "e",
+    input: { threadId: "parked", group, expectedGroup: other },
+  });
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(readPaneLayout("group-rows")!.columns[0]!.cells.map((cell) => cell.paneId)).toEqual([
+    "thread:e:origin",
+    "thread:e:parked",
   ]);
 });

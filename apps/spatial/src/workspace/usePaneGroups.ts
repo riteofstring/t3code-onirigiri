@@ -49,13 +49,12 @@ const columnKeys: Record<string, "left" | "right"> = {
 };
 
 function destinationGroup(
-  workspace: OnirigiriWorkspaceHandle,
+  pane: WorkspacePaneDefinition,
   panes: readonly WorkspacePaneDefinition[],
   columns: boolean,
   delta: number,
 ) {
-  const { cursor } = workspace.getSnapshot();
-  const lane = (columns ? cursor.column : cursor.row) + delta;
+  const lane = ((columns ? pane.slotIndex : pane.planeIndex) ?? 0) + delta;
   const target = panes.find((p) => (columns ? p.slotIndex : p.planeIndex) === lane);
   if (target) return target.laneGroup;
   if (delta > 0 && panes.every((p) => p.laneGroup != null)) return null;
@@ -112,7 +111,7 @@ export function usePaneGroups(
         type: "error",
         title: "Enable Thread groups in Settings → Labs to move this pane.",
       });
-      return;
+      return false;
     }
     for (const draft of drafts)
       if (moved.has(threadPaneId(draft.environmentId, draft.threadId))) moveDraft(draft, group);
@@ -124,8 +123,11 @@ export function usePaneGroups(
         }),
       ),
     );
-    if (results.some((result) => result._tag === "Failure"))
+    if (results.some((result) => result._tag === "Failure")) {
       toastManager.add({ type: "error", title: "Could not update conversation groups" });
+      return false;
+    }
+    return true;
   });
 
   const moveStack = useStableCallback((id: string, group: Destination) => {
@@ -139,17 +141,17 @@ export function usePaneGroups(
     const { focusedPaneId } = workspace.getSnapshot();
     const pane = panes.find((p) => p.paneId === focusedPaneId);
     if (!pane) return false;
-    if (!isChat(pane)) return workspace.movePane(direction);
+    if (!isChat(pane)) return true;
     const delta = directionDelta[direction];
     const columns = mode === "group-columns";
     if (!columns && withinSplit(workspace, delta)) return workspace.movePane(direction);
-    const group = destinationGroup(workspace, panes, columns, delta);
+    const group = destinationGroup(pane, panes, columns, delta);
     if (group !== undefined) moveStack(pane.paneId, group);
     return true;
   });
   const onDock = useStableCallback((id: string, anchor: string) => {
     const group = panes?.find((p) => p.paneId === anchor)?.laneGroup;
-    if (group !== undefined) void apply([id], group);
+    return group === undefined ? undefined : apply([id], group);
   });
   return { labels, move, onDock };
 }

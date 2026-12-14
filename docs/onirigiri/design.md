@@ -118,7 +118,10 @@ This page records constraints that span files and are easy to break without noti
   one horizontal strip in sidebar order. The grid direction stays saved while Strip is on.
   Horizontal navigation and pane moves in a strip do not change conversation groups.
   Docking a chat beside another pane updates its sidebar group only in a linked grid.
-- Freeform starts with a single row across projects. It preserves manual positions without applying
+  A pending split waits for the destination membership. A rejected move leaves the detached
+  chat in its original group. In Columns, detaching stays within the group, and horizontal
+  pulls are disabled to keep neighboring groups in their columns.
+- Freeform starts with a compact grid in activity order across projects. It preserves manual positions without applying
   project order or group alignment. Project names remain visible as pane subtitles. Switching to
   Strip from Freeform uses the ordinary project strip and keeps the Freeform grid saved separately.
 - The project and group strips each keep a separate saved layout from the grids. Switching

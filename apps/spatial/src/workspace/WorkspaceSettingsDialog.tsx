@@ -44,9 +44,9 @@ function LayoutPreview({ mode }: { mode: WorkspaceSettings["layoutMode"] }) {
         </g>
       ) : mode === "freeform" ? (
         <>
-          <rect x="1" y="2" width="22" height="15" rx="2" />
+          <rect x="1" y="2" width="22" height="15" rx="2" opacity=".75" />
           <rect x="28" y="1" width="13" height="9" rx="2" opacity=".6" />
-          <rect x="28" y="14" width="30" height="16" rx="2" opacity=".8" />
+          <rect x="28" y="14" width="30" height="16" rx="2" opacity=".6" />
           <rect x="11" y="21" width="12" height="9" rx="2" opacity=".6" />
         </>
       ) : mode === "rows" ? (
@@ -91,12 +91,13 @@ function LayoutChoices({
   "gridMode" | "strip" | "onToggleStrip" | "groupMode" | "onGridModeChange"
 >) {
   const grouped = isGroupGrid(gridMode);
+  const gridName = grouped ? "Sidebar groups" : gridMode === "freeform" ? "Freeform" : "Projects";
   return (
     <>
-      <div className="spatial-layout-choices">
+      <div className="spatial-layout-choices" data-strip={strip}>
         <ToggleGroup
           variant="default"
-          aria-label="Organize by"
+          aria-label={strip ? "Return grid" : "Organize by"}
           value={[grouped ? "groups" : gridMode]}
           onValueChange={([value]) => {
             if (value === "groups") onGridModeChange(groupMode);
@@ -110,10 +111,14 @@ function LayoutChoices({
           <Toggle
             value="groups"
             aria-label="Sidebar groups"
-            aria-description="Moving chats between groups updates the sidebar and keeps their working folders"
+            aria-description={
+              strip
+                ? "Show the strip in sidebar order"
+                : "Moving chats updates the sidebar and keeps their working folders"
+            }
           >
             <LayoutPreview mode={grouped ? gridMode : groupMode} />
-            Sidebar groups<small>Across projects</small>
+            Sidebar groups<small>{strip ? "Sidebar order" : "Syncs moves"}</small>
           </Toggle>
           <Toggle
             value="freeform"
@@ -121,19 +126,33 @@ function LayoutChoices({
             aria-description="Arrange panes independently of the sidebar"
           >
             <LayoutPreview mode="freeform" />
-            Freeform<small>Manual layout</small>
+            Freeform<small>Manual</small>
           </Toggle>
         </ToggleGroup>
         <Toggle
           pressed={strip}
           onPressedChange={onToggleStrip}
           aria-label="Strip"
-          aria-description="Show the selected arrangement in one horizontal row"
+          aria-description={
+            strip
+              ? `Turn off to return to ${gridName}`
+              : "Show one horizontal row without changing sidebar groups"
+          }
         >
           <LayoutPreview mode="strip" />
-          Strip<small>One row</small>
+          Strip<small>{strip ? "On" : "Off"} · One row</small>
         </Toggle>
       </div>
+      {strip ? (
+        <small role="status">
+          {grouped
+            ? "Strip follows sidebar order. Moves leave groups unchanged."
+            : "Projects and Freeform share this strip."}{" "}
+          Turn off Strip to return to {gridName}.
+        </small>
+      ) : grouped ? (
+        <small>Moving panes updates sidebar groups. Working folders stay the same.</small>
+      ) : null}
       {grouped && !strip && (
         <div className="spatial-settings-row">
           <span>Group direction</span>
@@ -251,8 +270,7 @@ export function WorkspaceSettingsDialog({
             />
             {showHints && (
               <small>
-                Moving between sidebar groups keeps each chat’s working folder. Freeform and Strip
-                leave groups unchanged.
+                Each grid remembers its layout. Freeform and Strip leave groups unchanged.
               </small>
             )}
             <PaneAlignment alignment={alignment} />
@@ -282,7 +300,9 @@ export function WorkspaceSettingsDialog({
                 capped={capped}
                 onChange={(rowHeight) => update({ rowHeight, maximizeAll: false })}
               />
-              {!strip && (
+              {strip ? (
+                <small className="text-right">No height limit</small>
+              ) : (
                 <MaxSizeControl
                   ariaLabel="Maximum row height in pixels"
                   minimum={MIN_ROW_HEIGHT}

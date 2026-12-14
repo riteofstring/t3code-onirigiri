@@ -601,19 +601,24 @@
 .spatial-settings .spatial-options {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
-.spatial-settings .spatial-layout-choices {
-  grid-template-columns: minmax(0, 3fr) 1px minmax(0, 1fr);
+.spatial-settings
+  .spatial-layout-choices[data-strip="true"]
+  [data-slot="toggle-group"]
+  button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--border);
+  color: var(--foreground);
 }
 
-.spatial-settings .spatial-layout-choices::before {
-  content: "";
-  grid-area: 1 / 2;
-  background: var(--border);
-  margin-block: 8px;
+.spatial-settings
+  .spatial-layout-choices[data-strip="true"]
+  [data-slot="toggle-group"]
+  button[aria-pressed="true"]::before {
+  display: none;
 }
 
 .spatial-settings .spatial-layout-choices > [data-slot="toggle-group"] {
@@ -652,6 +657,19 @@
 .spatial-settings .spatial-layout-choices button {
   gap: 3px;
   height: 88px;
+}
+
+.spatial-settings .spatial-layout-choices > button {
+  height: 34px;
+  flex-direction: row;
+  gap: 8px;
+}
+.spatial-settings .spatial-layout-choices > button[aria-pressed="true"]::before {
+  top: calc(50% - 5px);
+}
+.spatial-settings .spatial-layout-choices > button svg {
+  width: 34px;
+  height: 20px;
 }
 
 .spatial-settings small {
@@ -844,22 +862,13 @@
     grid-template-columns: minmax(0, 1fr) 128px;
     column-gap: 12px;
   }
-  .spatial-settings .spatial-layout-choices {
-    grid-template-columns: 1fr;
-  }
-  .spatial-settings .spatial-layout-choices::before {
-    display: none;
-  }
-  .spatial-settings .spatial-layout-choices button {
-    height: 80px;
+  .spatial-settings .spatial-layout-choices [data-slot="toggle-group"] button {
+    height: 74px;
+    justify-content: flex-start;
+    padding-top: 10px;
     white-space: normal;
     text-align: center;
     font-size: 12px;
-  }
-  .spatial-settings .spatial-layout-choices > button {
-    height: 36px;
-    flex-direction: row;
-    gap: 8px;
   }
   .spatial-settings .spatial-layout-choices svg {
     width: 44px;
@@ -919,7 +928,7 @@
   }
 }
 
-@media (max-width: 520px) and (max-height: 740px) {
+@media (max-height: 760px) {
   .spatial-settings [data-slot="dialog-header"] {
     padding-block: 12px;
   }
@@ -931,13 +940,16 @@
   }
 }
 
-@media (max-width: 385px) {
-  .spatial-settings .spatial-layout-choices button {
+@media (max-width: 410px) {
+  .spatial-settings .spatial-layout-choices [data-slot="toggle-group"] button {
     font-size: 11px;
+    height: 72px;
   }
   .spatial-settings .spatial-layout-choices [data-slot="toggle-group"] small {
     display: none;
   }
+}
+@media (max-width: 385px) {
   .spatial-settings small {
     font-size: 10px;
   }

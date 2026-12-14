@@ -237,7 +237,11 @@ export function useWorkspacePanes(
     const rows = grouped
       ? withLaneGroups(projected, ordered, threads, drafts)
       : projected.filter((row) => row.length > 0);
-    const planes = isStripMode(layoutMode) ? [rows.flat()] : rows;
+    const planes = isStripMode(layoutMode)
+      ? [rows.flat()]
+      : freeform
+        ? freeformRows(rows.flat())
+        : rows;
     const panes = planes.flatMap((plane, planeIndex) =>
       plane.map((pane, slotIndex) =>
         layoutMode === "group-columns"
@@ -260,6 +264,14 @@ export function useWorkspacePanes(
     threads,
     toolPanes,
   ]);
+}
+
+function freeformRows(panes: OnirigiriPaneDefinition[]) {
+  const width = Math.ceil(Math.sqrt(panes.length));
+  const rows = [];
+  for (let start = 0; start < panes.length; start += width)
+    rows.push(panes.slice(start, start + width));
+  return rows;
 }
 
 function withLaneGroups(

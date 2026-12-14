@@ -19,13 +19,20 @@ export interface TabMenuSource {
   readonly selectedIds: readonly string[];
 }
 
-export function tabMenuItems(source: TabMenuSource): ContextMenuItem<TabMenuAction>[] {
+export function tabMenuItems(
+  source: TabMenuSource,
+  groupColumns = false,
+): ContextMenuItem<TabMenuAction>[] {
   const items: ContextMenuItem<TabMenuAction>[] = [];
   const siblings = source.tabIds.length > 1;
   if (siblings)
     items.push(
       { id: "split-down", label: "Split down", icon: "panel-bottom" },
-      { id: "new-column", label: "Move to a new column", icon: "columns-2" },
+      {
+        id: "new-column",
+        label: groupColumns ? "Detach within group" : "Move to a new column",
+        icon: "columns-2",
+      },
     );
   if (source.copyText)
     items.push({

@@ -284,7 +284,7 @@ it("starts Groups in rows, remembers columns and switches back to project rows",
   await click("Columns");
   expect(document.activeElement).toBe(button("Columns"));
   expect(button("Sidebar groups").querySelector("svg")?.dataset.layout).toBe("group-columns");
-  expect(button("Sidebar groups").textContent).toContain("Across projects");
+  expect(button("Sidebar groups").textContent).toContain("Syncs moves");
   expect(document.querySelector('[aria-label="Pane size"]')?.textContent).toContain("0 = no limit");
   expect(dialog?.querySelector('[role="status"]')?.textContent).toContain(
     "Layout applies on close.",
@@ -519,7 +519,10 @@ it("keeps Strip on across organization changes and restores the group direction 
   expect(button("Strip").getAttribute("aria-pressed")).toBe("true");
   expect(button("Sidebar groups").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
+  await click("Freeform");
+  expect(document.body.textContent).toContain("Turn off Strip to return to Freeform.");
   await click("Projects");
+  expect(document.body.textContent).toContain("Turn off Strip to return to Projects.");
   expect(button("Strip").getAttribute("aria-pressed")).toBe("true");
   expect(button("Projects").getAttribute("aria-pressed")).toBe("true");
   await click("Sidebar groups");

@@ -357,8 +357,8 @@ it("seeds Freeform by activity across projects and keeps chats and drafts indepe
     expect(original).toEqual([
       [id("fresh"), 0, 0],
       [id("three"), 0, 1],
-      [id("one"), 0, 2],
-      [id("two"), 0, 3],
+      [id("one"), 1, 0],
+      [id("two"), 1, 1],
     ]);
     expect(panes?.map((pane) => pane.subtitle)).toEqual(["p1", "p2", "p1", "p1"]);
     data.groups = [];
@@ -506,32 +506,41 @@ it.each(["group-rows", "group-columns", "freeform"] as const)(
   },
 );
 
-it("restores a Freeform split after switching tabs in a different layout", async () => {
-  tabs = joinChat(joinChat([], id("one"), id("two")).groups, id("two"), id("three")).groups;
-  drafts = [
-    { environmentId: "e", projectId: "p1", threadId: "fresh", draftId: "d1" } as WorkspaceDraft,
-  ];
-  await render("freeform");
-  const saved = placePaneInSplit(currentLayout(), id("three"), {
-    anchorPaneId: id("fresh"),
-    position: "below",
-  });
-  tabs = selectChatTab(tabs, id("two")).groups;
-  await render("freeform");
-  const fresh = currentLayout();
-  const restored = reconcilePaneLayout(
-    fresh,
-    restoreChatTabSlots(saved, tabs, fresh),
-    undefined,
-    0,
-    "freeform",
-  );
-  assertOnirigiriLayout(restored);
-  expect(restored.columns.map((column) => column.cells.map((cell) => cell.paneId))).toEqual([
-    [id("fresh"), id("two")],
-  ]);
-  expect(restored.cursor).toEqual(saved.cursor);
-});
+it.each(["freeform", "group-rows"] as const)(
+  "restores a %s split after switching tabs in a different layout",
+  async (mode) => {
+    tabs = joinChat(joinChat([], id("one"), id("two")).groups, id("two"), id("three")).groups;
+    drafts = [
+      {
+        environmentId: "e",
+        projectId: "p1",
+        threadId: "fresh",
+        draftId: "d1",
+        group: { id: "g", name: "Design" },
+      } as WorkspaceDraft,
+    ];
+    await render(mode);
+    const saved = placePaneInSplit(currentLayout(), id("three"), {
+      anchorPaneId: id("fresh"),
+      position: "below",
+    });
+    tabs = selectChatTab(tabs, id("two")).groups;
+    await render(mode);
+    const fresh = currentLayout();
+    const restored = reconcilePaneLayout(
+      fresh,
+      restoreChatTabSlots(saved, tabs, fresh),
+      undefined,
+      0,
+      mode,
+    );
+    assertOnirigiriLayout(restored);
+    expect(restored.columns.map((column) => column.cells.map((cell) => cell.paneId))).toEqual([
+      [id("fresh"), id("two")],
+    ]);
+    expect(restored.cursor).toEqual(saved.cursor);
+  },
+);
 
 it("keeps one visible tab when the host or selected thread is unavailable", async () => {
   tabs = joinChat([], id("missing"), id("three")).groups;

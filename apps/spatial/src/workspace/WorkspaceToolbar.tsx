@@ -218,9 +218,7 @@ export function WorkspaceToolbar({
             <Button
               aria-label={strip ? "Switch to 2D layout" : "Switch to strip layout"}
               tooltip={
-                strip
-                  ? "Return to the previous 2D layout"
-                  : "Show all panes in one row and keep the current grouping"
+                strip ? "Return to the saved grid" : "Show one row without changing sidebar groups"
               }
               onClick={onToggleStrip}
             >
