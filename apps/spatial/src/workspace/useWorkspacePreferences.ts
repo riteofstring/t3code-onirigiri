@@ -66,6 +66,7 @@ export interface WorkspacePreferences {
   maximizeOnePane: boolean;
   showGrid: boolean;
   focusOnClick: boolean;
+  overviewMinimap: boolean;
   overviewStatuses: boolean;
   showMinimap: boolean;
   toolTabs: boolean;
@@ -84,6 +85,7 @@ const defaults: WorkspacePreferences = {
   maximizeOnePane: false,
   showGrid: false,
   focusOnClick: false,
+  overviewMinimap: false,
   overviewStatuses: false,
   showMinimap: true,
   toolTabs: true,
@@ -136,6 +138,7 @@ function readPreferences(): WorkspacePreferences {
       maximizeOnePane: maximizeOnePane === true,
       showGrid: showGrid === true,
       focusOnClick: focusOnClick === true,
+      overviewMinimap: "overviewMinimap" in value && value.overviewMinimap === true,
       overviewStatuses: "overviewStatuses" in value && value.overviewStatuses === true,
       showMinimap: showMinimap !== false,
       toolTabs: toolTabs !== false,

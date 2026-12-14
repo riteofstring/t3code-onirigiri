@@ -5,10 +5,12 @@ import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
 import { WorkspaceShortcutsDialog, workspaceShortcutList } from "./WorkspaceShortcutsDialog";
 
 export function WorkspaceToolbar({
+  overview,
   controlsRef,
   shortcuts,
   ...settings
 }: WorkspaceSettings & {
+  overview: boolean;
   controlsRef: (element: HTMLDivElement | null) => void;
   shortcuts: OnirigiriShortcutBindings;
 }) {
@@ -20,6 +22,7 @@ export function WorkspaceToolbar({
     advancedOpen,
     onAdvancedOpenChange,
   } = settings;
+  const minimapKey = overview ? "overviewMinimap" : "showMinimap";
   const [open, setOpen] = useState(false);
   const mouseHoverRef = useRef(false);
   const pointerInsideRef = useRef(false);
@@ -187,9 +190,9 @@ export function WorkspaceToolbar({
               </Button>
               <Button
                 aria-label="Minimap"
-                aria-pressed={preferences.showMinimap}
-                tooltip={preferences.showMinimap ? "Hide minimap" : "Show minimap"}
-                onClick={() => onPreferencesChange({ showMinimap: !preferences.showMinimap })}
+                aria-pressed={preferences[minimapKey]}
+                tooltip={preferences[minimapKey] ? "Hide minimap" : "Show minimap"}
+                onClick={() => onPreferencesChange({ [minimapKey]: !preferences[minimapKey] })}
               >
                 <svg
                   aria-hidden="true"

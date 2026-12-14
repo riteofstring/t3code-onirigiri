@@ -15,7 +15,7 @@ import {
 let host: HTMLDivElement;
 let root: Root;
 
-function Workspace() {
+function Workspace({ overview = false }: { overview?: boolean }) {
   const [preferences, update] = useWorkspacePreferences();
   const [maximum, setMaximum] = useState(880);
   const layout = useLayoutModePreference();
@@ -24,6 +24,7 @@ function Workspace() {
   return (
     <WorkspaceTooltips>
       <WorkspaceToolbar
+        overview={overview}
         key={layout.layoutMode}
         {...layout}
         alignment={alignment}
@@ -158,6 +159,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewMinimap: false,
     overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
@@ -180,6 +182,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewMinimap: false,
     overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
@@ -201,6 +204,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewMinimap: false,
     overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
@@ -221,6 +225,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewMinimap: false,
     overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
@@ -429,6 +434,7 @@ it("uses safe defaults for malformed saved preferences", async () => {
     maximizeOnePane: false,
     showGrid: false,
     focusOnClick: false,
+    overviewMinimap: false,
     overviewStatuses: false,
     showMinimap: true,
     toolTabs: true,
@@ -774,10 +780,38 @@ it("remembers when to move the camera separately from where it lands", async () 
   expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
 });
 
+async function setOverviewOption(label: string, value: string) {
+  const group = document.querySelector('[aria-label="' + label + '"]')!;
+  const option = Array.from(group.querySelectorAll("button")).find((b) => b.textContent === value)!;
+  await act(() => option.click());
+}
+
+it("keeps overview and normal maps independent across toolbar toggles and reloads", async () => {
+  await click("Workspace controls");
+  await click("Minimap");
+  await click("Advanced workspace controls");
+  await setOverviewOption("Overview minimap", "On");
+  expect(settings()).toMatchObject({
+    showMinimap: false,
+    overviewMinimap: true,
+    overviewStatuses: false,
+  });
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await act(() => root.render(<Workspace overview />));
+  await click("Workspace controls");
+  expect(button("Minimap").getAttribute("aria-pressed")).toBe("true");
+  await click("Minimap");
+  expect(settings()).toMatchObject({ showMinimap: false, overviewMinimap: false });
+  await act(() => root.render(<Workspace />));
+  await click("Minimap");
+  expect(settings()).toMatchObject({ showMinimap: true, overviewMinimap: false });
+});
+
 it("remembers overview statuses independently of the minimap", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await click("On");
+  await setOverviewOption("Overview statuses", "On");
   expect(settings()).toMatchObject({ overviewStatuses: true, showMinimap: true });
   await act(() => root.unmount());
   root = createRoot(host);
@@ -785,6 +819,6 @@ it("remembers overview statuses independently of the minimap", async () => {
   expect(settings().overviewStatuses).toBe(true);
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await click("Off");
+  await setOverviewOption("Overview statuses", "Off");
   expect(settings().overviewStatuses).toBe(false);
 });

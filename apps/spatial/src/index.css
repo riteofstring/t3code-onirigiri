@@ -1061,6 +1061,10 @@
   }
 }
 
+.spatial-workspace [data-presentation-mode="overview"] [data-onirigiri-slot="minimap"] {
+  display: block;
+}
+
 .spatial-overview-statuses {
   position: absolute;
   inset: 0;

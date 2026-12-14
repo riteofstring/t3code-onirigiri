@@ -227,6 +227,35 @@ function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
   );
 }
 
+function OverviewToggle({
+  label,
+  enabled,
+  onChange,
+  children,
+}: {
+  label: string;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="spatial-settings-row">
+      <span>{label}</span>
+      <ToggleGroup
+        aria-label={label}
+        value={[enabled ? "on" : "off"]}
+        onValueChange={([value]) => {
+          if (value) onChange(value === "on");
+        }}
+      >
+        <Toggle value="off">Off</Toggle>
+        <Toggle value="on">On</Toggle>
+      </ToggleGroup>
+      {children}
+    </div>
+  );
+}
+
 export function WorkspaceSettingsPane({
   alignment,
   preferences,
@@ -339,22 +368,24 @@ export function WorkspaceSettingsPane({
               ))}
             </ToggleGroup>
           </div>
-          <div className="spatial-settings-row">
-            <span>Overview statuses</span>
-            <ToggleGroup
-              aria-label="Overview statuses"
-              value={[preferences.overviewStatuses ? "on" : "off"]}
-              onValueChange={([value]) => {
-                if (value) update({ overviewStatuses: value === "on" });
-              }}
-            >
-              <Toggle value="off">Off</Toggle>
-              <Toggle value="on">On</Toggle>
-            </ToggleGroup>
+          <OverviewToggle
+            label="Overview statuses"
+            enabled={preferences.overviewStatuses}
+            onChange={(overviewStatuses) => update({ overviewStatuses })}
+          >
             {showHints && (
               <small>Show the status icon and label in the center of each chat in overview.</small>
             )}
-          </div>
+          </OverviewToggle>
+          <OverviewToggle
+            label="Overview minimap"
+            enabled={preferences.overviewMinimap}
+            onChange={(overviewMinimap) => update({ overviewMinimap })}
+          >
+            {showHints && (
+              <small>Show the minimap in overview. Normal view keeps its own setting.</small>
+            )}
+          </OverviewToggle>
         </section>
         <section className="spatial-settings-sizes" aria-label="Pane size">
           <div className="spatial-settings-row">

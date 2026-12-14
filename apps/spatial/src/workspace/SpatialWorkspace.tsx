@@ -449,6 +449,7 @@ function SpatialWorkspaceView({
   const [workspacePadding, setWorkspacePadding] = useState(0);
   const [maximizedPaneId, setMaximizedPaneId] = useState<string | null>(null);
   const [overview, setOverview] = useState(false);
+  const showMinimap = overview ? preferences.overviewMinimap : preferences.showMinimap;
   const onPresentationModeChange = useCallback(
     (mode: string) => setOverview(mode === "overview"),
     [],
@@ -2277,6 +2278,7 @@ function SpatialWorkspaceView({
         data-spatial-full-screen-transition={fullScreenPhase ?? undefined}
       >
         <WorkspaceToolbar
+          overview={overview}
           alignment={alignment}
           preferences={preferences}
           focusedRowHeight={focusedRowHeight}
@@ -2330,7 +2332,7 @@ function SpatialWorkspaceView({
                     renderPane={renderPane}
                     renderPanePlaceholder={renderPanePlaceholder}
                     panePictures={!alwaysLive}
-                    showMinimap={preferences.showMinimap}
+                    showMinimap={showMinimap}
                     minimapPlacement={minimapPlacement}
                     onMinimapPlacementChange={setMinimapPlacement}
                     restPictureFade={!alwaysLive}
@@ -2345,13 +2347,13 @@ function SpatialWorkspaceView({
           </SpatialWorkspaceActiveContext>
         ) : null}
         {active &&
-          (preferences.showMinimap || (overview && preferences.overviewStatuses)) &&
+          (showMinimap || (overview && preferences.overviewStatuses)) &&
           stageElement &&
           panes &&
           initialPanes &&
           (alwaysLive || lifecycle) && (
             <PaneStatuses
-              minimap={preferences.showMinimap}
+              minimap={showMinimap}
               overview={overview && preferences.overviewStatuses}
               workspace={stageElement}
               panes={panes}
