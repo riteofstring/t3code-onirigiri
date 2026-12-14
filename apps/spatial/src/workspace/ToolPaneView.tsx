@@ -168,11 +168,14 @@ export function ToolPaneView({
   const rootRef = useRef<HTMLDivElement>(null);
   const activity = usePaneActivity(active, interactive, rootRef);
   const surfaceKind = surface?.kind;
-  // Arriving at a pane takes the keyboard from the chat left behind at once, so typing never lands
-  // there, and hands it to the pane's text field (file search, address bar) once that can take it.
   useEffect(() => {
     const root = rootRef.current;
     if (!active || !surfaceKind || surfaceKind === "terminal" || !root) return;
+    // Leave navigation keys with the workspace until the user enters the browser.
+    if (surfaceKind === "preview") {
+      if (!root.contains(view.document.activeElement)) root.focus({ preventScroll: true });
+      return;
+    }
     const focusField = () => {
       if (root.contains(view.document.activeElement) && view.document.activeElement !== root)
         return true;

@@ -146,7 +146,9 @@ vi.mock("@t3tools/web/src/components/ThreadSurfaceContent", async () => {
       useEffect(() => {
         if (autoFocus && surface.kind === "terminal") ref.current?.focus();
       }, [autoFocus, surface.kind]);
-      return surface.kind === "preview" ? (
+      return surface.kind === "diff" ? (
+        <div data-diff-slot />
+      ) : surface.kind === "preview" ? (
         <div data-browser-surface-slot="runtime-one" />
       ) : (
         <textarea ref={ref} data-terminal-owner="right-panel" aria-label="Terminal input" />
@@ -340,7 +342,7 @@ it("preserves Option word movement in chat fields and releases only the inactive
   expect(document.activeElement).toBe(chat);
 });
 
-it("puts the cursor in a non-terminal pane's text field on arrival, and not while inactive", async () => {
+it("puts the cursor in the file search field on arrival, and not while inactive", async () => {
   const filesPane = {
     ...terminalPane,
     kind: "surface",
@@ -358,21 +360,40 @@ it("puts the cursor in a non-terminal pane's text field on arrival, and not whil
   expect(document.activeElement).toBe(host.querySelector('[aria-label="Terminal input"]'));
 });
 
-const browserPane = {
-  ...terminalPane,
-  kind: "surface",
-  surface: { id: "preview", kind: "preview", resourceId: null },
-} as unknown as ToolPane;
+it.each(["ready", "late"] as const)(
+  "keeps workspace focus on browser arrival with a %s address bar",
+  async (timing) => {
+    const browser: ToolPane = { ...terminalPane, kind: "surface", surface: browserSurface("one") };
+    await render(false, browser);
+    const slot = host.querySelector("[data-browser-surface-slot]")!;
+    const address = document.createElement("input");
+    address.type = "url";
+    if (timing === "ready") slot.append(address);
+    host.querySelector<HTMLTextAreaElement>('[aria-label="Chat composer"]')!.focus();
+    await render(true, browser);
+    if (timing === "late") await act(async () => slot.append(address));
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(document.activeElement).toBe(host.querySelector("[data-spatial-surface]"));
+    address.focus();
+    await render(true, browser);
+    expect(document.activeElement).toBe(address);
+  },
+);
 
 async function arriveFromComposer() {
-  await render(false, browserPane);
+  const diff: ToolPane = {
+    ...terminalPane,
+    kind: "surface",
+    surface: { id: "diff", kind: "diff" },
+  };
+  await render(false, diff);
   const composer = host.querySelector<HTMLTextAreaElement>('[aria-label="Chat composer"]')!;
   composer.focus();
-  await render(true, browserPane);
+  await render(true, diff);
   return {
     composer,
     root: host.querySelector<HTMLElement>("[data-spatial-surface]")!,
-    slot: host.querySelector("[data-browser-surface-slot]")!,
+    slot: host.querySelector("[data-diff-slot]")!,
   };
 }
 
@@ -380,15 +401,15 @@ it("takes the keyboard from the chat left behind at once, then gives it to a tex
   const { root, slot } = await arriveFromComposer();
   expect(document.activeElement).toBe(root);
   const checkbox = Object.assign(document.createElement("input"), { type: "checkbox" });
-  const address = Object.assign(document.createElement("input"), { disabled: true });
-  await act(async () => slot.append(checkbox, address));
+  const search = Object.assign(document.createElement("input"), { disabled: true });
+  await act(async () => slot.append(checkbox, search));
   await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
   key(root, "a");
   expect(document.activeElement).toBe(root);
   await act(async () => {
-    address.disabled = false;
+    search.disabled = false;
   });
-  expect(document.activeElement).toBe(address);
+  expect(document.activeElement).toBe(search);
 });
 
 it("leaves the cursor where a click put it when a field mounts afterwards", async () => {

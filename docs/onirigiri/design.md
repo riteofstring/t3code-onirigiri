@@ -169,6 +169,7 @@ This page records constraints that span files and are easy to break without noti
 - Escape in the composer blurs it so arrow navigation works again, unless its suggestion list is open.
 - Engine desktop controls are portaled into the toolbar, so the toolbar listens with native listeners
   on their physical parent; hover, Escape and tabbing out then match the neighbouring T3 buttons.
+- Navigating to a browser pane focuses its container so the next arrow can keep moving through the workspace. Clicking or tabbing into the address bar gives it keyboard focus.
 - Browser guests forward shortcut keys only while the workspace is active, their pane is the focused
   one and no modal is open. The pane element takes focus first, because the engine moves focused-pane
   chrome after navigation. Focusing a guest dispatches a pointerdown and pointerup on its slot, the
