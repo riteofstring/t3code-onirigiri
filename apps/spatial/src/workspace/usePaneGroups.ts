@@ -141,17 +141,28 @@ export function usePaneGroups(
     const { focusedPaneId } = workspace.getSnapshot();
     const pane = panes.find((p) => p.paneId === focusedPaneId);
     if (!pane) return false;
-    if (!isChat(pane)) return true;
     const delta = directionDelta[direction];
     const columns = mode === "group-columns";
     if (!columns && withinSplit(workspace, delta)) return workspace.movePane(direction);
+    if (!isChat(pane)) {
+      toastManager.add({ type: "info", title: "Only chats can move between sidebar groups." });
+      return true;
+    }
     const group = destinationGroup(pane, panes, columns, delta);
     if (group !== undefined) moveStack(pane.paneId, group);
     return true;
   });
-  const onDock = useStableCallback((id: string, anchor: string) => {
-    const group = panes?.find((p) => p.paneId === anchor)?.laneGroup;
-    return group === undefined ? undefined : apply([id], group);
+  const onDock = useStableCallback((id: string, anchor: string, remainingHost?: string) => {
+    if (!panes) return;
+    let group = panes.find((p) => p.paneId === anchor)?.laneGroup;
+    if (remainingHost) {
+      const owner =
+        drafts.find((d) => threadPaneId(d.environmentId, d.threadId) === remainingHost) ??
+        readThreadShells().find((t) => threadPaneId(t.environmentId, t.id) === remainingHost);
+      if (owner) group = owner.group ?? null;
+    }
+    if (group === undefined) return;
+    return { destination: group?.id ?? null, result: apply([id], group) };
   });
   return { labels, move, onDock };
 }

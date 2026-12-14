@@ -1,5 +1,5 @@
 import type { OnirigiriMinimapPlacement, WorkspaceFocusAnchor } from "@riteofstring/onirigiri";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isGroupGrid, isStripMode } from "./workspaceLayout";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
@@ -197,8 +197,14 @@ function readLayoutSelection() {
 
 export function useLayoutModePreference() {
   const [{ gridMode, groupMode, strip }, setSelection] = useState(readLayoutSelection);
-  const [layoutAtOpen, setLayoutAtOpen] = useState<WorkspaceLayoutMode | null>(null);
-  const layoutMode = strip ? (isGroupGrid(gridMode) ? "group-strip" : "strip") : gridMode;
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [showHints, setShowHints] = useState(false);
+  const settingsViewRef = useRef<{ scrollTop: number; choice: string | undefined } | null>(null);
+  const layoutMode: WorkspaceLayoutMode = strip
+    ? isGroupGrid(gridMode)
+      ? "group-strip"
+      : "strip"
+    : gridMode;
   useEffect(() => {
     writeItem(LAYOUT_MODE_KEY, layoutMode);
     writeItem(GRID_MODE_KEY, gridMode);
@@ -217,15 +223,20 @@ export function useLayoutModePreference() {
     }));
   };
   return {
-    activeMode: layoutAtOpen ?? layoutMode,
     layoutMode,
     gridMode,
     groupMode,
     strip,
     onGridModeChange,
     onToggleStrip: () => setSelection((prev) => ({ ...prev, strip: !prev.strip })),
-    advancedOpen: layoutAtOpen !== null,
-    onAdvancedOpenChange: (open: boolean) => setLayoutAtOpen(open ? layoutMode : null),
+    advancedOpen,
+    onAdvancedOpenChange: (open: boolean) => {
+      if (open) settingsViewRef.current = null;
+      setAdvancedOpen(open);
+    },
+    showHints,
+    setShowHints,
+    settingsViewRef,
   };
 }
 

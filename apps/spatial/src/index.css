@@ -591,10 +591,56 @@
 
 /* Workspace settings */
 .spatial-settings {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  z-index: 45;
+  width: min(432px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-left: 1px solid var(--border);
   --settings-secondary: color-mix(in oklch, var(--muted-foreground) 80%, var(--foreground));
   --option-ink: color-mix(in oklch, var(--primary) 70%, var(--foreground));
   --option-fill: color-mix(in oklch, var(--primary) 11%, transparent);
   --option-edge: color-mix(in oklch, var(--primary) 56%, transparent);
+}
+
+.spatial-settings-header,
+.spatial-settings-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+.spatial-settings-header {
+  border-bottom: 1px solid var(--border);
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+.spatial-settings-header h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.spatial-settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.spatial-settings-body > * {
+  flex: none;
+}
+.spatial-settings-footer {
+  border-top: 1px solid var(--border);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
 .spatial-settings .spatial-layout-choices,
@@ -610,15 +656,16 @@
   [data-slot="toggle-group"]
   button[aria-pressed="true"] {
   background: var(--accent);
-  border-color: var(--border);
+  border-color: var(--settings-secondary);
   color: var(--foreground);
 }
 
 .spatial-settings
   .spatial-layout-choices[data-strip="true"]
   [data-slot="toggle-group"]
-  button[aria-pressed="true"]::before {
-  display: none;
+  button[aria-pressed="true"]
+  svg {
+  color: var(--settings-secondary);
 }
 
 .spatial-settings .spatial-layout-choices > [data-slot="toggle-group"] {
@@ -831,14 +878,14 @@
   font-size: 12px;
 }
 
-@media (max-width: 520px) {
-  .spatial-settings [data-slot="dialog-header"],
-  .spatial-settings [data-slot="dialog-panel"] {
-    padding-inline: 16px;
+@media (max-width: 600px) and (min-height: 480px) {
+  .spatial-settings {
+    top: 20%;
+    border-top: 1px solid var(--border);
   }
-  .spatial-settings [data-slot="dialog-header"] {
-    padding-block-start: 16px;
-  }
+}
+
+@container (max-width: 520px) {
   .spatial-settings-layout,
   .spatial-settings-sizes {
     gap: 8px;
@@ -863,7 +910,8 @@
     column-gap: 12px;
   }
   .spatial-settings .spatial-layout-choices [data-slot="toggle-group"] button {
-    height: 74px;
+    height: auto;
+    min-height: 80px;
     justify-content: flex-start;
     padding-top: 10px;
     white-space: normal;
@@ -922,15 +970,11 @@
   .spatial-settings .spatial-settings-row [data-slot="toggle-group"] {
     width: min(100%, 205px);
   }
-  .spatial-settings-footer span {
-    flex: 1;
-    text-align: center;
-  }
 }
 
 @media (max-height: 760px) {
-  .spatial-settings [data-slot="dialog-header"] {
-    padding-block: 12px;
+  .spatial-settings-body {
+    gap: 12px;
   }
 
   .spatial-settings-layout,
@@ -940,16 +984,18 @@
   }
 }
 
-@media (max-width: 410px) {
+@container (max-width: 410px) {
   .spatial-settings .spatial-layout-choices [data-slot="toggle-group"] button {
     font-size: 11px;
-    height: 72px;
+    justify-content: center;
+    min-height: 62px;
+    padding-block: 8px;
   }
   .spatial-settings .spatial-layout-choices [data-slot="toggle-group"] small {
     display: none;
   }
 }
-@media (max-width: 385px) {
+@container (max-width: 385px) {
   .spatial-settings small {
     font-size: 10px;
   }
@@ -968,5 +1014,29 @@
   }
   .spatial-settings .spatial-settings-row [data-slot="toggle-group"] {
     width: 100%;
+  }
+}
+
+@container (max-width: 350px) {
+  .spatial-layout-choices .spatial-group-prefix {
+    display: none;
+  }
+  .spatial-settings .spatial-workspace-controls__field {
+    font-size: 11px;
+  }
+  .spatial-settings-body {
+    padding-inline: 10px;
+  }
+  .spatial-settings .spatial-layout-choices svg {
+    width: 36px;
+  }
+  .spatial-settings
+    .spatial-layout-choices
+    [data-slot="toggle-group"]
+    button[aria-pressed="true"]::before {
+    inset: 5px 6px auto auto;
+  }
+  .spatial-settings-sizes .spatial-settings-row {
+    column-gap: 6px;
   }
 }

@@ -1,6 +1,6 @@
 import type { OnirigiriShortcutBindings } from "@riteofstring/onirigiri";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { WorkspaceSettingsDialog, type WorkspaceSettings } from "./WorkspaceSettingsDialog";
+import { gridLabel, WorkspaceSettingsPane, type WorkspaceSettings } from "./WorkspaceSettingsPane";
 import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
 import { WorkspaceShortcutsDialog, workspaceShortcutList } from "./WorkspaceShortcutsDialog";
 
@@ -29,6 +29,7 @@ export function WorkspaceToolbar({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const advancedRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  const settingsId = useId();
   const shortcutList = workspaceShortcutList(shortcuts);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const cancelClose = useCallback(() => {
@@ -111,176 +112,192 @@ export function WorkspaceToolbar({
     };
   }, [cancelClose, close, open, scheduleClose]);
 
+  function closeSettings() {
+    onAdvancedOpenChange(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  }
+
   return (
-    <div
-      ref={containerRef}
-      className="spatial-workspace-controls"
-      data-spatial-workspace-controls=""
-    >
-      <div className="spatial-workspace-controls__surface" data-expanded={open}>
-        <div
-          id={panelId}
-          className="spatial-workspace-controls__reveal"
-          data-expanded={open}
-          aria-hidden={!open}
-          inert={!open}
-        >
-          <div className="spatial-workspace-controls__actions">
-            <Button
-              ref={advancedRef}
-              aria-label="Advanced workspace controls"
-              aria-haspopup="dialog"
-              aria-expanded={advancedOpen}
-              tooltip="Advanced workspace controls"
-              onClick={() => {
-                close();
-                onAdvancedOpenChange(true);
-              }}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
+    <>
+      <div
+        ref={containerRef}
+        className="spatial-workspace-controls"
+        data-spatial-workspace-controls=""
+      >
+        <div className="spatial-workspace-controls__surface" data-expanded={open}>
+          <div
+            id={panelId}
+            className="spatial-workspace-controls__reveal"
+            data-expanded={open}
+            aria-hidden={!open}
+            inert={!open}
+          >
+            <div className="spatial-workspace-controls__actions">
+              <Button
+                ref={advancedRef}
+                aria-label="Advanced workspace controls"
+                aria-controls={advancedOpen ? settingsId : undefined}
+                aria-expanded={advancedOpen}
+                tooltip={advancedOpen ? "Close workspace settings" : "Workspace settings"}
+                onClick={() => {
+                  close();
+                  if (advancedOpen) {
+                    closeSettings();
+                    return;
+                  }
+                  onAdvancedOpenChange(true);
+                }}
               >
-                <path d="M2 4h12M2 8h12M2 12h12" />
-                <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
-              </svg>
-            </Button>
-            <Button
-              aria-label="Full screen panes"
-              aria-pressed={preferences.maximizeAll}
-              tooltip="Full screen panes"
-              onClick={() => onPreferencesChange({ maximizeAll: !preferences.maximizeAll })}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M2 4h12M2 8h12M2 12h12" />
+                  <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
+                </svg>
+              </Button>
+              <Button
+                aria-label="Full screen panes"
+                aria-pressed={preferences.maximizeAll}
+                tooltip="Full screen panes"
+                onClick={() => onPreferencesChange({ maximizeAll: !preferences.maximizeAll })}
               >
-                {preferences.maximizeAll ? (
-                  <>
-                    <rect x="2" y="5" width="9" height="9" rx="1" />
-                    <path d="M5 2h8a1 1 0 0 1 1 1v8" />
-                  </>
-                ) : (
-                  <>
-                    <path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4" />
-                    <rect x="5" y="5" width="6" height="6" rx="1" />
-                  </>
-                )}
-              </svg>
-            </Button>
-            <Button
-              aria-label="Minimap"
-              aria-pressed={preferences.showMinimap}
-              tooltip={preferences.showMinimap ? "Hide minimap" : "Show minimap"}
-              onClick={() => onPreferencesChange({ showMinimap: !preferences.showMinimap })}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  {preferences.maximizeAll ? (
+                    <>
+                      <rect x="2" y="5" width="9" height="9" rx="1" />
+                      <path d="M5 2h8a1 1 0 0 1 1 1v8" />
+                    </>
+                  ) : (
+                    <>
+                      <path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4" />
+                      <rect x="5" y="5" width="6" height="6" rx="1" />
+                    </>
+                  )}
+                </svg>
+              </Button>
+              <Button
+                aria-label="Minimap"
+                aria-pressed={preferences.showMinimap}
+                tooltip={preferences.showMinimap ? "Hide minimap" : "Show minimap"}
+                onClick={() => onPreferencesChange({ showMinimap: !preferences.showMinimap })}
               >
-                <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-                <rect x="8" y="8" width="4.5" height="3.5" rx="0.5" />
-              </svg>
-            </Button>
-            <Button
-              aria-label={preferences.showGrid ? "Hide grid" : "Show grid"}
-              aria-pressed={preferences.showGrid}
-              tooltip={
-                preferences.showGrid
-                  ? "Hide the empty pane slots"
-                  : "Show the empty pane slots around your panes"
-              }
-              onClick={() => onPreferencesChange({ showGrid: !preferences.showGrid })}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeDasharray="2 1.5"
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+                  <rect x="8" y="8" width="4.5" height="3.5" rx="0.5" />
+                </svg>
+              </Button>
+              <Button
+                aria-label={preferences.showGrid ? "Hide grid" : "Show grid"}
+                aria-pressed={preferences.showGrid}
+                tooltip={
+                  preferences.showGrid
+                    ? "Hide the empty pane slots"
+                    : "Show the empty pane slots around your panes"
+                }
+                onClick={() => onPreferencesChange({ showGrid: !preferences.showGrid })}
               >
-                <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" />
-                <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" />
-                <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" />
-                <rect x="9" y="9" width="5.5" height="5.5" rx="1" />
-              </svg>
-            </Button>
-            <Button
-              aria-label={strip ? "Switch to 2D layout" : "Switch to strip layout"}
-              tooltip={
-                strip ? "Return to the saved grid" : "Show one row without changing sidebar groups"
-              }
-              onClick={onToggleStrip}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeDasharray="2 1.5"
+                >
+                  <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" />
+                  <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" />
+                  <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" />
+                  <rect x="9" y="9" width="5.5" height="5.5" rx="1" />
+                </svg>
+              </Button>
+              <Button
+                aria-label={strip ? "Switch to 2D layout" : "Switch to strip layout"}
+                tooltip={
+                  strip
+                    ? `Return to the ${gridLabel(settings.gridMode)} grid`
+                    : "Show one row without changing sidebar groups"
+                }
+                onClick={onToggleStrip}
               >
-                {strip ? (
-                  <>
-                    <rect x="1.5" y="2" width="7" height="4.5" rx="1" />
-                    <rect x="11" y="2" width="3.5" height="4.5" rx="1" />
-                    <rect x="1.5" y="9.5" width="3.5" height="4.5" rx="1" />
-                    <rect x="7.5" y="9.5" width="7" height="4.5" rx="1" />
-                  </>
-                ) : (
-                  <>
-                    <rect x="1" y="4.5" width="3" height="7" rx="1" />
-                    <rect x="6.5" y="4.5" width="3" height="7" rx="1" />
-                    <rect x="12" y="4.5" width="3" height="7" rx="1" />
-                  </>
-                )}
-              </svg>
-            </Button>
-            <div ref={controlsRef} />
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  {strip ? (
+                    <>
+                      <rect x="1.5" y="2" width="7" height="4.5" rx="1" />
+                      <rect x="11" y="2" width="3.5" height="4.5" rx="1" />
+                      <rect x="1.5" y="9.5" width="3.5" height="4.5" rx="1" />
+                      <rect x="7.5" y="9.5" width="7" height="4.5" rx="1" />
+                    </>
+                  ) : (
+                    <>
+                      <rect x="1" y="4.5" width="3" height="7" rx="1" />
+                      <rect x="6.5" y="4.5" width="3" height="7" rx="1" />
+                      <rect x="12" y="4.5" width="3" height="7" rx="1" />
+                    </>
+                  )}
+                </svg>
+              </Button>
+              <div ref={controlsRef} />
+            </div>
           </div>
+          <Button
+            ref={triggerRef}
+            size="icon"
+            aria-label="Workspace controls"
+            aria-controls={panelId}
+            aria-expanded={open}
+            tooltip="Workspace controls"
+            onClick={(event) => {
+              if (event.detail > 0 && mouseHoverRef.current) {
+                setOpen(true);
+                return;
+              }
+              if (open) close();
+              else {
+                focusOnOpenRef.current = event.detail === 0;
+                setOpen(true);
+              }
+            }}
+          >
+            <OnirigiriMark />
+          </Button>
         </div>
-        <Button
-          ref={triggerRef}
-          size="icon"
-          aria-label="Workspace controls"
-          aria-controls={panelId}
-          aria-expanded={open}
-          tooltip="Workspace controls"
-          onClick={(event) => {
-            if (event.detail > 0 && mouseHoverRef.current) {
-              setOpen(true);
-              return;
-            }
-            if (open) close();
-            else {
-              focusOnOpenRef.current = event.detail === 0;
-              setOpen(true);
-            }
-          }}
-        >
-          <OnirigiriMark />
-        </Button>
       </div>
-      <WorkspaceSettingsDialog
-        {...settings}
-        triggerRef={triggerRef}
-        onShortcuts={() => setShortcutsOpen(true)}
-      />
+      {advancedOpen && (
+        <WorkspaceSettingsPane
+          {...settings}
+          id={settingsId}
+          onClose={closeSettings}
+          onShortcuts={() => setShortcutsOpen(true)}
+        />
+      )}
       <WorkspaceShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
         shortcuts={shortcutList}
       />
-    </div>
+    </>
   );
 }
 

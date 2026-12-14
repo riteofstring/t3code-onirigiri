@@ -1,11 +1,4 @@
-import { useState, type RefObject, type CSSProperties } from "react";
-import {
-  Dialog,
-  DialogHeader,
-  DialogPopup,
-  DialogPanel,
-  DialogTitle,
-} from "@t3tools/web/src/components/ui/dialog";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@t3tools/web/src/components/ui/button";
 import { Input } from "@t3tools/web/src/components/ui/input";
 import { WorkspaceOptions } from "./WorkspaceOptions";
@@ -80,6 +73,14 @@ function LayoutPreview({ mode }: { mode: WorkspaceSettings["layoutMode"] }) {
   );
 }
 
+export function gridLabel(gridMode: WorkspaceSettings["gridMode"]) {
+  return isGroupGrid(gridMode)
+    ? "Sidebar groups"
+    : gridMode === "freeform"
+      ? "Freeform"
+      : "Projects";
+}
+
 function LayoutChoices({
   gridMode,
   strip,
@@ -91,45 +92,62 @@ function LayoutChoices({
   "gridMode" | "strip" | "onToggleStrip" | "groupMode" | "onGridModeChange"
 >) {
   const grouped = isGroupGrid(gridMode);
-  const gridName = grouped ? "Sidebar groups" : gridMode === "freeform" ? "Freeform" : "Projects";
+  const gridName = gridLabel(gridMode);
   return (
     <>
       <div className="spatial-layout-choices" data-strip={strip}>
         <ToggleGroup
           variant="default"
-          aria-label={strip ? "Return grid" : "Organize by"}
+          aria-label={strip ? "Strip order and return grid" : "Organize by"}
           value={[grouped ? "groups" : gridMode]}
           onValueChange={([value]) => {
             if (value === "groups") onGridModeChange(groupMode);
             if (value === "rows" || value === "freeform") onGridModeChange(value);
           }}
         >
-          <Toggle value="rows" aria-label="Projects" aria-description="One row per project folder">
+          <Toggle
+            value="rows"
+            data-layout-choice="rows"
+            aria-label="Projects"
+            aria-description={
+              strip ? "Use the standard strip and return to Projects" : "One row per project folder"
+            }
+          >
             <LayoutPreview mode="rows" />
             Projects<small>By folder</small>
           </Toggle>
           <Toggle
             value="groups"
+            data-layout-choice="groups"
             aria-label="Sidebar groups"
             aria-description={
               strip
-                ? "Show the strip in sidebar order"
+                ? "Use sidebar order and return to Sidebar groups"
                 : "Moving chats updates the sidebar and keeps their working folders"
             }
           >
             <LayoutPreview mode={grouped ? gridMode : groupMode} />
-            Sidebar groups<small>{strip ? "Sidebar order" : "Syncs moves"}</small>
+            <span>
+              <span className="spatial-group-prefix">Sidebar </span>Groups
+            </span>
+            <small>{strip ? "Sidebar order" : "Syncs moves"}</small>
           </Toggle>
           <Toggle
             value="freeform"
+            data-layout-choice="freeform"
             aria-label="Freeform"
-            aria-description="Arrange panes independently of the sidebar"
+            aria-description={
+              strip
+                ? "Use the standard strip and return to Freeform"
+                : "Arrange panes independently of the sidebar"
+            }
           >
             <LayoutPreview mode="freeform" />
-            Freeform<small>Manual</small>
+            Freeform<small>Independent</small>
           </Toggle>
         </ToggleGroup>
         <Toggle
+          data-layout-choice="strip"
           pressed={strip}
           onPressedChange={onToggleStrip}
           aria-label="Strip"
@@ -147,11 +165,13 @@ function LayoutChoices({
         <small role="status">
           {grouped
             ? "Strip follows sidebar order. Moves leave groups unchanged."
-            : "Projects and Freeform share this strip."}{" "}
+            : "Strip shows all panes in one row."}{" "}
           Turn off Strip to return to {gridName}.
         </small>
       ) : grouped ? (
         <small>Moving panes updates sidebar groups. Working folders stay the same.</small>
+      ) : gridMode === "freeform" ? (
+        <small>Arrange panes independently of the sidebar.</small>
       ) : null}
       {grouped && !strip && (
         <div className="spatial-settings-row">
@@ -163,7 +183,7 @@ function LayoutChoices({
               if (value === "group-rows" || value === "group-columns") onGridModeChange(value);
             }}
           >
-            <Toggle value="group-rows">
+            <Toggle value="group-rows" data-layout-choice="group-rows">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
@@ -176,7 +196,7 @@ function LayoutChoices({
               </svg>
               Rows
             </Toggle>
-            <Toggle value="group-columns">
+            <Toggle value="group-columns" data-layout-choice="group-columns">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
@@ -227,144 +247,192 @@ function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
   );
 }
 
-export function WorkspaceSettingsDialog({
+export function WorkspaceSettingsPane({
   alignment,
   preferences,
   focusedRowHeight,
   maxRowHeight,
   maxColumnWidth,
   onPreferencesChange: update,
-  layoutMode,
   groupMode,
-  activeMode,
   gridMode,
   strip,
   onToggleStrip,
   onGridModeChange,
-  advancedOpen,
-  onAdvancedOpenChange,
-  triggerRef,
+  showHints,
+  setShowHints,
+  settingsViewRef,
+  id,
+  onClose,
   onShortcuts,
 }: WorkspaceSettings & {
-  triggerRef: RefObject<HTMLButtonElement | null>;
+  id: string;
+  onClose: () => void;
   onShortcuts: () => void;
 }) {
-  const [showHints, setShowHints] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const view = settingsViewRef.current;
+    if (!view) closeRef.current?.focus({ preventScroll: true });
+    else {
+      body.scrollTop = view.scrollTop;
+      if (view.choice) {
+        body
+          .querySelector<HTMLElement>(`[data-layout-choice="${view.choice}"]`)
+          ?.focus({ preventScroll: true });
+      }
+    }
+    return () => {
+      const focused = body.querySelector<HTMLElement>("[data-layout-choice]:focus");
+      settingsViewRef.current = {
+        scrollTop: body.scrollTop,
+        choice: focused?.dataset.layoutChoice,
+      };
+    };
+  }, [settingsViewRef]);
   const height = preferences.maximizeAll ? "viewport" : (focusedRowHeight ?? preferences.rowHeight);
   const capped =
     !strip && preferences.maxRowHeight > 0 && maxRowHeight === preferences.maxRowHeight;
   return (
-    <Dialog open={advancedOpen} onOpenChange={onAdvancedOpenChange}>
-      <DialogPopup finalFocus={triggerRef} className="spatial-settings max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Workspace settings</DialogTitle>
-        </DialogHeader>
-        <DialogPanel className="max-sm:space-y-2 max-sm:pb-3">
-          <section className="spatial-settings-layout">
-            <LayoutChoices
-              gridMode={gridMode}
-              strip={strip}
-              onToggleStrip={onToggleStrip}
-              groupMode={groupMode}
-              onGridModeChange={onGridModeChange}
-            />
-            {showHints && (
-              <small>
-                Each grid remembers its layout. Freeform and Strip leave groups unchanged.
-              </small>
-            )}
-            <PaneAlignment alignment={alignment} />
-            <div className="spatial-settings-row">
-              <span>Overview zoom</span>
-              <ToggleGroup
-                aria-label="Overview zoom"
-                value={[preferences.overviewZoom]}
-                onValueChange={([value]) => {
-                  const choice = overviewZoomChoices.find((item) => item.value === value);
-                  if (choice) update({ overviewZoom: choice.value });
-                }}
-              >
-                {overviewZoomChoices.map((choice) => (
-                  <Toggle key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </Toggle>
-                ))}
-              </ToggleGroup>
-            </div>
-          </section>
-          <section className="spatial-settings-sizes" aria-label="Pane size">
-            <div className="spatial-settings-row">
-              <RowHeightControl
-                height={height}
-                maximum={maxRowHeight}
-                capped={capped}
-                onChange={(rowHeight) => update({ rowHeight, maximizeAll: false })}
-              />
-              {strip ? (
-                <small className="text-right">No height limit</small>
-              ) : (
-                <MaxSizeControl
-                  ariaLabel="Maximum row height in pixels"
-                  minimum={MIN_ROW_HEIGHT}
-                  size={preferences.maxRowHeight}
-                  onChange={(maxRowHeight) => update({ maxRowHeight })}
-                />
-              )}
-            </div>
-            <div className="spatial-settings-row">
-              <ColumnWidthControl
-                width={preferences.columnWidth}
-                maximum={maxColumnWidth}
-                onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
-              />
-              <MaxSizeControl
-                ariaLabel="Maximum column width in pixels"
-                minimum={MIN_COLUMN_WIDTH}
-                size={preferences.maxColumnWidth}
-                onChange={(maxColumnWidth) => update({ maxColumnWidth })}
-              />
-            </div>
-            <small className="spatial-size-hint">
-              {showHints
-                ? "Max caps the pane size on large screens. Enter 0 for no limit."
-                : "0 = no limit"}
-            </small>
-          </section>
-          <WorkspaceOptions
-            preferences={preferences}
-            onPreferencesChange={update}
-            showHints={showHints}
-            onShortcuts={onShortcuts}
+    <aside
+      id={id}
+      className="spatial-settings"
+      aria-label="Workspace settings"
+      onKeyDown={(event) => {
+        if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+        event.stopPropagation();
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing)
+          return;
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <header className="spatial-settings-header">
+        <h2>Workspace settings</h2>
+        <Button
+          ref={closeRef}
+          size="icon-sm"
+          variant="ghost-muted"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          >
+            <path d="m3.5 3.5 9 9m0-9-9 9" />
+          </svg>
+        </Button>
+      </header>
+      <div ref={bodyRef} className="spatial-settings-body">
+        <section className="spatial-settings-layout">
+          <LayoutChoices
+            gridMode={gridMode}
+            strip={strip}
+            onToggleStrip={onToggleStrip}
+            groupMode={groupMode}
+            onGridModeChange={onGridModeChange}
           />
-          <div className="spatial-settings-footer">
-            <Button
-              size="sm"
-              variant="ghost-muted"
-              aria-label="Option hints"
-              aria-pressed={showHints}
-              onClick={() => setShowHints(!showHints)}
+          {showHints && (
+            <small>
+              Each grid remembers its layout. Freeform and Strip leave groups unchanged.
+            </small>
+          )}
+          <PaneAlignment alignment={alignment} />
+          <div className="spatial-settings-row">
+            <span>Overview zoom</span>
+            <ToggleGroup
+              aria-label="Overview zoom"
+              value={[preferences.overviewZoom]}
+              onValueChange={([value]) => {
+                const choice = overviewZoomChoices.find((item) => item.value === value);
+                if (choice) update({ overviewZoom: choice.value });
+              }}
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              >
-                <circle cx="8" cy="8" r="6.25" />
-                <path d="M8 7.5v3.5M8 5h.01" />
-              </svg>
-              Hints
-            </Button>
-            <span role="status">{layoutMode !== activeMode ? "Layout applies on close." : ""}</span>
-            <Button size="sm" onClick={() => onAdvancedOpenChange(false)}>
-              Done
-            </Button>
+              {overviewZoomChoices.map((choice) => (
+                <Toggle key={choice.value} value={choice.value}>
+                  {choice.label}
+                </Toggle>
+              ))}
+            </ToggleGroup>
           </div>
-        </DialogPanel>
-      </DialogPopup>
-    </Dialog>
+        </section>
+        <section className="spatial-settings-sizes" aria-label="Pane size">
+          <div className="spatial-settings-row">
+            <RowHeightControl
+              height={height}
+              maximum={maxRowHeight}
+              capped={capped}
+              onChange={(rowHeight) => update({ rowHeight, maximizeAll: false })}
+            />
+            {strip ? (
+              <small className="text-right">No height limit</small>
+            ) : (
+              <MaxSizeControl
+                ariaLabel="Maximum row height in pixels"
+                minimum={MIN_ROW_HEIGHT}
+                size={preferences.maxRowHeight}
+                onChange={(maxRowHeight) => update({ maxRowHeight })}
+              />
+            )}
+          </div>
+          <div className="spatial-settings-row">
+            <ColumnWidthControl
+              width={preferences.columnWidth}
+              maximum={maxColumnWidth}
+              onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
+            />
+            <MaxSizeControl
+              ariaLabel="Maximum column width in pixels"
+              minimum={MIN_COLUMN_WIDTH}
+              size={preferences.maxColumnWidth}
+              onChange={(maxColumnWidth) => update({ maxColumnWidth })}
+            />
+          </div>
+          <small className="spatial-size-hint">
+            {showHints
+              ? "Max caps the pane size on large screens. Enter 0 for no limit."
+              : "0 = no limit"}
+          </small>
+        </section>
+        <WorkspaceOptions
+          preferences={preferences}
+          onPreferencesChange={update}
+          showHints={showHints}
+          onShortcuts={onShortcuts}
+        />
+      </div>
+      <footer className="spatial-settings-footer">
+        <Button
+          size="sm"
+          variant="ghost-muted"
+          aria-label="Option hints"
+          aria-pressed={showHints}
+          onClick={() => setShowHints(!showHints)}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          >
+            <circle cx="8" cy="8" r="6.25" />
+            <path d="M8 7.5v3.5M8 5h.01" />
+          </svg>
+          Hints
+        </Button>
+        <span role="status">Changes apply live.</span>
+      </footer>
+    </aside>
   );
 }
 

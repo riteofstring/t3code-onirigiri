@@ -31,7 +31,7 @@ export function tabMenuItems(
       {
         id: "new-column",
         label: groupColumns ? "Detach within group" : "Move to a new column",
-        icon: "columns-2",
+        ...(groupColumns ? {} : { icon: "columns-2" as const }),
       },
     );
   if (source.copyText)

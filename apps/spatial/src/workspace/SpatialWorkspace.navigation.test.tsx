@@ -479,7 +479,7 @@ it.each([true, false])(
     await changeHeight("420");
     await act(() =>
       document
-        .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')!
+        .querySelector<HTMLButtonElement>('.spatial-settings button[aria-label="Close"]')!
         .click(),
     );
     expect(fixture.lifecycle).toBe(store);
@@ -1451,6 +1451,56 @@ it("reorders a split within its group before moving across a row boundary", asyn
   });
 });
 
+it("lets a tool reorder within a split without leaving its sidebar group", async () => {
+  window.history.replaceState(null, "", "/?layout=group-rows");
+  const first = { id: "a", name: "Playlists" };
+  const second = { id: "b", name: "Playback" };
+  fixture.shells = [
+    {
+      environmentId: "e",
+      id: "origin",
+      projectId: "music",
+      group: first,
+      archivedAt: null,
+      updatedAt: "1",
+    },
+  ];
+  fixture.panes = [
+    { ...pane("origin", 0, 0), laneGroup: first },
+    {
+      ...pane("right", 0, 1),
+      laneGroup: first,
+      surfaceKind: "terminal",
+      data: {
+        paneId: "thread:e:right",
+        kind: "terminal",
+        environmentId: "e",
+        threadId: "origin",
+        terminalId: "test",
+      },
+    },
+    { ...pane("lower", 1, 0), laneGroup: second },
+  ];
+  const { scene, cursor } = createWorkspaceScene({
+    id: "onirigiri-t3",
+    gridAxes: "spatial",
+    panes: fixture.panes,
+  });
+  writePaneLayout(
+    "group-rows",
+    placePaneInSplit(serializeWorkspaceLayout(scene, cursor), "thread:e:right", {
+      anchorPaneId: "thread:e:origin",
+      position: "below",
+    }),
+  );
+  await render();
+  expect(status()).toContain("split 2: right");
+  await key("ArrowUp", true);
+  expect(status()).toContain("split 1: right");
+  await key("ArrowUp", true);
+  expect(fixture.setGroup).not.toHaveBeenCalled();
+});
+
 it("moves the host and all parked tabs with their pane", async () => {
   window.history.replaceState(null, "", "/?layout=group-rows");
   const first = { id: "a", name: "Playlists" };
@@ -1606,11 +1656,14 @@ async function dropOnTarget(tab: HTMLElement) {
 it("keeps the requested split when sidebar membership arrives after detaching", async () => {
   const { tab, other } = await renderGroupedTabs("group-rows");
   await dropOnTarget(tab);
+  await key("ArrowLeft");
+  expect(status()).toContain("origin");
   fixture.panes = fixture.panes.map((p) =>
     p.paneId === "thread:e:parked" ? { ...p, laneGroup: other, planeIndex: 1, slotIndex: 1 } : p,
   );
   await render();
   await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(status()).toContain("origin");
   const row = readPaneLayout("group-rows")!.columns.filter((c) => c.planeIndex === 1);
   expect(row.map((c) => c.cells.map((cell) => cell.paneId))).toEqual([
     ["thread:e:target", "thread:e:parked"],
@@ -1631,6 +1684,12 @@ it("keeps a detached chat in its original row when the sidebar rejects a drop", 
     plane: 0,
     slot: 1,
   });
+  fixture.panes = fixture.panes.map((p) =>
+    p.paneId === "thread:e:parked" ? { ...p, laneGroup: other, planeIndex: 1, slotIndex: 1 } : p,
+  );
+  await render();
+  await act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(readPaneLayout("group-rows")!.columns.filter((c) => c.planeIndex === 1)).toHaveLength(2);
 });
 
 it("detaches a tab into its sidebar column without shifting neighboring groups", async () => {
@@ -1703,4 +1762,18 @@ it("moves a parked chat from a different group when splitting onto its host", as
     "thread:e:origin",
     "thread:e:parked",
   ]);
+});
+
+it("applies Strip immediately and keeps the workspace usable under settings", async () => {
+  fixture.panes = [pane("origin", 0, 0), pane("right", 0, 1)];
+  await render();
+  await openRows();
+  const grid = fixture.lifecycle;
+  await act(() => host.querySelector<HTMLButtonElement>('[aria-label="Strip"]')!.click());
+  expect(fixture.lifecycle).not.toBe(grid);
+  await key("ArrowDown");
+  expect(status()).toContain("Grid cell (0, 0), split 1: origin");
+  await key("ArrowRight");
+  expect(status()).toContain("Grid cell (1, 0), split 1: right");
+  expect(host.querySelector(".spatial-settings")).not.toBeNull();
 });

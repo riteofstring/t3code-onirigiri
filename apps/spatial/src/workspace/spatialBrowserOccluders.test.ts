@@ -128,6 +128,17 @@ describe("spatialBrowserOccluders", () => {
     expect(guestClip(second.slot)).toBe("inset(50%)");
   });
 
+  it("clips only the area behind the open settings pane", () => {
+    const { spatial, slot } = createWorkspace();
+    const settings = document.createElement("aside");
+    settings.className = "spatial-settings";
+    settings.getBoundingClientRect = () => new DOMRect(200, 0, 300, 400);
+    spatial.append(settings);
+    expect(guestClip(slot)).toBe('path("M0 0H200V300H0Z")');
+    settings.remove();
+    expect(guestClip(slot)).toBe('path("M0 0H400V300H0Z")');
+  });
+
   it("leaves a guest unclipped when it has no owning stage", () => {
     const slot = document.createElement("div");
     document.body.append(slot);

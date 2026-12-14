@@ -9,6 +9,8 @@ export function spatialBrowserOccluders(slot: HTMLElement): HTMLElement[] {
     }
   }
   const workspace = stage.closest(".spatial-workspace");
+  const settings = workspace?.querySelector<HTMLElement>(":scope > .spatial-settings");
+  if (settings) occluders.push(settings);
   const controls = workspace?.querySelector(":scope > [data-spatial-workspace-controls]");
   if (controls) {
     for (const child of controls.children) {

@@ -227,7 +227,7 @@ export function SpatialWorkspace({
 }) {
   const layout = useLayoutModePreference();
   return (
-    <SpatialWorkspaceView key={layout.activeMode} target={target} active={active} layout={layout} />
+    <SpatialWorkspaceView key={layout.layoutMode} target={target} active={active} layout={layout} />
   );
 }
 
@@ -240,7 +240,7 @@ function SpatialWorkspaceView({
   active: boolean;
   layout: ReturnType<typeof useLayoutModePreference>;
 }) {
-  const layoutMode = layoutSettings.activeMode;
+  const layoutMode = layoutSettings.layoutMode;
   const [alwaysLive] = useState(() => !panePicturesEnabled());
   const router = useRouter();
   const { controller: toolController, bindWorkspace } = useSpatialController();
@@ -854,25 +854,24 @@ function SpatialWorkspaceView({
       }
       for (const [paneId, dock] of pendingDockRef.current) {
         const moving = panes.find((pane) => pane.paneId === paneId);
-        if (!moving && dock.destination === undefined) continue;
+        if (!moving) continue;
         const anchor = panes.find((pane) => pane.paneId === dock.anchorPaneId);
         if (
           isGroupGrid(layoutMode) &&
           anchor &&
-          moving &&
           dock.destination !== undefined &&
           (anchor.laneGroup?.id ?? null) === dock.destination &&
           (moving.laneGroup?.id ?? null) !== dock.destination
         )
           continue;
         pendingDockRef.current.delete(paneId);
-        if (!moving || !anchor) continue;
+        if (!anchor) continue;
         if (isGroupGrid(layoutMode) && moving.laneGroup?.id !== anchor.laneGroup?.id) continue;
         if (layoutMode === "group-columns" && dock.side === "right") continue;
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
       }
-      if (layoutMode === "group-columns" && next !== reconciled)
-        next = reconcilePaneLayout(layout, next, undefined, rowGap(), layoutMode);
+      if (isGroupGrid(layoutMode) && next !== reconciled)
+        next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode);
       workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
       if (added && workspace.getSnapshot().presentationMode === "overview") {
         workspace.focusPane(added, { exitOverview: true });
@@ -1261,9 +1260,11 @@ function SpatialWorkspaceView({
       const column = layout?.columns.find((candidate) =>
         candidate.cells.some((cell) => cell.paneId === tool.paneId),
       );
-      const draft = await newThread(
-        scopeProjectRef(tool.environmentId, tool.projectId ?? shell.projectId),
-      );
+      const project = scopeProjectRef(tool.environmentId, tool.projectId ?? shell.projectId);
+      const group = panesRef.current?.find((p) => p.paneId === tool.paneId)?.laneGroup;
+      const draft = isGroupGrid(layoutMode)
+        ? await newThread(project, { fresh: true, ...(group ? { group } : {}) })
+        : await newThread(project);
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: tool.environmentId, ...draft });
       const split = layout && splitPlacementOf(layout, tool.paneId);
@@ -1277,7 +1278,7 @@ function SpatialWorkspaceView({
         });
       remove(tool.paneId);
     },
-    [newThread, remove],
+    [layoutMode, newThread, remove],
   );
   const addPaneAt = useCallback(
     (spot: EmptySpot) => {
@@ -1319,7 +1320,13 @@ function SpatialWorkspaceView({
       const paneId = workspace?.getSnapshot().focusedPaneId;
       if (!workspace || !paneId) return;
       const layout = workspace.getLayout();
-      if (layoutMode === "group-columns") return;
+      if (layoutMode === "group-columns") {
+        toastManager.add({
+          type: "info",
+          title: "Use Split down to keep chats in their sidebar column.",
+        });
+        return;
+      }
       const next = pullPane(layout, paneId, side, rowGap());
       if (next !== layout) workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
     },
@@ -1644,14 +1651,14 @@ function SpatialWorkspaceView({
           anchor === source.paneId
             ? (change.swaps.find((swap) => swap.from === source.tabId)?.to ?? anchor)
             : anchor;
-        const destination = panesRef.current?.find((pane) => pane.paneId === anchor)?.laneGroup;
-        const dock = {
-          anchorPaneId,
-          side,
-          destination: destination === undefined ? undefined : (destination?.id ?? null),
-        };
+        const remainingHost =
+          anchor === source.paneId
+            ? (chatTabGroupOf(change.groups, anchorPaneId)?.hostId ?? anchorPaneId)
+            : undefined;
+        const move = onDock(source.tabId, anchor, remainingHost);
+        const dock = { anchorPaneId, side, destination: move?.destination };
         pendingDockRef.current.set(source.tabId, dock);
-        void onDock(source.tabId, anchor)?.then((success) => {
+        void move?.result.then((success) => {
           if (!success && pendingDockRef.current.get(source.tabId) === dock)
             pendingDockRef.current.delete(source.tabId);
         });

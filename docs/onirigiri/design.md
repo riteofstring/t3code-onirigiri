@@ -378,9 +378,11 @@ app keeps one routed thread.
   focused pane at or above that width. The existing stage measurement accounts for the sidebar and
   window resizing. Resizing never saves an alignment. The alignment selector shows the current
   automatic position alongside fixed Left and Center choices. Alt+C switches to the opposite fixed position.
-- Advanced settings use the T3 dialog portal outside the hover controls. The active layout stays
-  mounted until the dialog closes so switching direction preserves focus. The toolbar remembers
-  the last grid layout and the dialog remembers the last group direction independently.
+- Advanced settings overlay the right edge of the workspace without changing the stage size.
+  The settings pane is a sibling of the hover controls and clips embedded browser surfaces.
+  Switching layouts takes effect immediately. The parent retains the open state, hints, scroll
+  position and focused control when the workspace remounts. Strip remembers the last grid, and
+  the group direction persists independently.
   Layout previews and labeled icon buttons keep the common choices visible together. Checkmarks
   indicate enabled options. Hints show short explanations on touch screens, with longer descriptions on hover or keyboard focus.
   Changing pane snapshots requires an explicit reload confirmation.

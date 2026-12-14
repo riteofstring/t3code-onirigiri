@@ -24,7 +24,7 @@ function Workspace() {
   return (
     <WorkspaceTooltips>
       <WorkspaceToolbar
-        key={layout.activeMode}
+        key={layout.layoutMode}
         {...layout}
         alignment={alignment}
         controlsRef={setControls}
@@ -37,7 +37,7 @@ function Workspace() {
       />
       {controls && createPortal(<button>Overview</button>, controls)}
       <output>{JSON.stringify(preferences)}</output>
-      <span data-layout-mode={layout.activeMode} />
+      <span data-layout-mode={layout.layoutMode} />
       <button>Outside</button>
       <button onClick={() => setMaximum(640)}>Shorter view</button>
       <button onClick={() => setMaximum(1000)}>Taller view</button>
@@ -256,13 +256,17 @@ it("bounds the slider to the view while preserving fixed heights across resizing
   expect(rowHeight().disabled).toBe(true);
 });
 
-it("opens a dialog that outlives the toolbar and keeps applied values on Escape", async () => {
+it("opens a non-modal settings pane and keeps applied values on Escape", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Workspace settings");
+  expect(document.querySelector(".spatial-settings")?.textContent).toContain("Workspace settings");
   expect(button("Workspace controls").getAttribute("aria-expanded")).toBe("false");
+  expect(document.querySelector('[aria-modal="true"]')).toBeNull();
+  await click("Outside");
+  expect(document.activeElement).toBe(button("Outside"));
   await typeHeight("420");
   await key(rowHeight(), "Escape");
+  expect(document.activeElement).toBe(button("Workspace controls"));
   expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("false");
   expect(settings().rowHeight).toBe(420);
 });
@@ -277,21 +281,26 @@ it("handles Escape from portalled controls", async () => {
 it("starts Groups in rows, remembers columns and switches back to project rows", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  const dialog = document.querySelector('[role="dialog"]');
+  await click("Option hints");
+  host.querySelector<HTMLElement>(".spatial-settings-body")!.scrollTop = 18;
   await click("Sidebar groups");
+  expect(host.querySelector(".spatial-settings-body")?.scrollTop).toBe(18);
   expect(document.activeElement).toBe(button("Sidebar groups"));
   expect(button("Rows").getAttribute("aria-pressed")).toBe("true");
   await click("Columns");
   expect(document.activeElement).toBe(button("Columns"));
   expect(button("Sidebar groups").querySelector("svg")?.dataset.layout).toBe("group-columns");
   expect(button("Sidebar groups").textContent).toContain("Syncs moves");
-  expect(document.querySelector('[aria-label="Pane size"]')?.textContent).toContain("0 = no limit");
-  expect(dialog?.querySelector('[role="status"]')?.textContent).toContain(
-    "Layout applies on close.",
+  expect(document.querySelector('[aria-label="Pane size"]')?.textContent).toContain(
+    "Enter 0 for no limit.",
+  );
+  expect(button("Option hints").getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector("[data-layout-mode]")?.getAttribute("data-layout-mode")).toBe(
+    "group-columns",
   );
   expect(button("Projects").textContent).toContain("By folder");
-  expect(document.querySelector('[role="dialog"]')).toBe(dialog);
-  await click("Done");
+  expect(document.querySelector(".spatial-settings")).not.toBeNull();
+  await click("Close");
   expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("group-columns");
   await act(() => root.unmount());
   root = createRoot(host);
@@ -526,8 +535,7 @@ it("keeps Strip on across organization changes and restores the group direction 
   expect(button("Strip").getAttribute("aria-pressed")).toBe("true");
   expect(button("Projects").getAttribute("aria-pressed")).toBe("true");
   await click("Sidebar groups");
-  expect(mode()).toBe("rows");
-  await click("Done");
+  expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("true");
   expect(mode()).toBe("group-strip");
   await act(() => root.unmount());
   root = createRoot(host);
@@ -549,9 +557,9 @@ it("returns from Strip to Freeform after reload without losing the linked grid d
   await click("Freeform");
   expect(button("Freeform").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector('[aria-label="Group direction"]')).toBeNull();
-  expect(mode()).toBe("rows");
-  await click("Done");
+  expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("true");
   expect(mode()).toBe("freeform");
+  await click("Close");
   await click("Workspace controls");
   await click("Switch to strip layout");
   expect(mode()).toBe("strip");
@@ -675,7 +683,7 @@ it("keeps the saved layout when a link has an unknown layout", async () => {
 it("exposes the preferences and keyboard shortcuts as named icon buttons", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  const dialog = document.querySelector('[role="dialog"]')!;
+  const dialog = document.querySelector(".spatial-settings")!;
   const options = dialog.querySelectorAll('[aria-label="Workspace options"] button[aria-pressed]');
   expect(options).toHaveLength(7);
   for (const option of options) {
@@ -700,7 +708,8 @@ it("exposes the preferences and keyboard shortcuts as named icon buttons", async
   expect(settings()).toEqual(before);
   expect(button("Keyboard shortcuts").getAttribute("aria-haspopup")).toBe("dialog");
   await click("Keyboard shortcuts");
-  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+  expect(document.querySelector(".spatial-settings")).toBe(dialog);
 });
 
 it("defaults to auto centering and remembers fixed alignment and returning to auto", async () => {
@@ -719,7 +728,7 @@ it("defaults to auto centering and remembers fixed alignment and returning to au
   await click("Left");
   expect(button("Left").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector(".spatial-alignment-result")).toBeNull();
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+  expect(document.querySelector(".spatial-settings")?.textContent).toContain(
     "Auto centers in workspaces 1600 px or wider.",
   );
   await click("Center");

@@ -12,7 +12,7 @@ import {
 import { Button } from "@t3tools/web/src/components/ui/button";
 import { WorkspaceTooltipButton } from "./WorkspaceTooltips";
 import { panePicturesEnabled, setPanePicturesEnabled } from "./useWorkspacePreferences";
-import type { WorkspaceSettings } from "./WorkspaceSettingsDialog";
+import type { WorkspaceSettings } from "./WorkspaceSettingsPane";
 
 function Option({
   label,

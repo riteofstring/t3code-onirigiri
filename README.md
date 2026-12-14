@@ -46,7 +46,7 @@ Open **Workspace controls → Advanced workspace controls** at the bottom right.
 for project rows, **Sidebar groups** for a row or column per T3 thread group, or **Freeform**
 to arrange panes independently of the sidebar. Each grid remembers its layout. Turn on **Strip**
 to see one horizontal row. Turn it off to return to your grid.
-Close the dialog to apply your layout. Use Option on macOS and Alt elsewhere.
+Changes appear immediately while the settings pane is open. Use Option on macOS and Alt elsewhere.
 
 In the **Sidebar groups** grid, the workspace labels each row or column. Press **Option + Control + ↑/↓** to move
 a chat pane and its tabs into the adjacent group. In Columns mode use **←/→** instead. Moving

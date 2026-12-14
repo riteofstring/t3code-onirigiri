@@ -88,9 +88,11 @@ Sidebar groups has its own strip in sidebar order. Turn Strip off to return to y
 **Sidebar groups** starts with one row per group. Choose **Columns** to move left and right between groups
 and up and down within a group. Ungrouped chats come last. If you only see one group, check
 **Settings → Labs → Thread groups** and assign chats to groups in the sidebar.
-Close the dialog to apply the layout. The browser remembers each layout separately.
+The settings pane overlays the right side of the workspace. Try layouts and sizes while you work.
+Changes apply immediately. Close the pane with **×** or press **Escape** inside it to keep working
+with the full workspace visible. The browser remembers each grid separately.
 
-The same dialog has pane sizes, overview zoom and **Keyboard shortcuts**. The main shortcuts use
+The same pane has pane sizes, overview zoom and **Keyboard shortcuts**. The main shortcuts use
 Option on macOS and Alt elsewhere.
 
 | Keys                      | Action                                                     |
