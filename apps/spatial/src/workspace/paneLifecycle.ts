@@ -27,7 +27,7 @@ export interface PanePosition {
 export type PictureMount = "background" | "ordinary" | null;
 
 export interface ChatRemoval {
-  readonly blocksRemoval: () => boolean;
+  readonly blocksRemoval: (transit?: boolean) => boolean;
   readonly prepareRemoval: () => void;
 }
 
@@ -95,6 +95,13 @@ export function createPaneLifecycleStore(
       } else deferred.delete(paneId);
       startTransition(() => notify(paneId));
     }
+  };
+  const arrive = (id: string) => {
+    covered.delete(id);
+    motionHolds.set(id, true);
+    if (chats.has(id)) mount(id);
+    revealStep += 1;
+    for (const listener of motionListeners) listener();
   };
   const releasable = (paneId: string) => !chats.get(paneId)?.blocksRemoval();
   const evict = (paneId: string) => {
@@ -441,7 +448,7 @@ export function createPaneLifecycleStore(
   const store = {
     registerChat: (paneId: string, chat: ChatRemoval) => {
       chats.set(paneId, chat);
-      if (moving && !overview && paneId === focused) mount(paneId);
+      if (moving && !overview && paneId === focused) arrive(paneId);
       return () => {
         chats.delete(paneId);
         deferred.delete(paneId);
@@ -557,7 +564,9 @@ export function createPaneLifecycleStore(
       for (const listener of motionListeners) listener();
     },
     setOverview: (active: boolean, paneId: string | null) => {
+      const returning = overview && !active && moving && paneId !== null && focused === paneId;
       overview = active;
+      if (returning) arrive(paneId);
       store.setFocus(paneId);
       schedule();
     },
@@ -587,24 +596,25 @@ export function createPaneLifecycleStore(
         seenAt.set(paneId, performance.now());
       }
       if (moving) {
-        const arrived = paneId !== null && !overview;
-        if (arrived) {
-          covered.delete(paneId);
-          motionHolds.set(paneId, true);
-          if (chats.has(paneId)) mount(paneId);
+        let changed = false;
+        if (previous && motionHolds.get(previous) && mounted.has(previous)) {
+          const left = chats.get(previous);
+          const transit =
+            deferred.has(previous) && !presented.has(previous) && !visible.has(previous);
+          if (left && !left.blocksRemoval(transit)) {
+            left.prepareRemoval();
+            if (transit) {
+              motionHolds.delete(previous);
+              unmount(previous);
+            } else {
+              motionHolds.set(previous, false);
+              covered.add(previous);
+            }
+            changed = true;
+          }
         }
-        const left = previous === null ? undefined : chats.get(previous);
-        const leaves =
-          left !== undefined &&
-          mounted.has(previous!) &&
-          motionHolds.get(previous!) === true &&
-          !left.blocksRemoval();
-        if (leaves) {
-          motionHolds.set(previous!, false);
-          left.prepareRemoval();
-          covered.add(previous!);
-        }
-        if (arrived || leaves) {
+        if (paneId !== null && !overview) arrive(paneId);
+        else if (changed) {
           revealStep += 1;
           for (const listener of motionListeners) listener();
         }

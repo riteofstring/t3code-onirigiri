@@ -942,7 +942,6 @@ export default defineConfig({
       // Spatial integration fixtures predate the mock rule. Keep each at its existing count
       // until the fixture moves to a browser scenario. New suites start at zero.
       ...Object.entries({
-        "ChatPaneStandIn.test.tsx": 2,
         "ChatTabBar.test.tsx": 1,
         "SpatialWorkspace.close.test.tsx": 23,
         "SpatialWorkspace.navigation.test.tsx": 21,

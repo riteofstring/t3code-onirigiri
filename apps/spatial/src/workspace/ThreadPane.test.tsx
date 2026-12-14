@@ -467,6 +467,7 @@ it("prepares a background view after its projection arrives and retains its draf
 
 it("keeps unsynchronized content covered and reported as loading even without a composer readiness gate", async () => {
   state.composerMounted = false;
+  state.handleAttached = false;
   await render(true);
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(container.querySelector("[data-spatial-preparing]")).not.toBeNull();
@@ -616,7 +617,7 @@ it("keeps a live editor presented while suspended content postpones new pictures
   state.mounted = true;
   state.suspended = true;
   await render(true);
-  expect(state.engineReady).toBe(false);
+  expect(state.engineReady).toBe(true);
   expect(state.engineRevision).toBe(revision);
   expect(container.querySelector("textarea")).not.toBe(editor);
   state.suspended = false;
@@ -1809,11 +1810,14 @@ it.each([true, false])(
       expect(event.defaultPrevented).toBe(true);
     }
     state.mounted = true;
+    state.status = "synchronizing";
     state.checkoutReady = false;
-    state.interactive = true;
     await render(true, false, true);
-    expect(state.composerActions).toEqual([]);
-    expect(container.querySelector("textarea")?.value).toBe("");
+    state.interactive = state.engineReady;
+    await render(true, false, true);
+    expect(state.engineReady).toBe(true);
+    expect(state.composerActions).toEqual([0]);
+    expect(container.querySelector("textarea")?.value).toBe("xz");
     state.checkoutReady = true;
     await render(true, false, true);
     expect(container.querySelector("textarea")?.value).toBe("xz");
@@ -1842,5 +1846,17 @@ it("delivers buffered text when the editor handle attaches after readiness", asy
   await render(true, false, true);
   expect(appComposerRef.current).not.toBeNull();
   expect(container.querySelector("textarea")?.value).toBe("z");
+  expect(state.composerActions).toEqual([0]);
+});
+
+it("focuses a late editor on keyboard arrival even before the first keystroke", async () => {
+  state.handleAttached = false;
+  state.interactive = true;
+  live();
+  await render(true, false, true);
+  await act(() => window.dispatchEvent(new Event(COMPOSER_NAVIGATION)));
+  expect(state.composerActions).toEqual([]);
+  state.handleAttached = true;
+  await render(true, false, true);
   expect(state.composerActions).toEqual([0]);
 });

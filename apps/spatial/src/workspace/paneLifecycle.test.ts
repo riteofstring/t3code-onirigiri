@@ -526,6 +526,8 @@ it("keeps background picture preparation behind the visible arrival and mounts i
   store.setPictures((id) => id !== "p7");
   store.setBackgroundPictures(true);
   store.setMoving(true);
+  store.setFocus("p7");
+  store.contentMounted("p7");
   store.setFocus("p5");
   store.setVisible("p5", true);
   store.setVisible("p6", true);
@@ -739,4 +741,33 @@ it("mounts a chat taking another's place at once, with its timeline shown", () =
   expect(store.pictureMount("tab")).toBe("ordinary");
   expect(store.timelineDeferred("tab")).toBe(false);
   expect(store.isMounted("p30")).toBe(false);
+});
+
+it("admits the destination when overview ends after focus has changed during motion", () => {
+  const store = make();
+  store.registerChat("p7", releasable());
+  store.setOverview(true, null);
+  store.setMoving(true);
+  store.setFocus("p7");
+  expect(store.isMounted("p7")).toBe(false);
+  store.setOverview(false, "p7");
+  expect(store.isMounted("p7")).toBe(true);
+  expect(store.holdsLiveInMotion("p7")).toBe(true);
+  expect(store.timelineDeferred("p7")).toBe(true);
+});
+
+it("releases unfinished offscreen hops but keeps pending edits during rapid moves", () => {
+  const store = make();
+  for (const id of ["p1", "p2", "p3", "p4"]) {
+    store.registerChat(id, {
+      blocksRemoval: (transit) => !transit || id === "p2",
+      prepareRemoval: vi.fn(),
+    });
+  }
+  store.setMoving(true);
+  for (const id of ["p1", "p2", "p3", "p4"]) store.setFocus(id);
+  expect(mounted(store)).toEqual(["p0", "p2", "p4"]);
+  expect(store.holdsLiveInMotion("p1")).toBeUndefined();
+  expect(store.holdsLiveInMotion("p2")).toBe(true);
+  expect(store.holdsLiveInMotion("p4")).toBe(true);
 });

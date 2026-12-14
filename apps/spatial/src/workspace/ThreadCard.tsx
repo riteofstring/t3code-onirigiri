@@ -39,7 +39,7 @@ export function ThreadCard({
 }) {
   const thread = useThreadShell({ environmentId, threadId });
   const project = useProject(thread ? { environmentId, projectId: thread.projectId } : null);
-  if (!thread) return null;
+  if (!thread) return <PaneLoading />;
   const runStatus = thread.runtime?.status ?? thread.latestRun?.status;
   const statusLabel =
     thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval"

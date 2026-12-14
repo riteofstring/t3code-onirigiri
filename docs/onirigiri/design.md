@@ -201,8 +201,11 @@ This page records constraints that span files and are easy to break without noti
   or draft for the length of the move. A scroll counts while a pointer pressed in that chat is still down, wherever it is released, or
   within a second of a wheel, touch or key event outside the composer, so a timeline following a
   running turn does not hold its chat live.
-  Nothing is removed for a move, because rebuilding a chat on arrival costs most of a second and
-  removing several froze the start of the move. A newly focused chat can start its composer during motion. Its timeline and other new panes wait for the camera to settle.
+  Keep loaded chats mounted during a move. A newly focused chat starts its composer immediately.
+  The focused editor accepts input as soon as its handle attaches, even while checkout and thread
+  sync are pending. Its timeline and picture capture still wait for readiness. When a move
+  continues past an offscreen chat with only a deferred timeline, release that unfinished mount
+  if it has no local state or buffered typing to preserve.
 - At rest visible chats load one at a time: the focused chat first, then the nearest. Each mounts
   its composer, then its timeline two frames later, and the next chat starts once the one before
   it is interactive, or 2.5 s after that one started waiting if it never is. Other visible panes

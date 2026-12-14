@@ -371,6 +371,7 @@ const PaneBody = memo(function PaneBody({
   const [router] = useState(() => createPaneRouter(threadPath));
   const [visualRevision, setVisualRevision] = useState(0);
   const [composerReady, setComposerReady] = useState(false);
+  const [editorAttached, setEditorAttached] = useState(false);
   const deferred = useSyncExternalStore(
     useCallback(
       (notify) => lifecycle?.subscribe(paneId, notify) ?? (() => {}),
@@ -393,7 +394,7 @@ const PaneBody = memo(function PaneBody({
     settledVisible,
     focused,
     visualRevision,
-    composerReady,
+    composerReady || (focused && editorAttached),
     handoff,
   );
   if (handoff && lifecycleMounted && !deferred && !preparing) setHandoff(false);
@@ -405,10 +406,7 @@ const PaneBody = memo(function PaneBody({
   const arrivalText = useRef("");
   const focusOnArrival = useRef(false);
   const [composerNavigations, setComposerNavigations] = useState(0);
-  const onComposerAttach = useCallback(() => {
-    if (arrivalText.current) setComposerNavigations((count) => count + 1);
-  }, []);
-  const paneComposerRef = usePaneComposerHandle(active, onComposerAttach);
+  const paneComposerRef = usePaneComposerHandle(active, setEditorAttached);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollPositions = useRef<{ top: number; atEnd: boolean }[]>([]);
@@ -430,7 +428,7 @@ const PaneBody = memo(function PaneBody({
   const removal = useRef<ChatRemoval>({ blocksRemoval: () => true, prepareRemoval: () => {} });
   // oxlint-disable-next-line react/refs -- The engine keeps one removal handle per pane; it always calls the latest handlers.
   removal.current = {
-    blocksRemoval: () => {
+    blocksRemoval: (transit) => {
       flushPaneVisualChanges(paneId);
       if (changedSincePicture.current && snapshots?.hasFreshPicture(paneId))
         changedSincePicture.current = false;
@@ -439,7 +437,7 @@ const PaneBody = memo(function PaneBody({
         changedSincePicture.current ||
         arrivalText.current !== "" ||
         maximizedRef.current ||
-        !snapshots?.timelinePicture(paneId, "decoded")
+        (!transit && !snapshots?.timelinePicture(paneId, "decoded"))
       );
     },
     prepareRemoval: () => {
@@ -453,7 +451,7 @@ const PaneBody = memo(function PaneBody({
   useLayoutEffect(
     () =>
       lifecycle?.registerChat(paneId, {
-        blocksRemoval: () => removal.current.blocksRemoval(),
+        blocksRemoval: (transit) => removal.current.blocksRemoval(transit),
         prepareRemoval: () => removal.current.prepareRemoval(),
       }),
     [lifecycle, paneId],
@@ -531,7 +529,7 @@ const PaneBody = memo(function PaneBody({
       if (
         (!focusOnArrival.current &&
           mounted &&
-          composerReady &&
+          editorAttached &&
           interactive &&
           paneComposerRef.current) ||
         event.defaultPrevented ||
@@ -552,20 +550,17 @@ const PaneBody = memo(function PaneBody({
       focusOnArrival.current = true;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (
-        active &&
-        composerReady &&
-        paneComposerRef.current?.insertTextAtEnd(arrivalText.current)
-      ) {
+      if (active && paneComposerRef.current?.insertTextAtEnd(arrivalText.current)) {
         arrivalText.current = "";
         focusOnArrival.current = false;
+        paneComposerRef.current.focusAtEnd();
       }
     };
     window.addEventListener("keydown", capture, true);
     return () => window.removeEventListener("keydown", capture, true);
   }, [
     active,
-    composerReady,
+    editorAttached,
     focused,
     interactive,
     lifecycle,
@@ -577,7 +572,7 @@ const PaneBody = memo(function PaneBody({
     if (
       active &&
       mounted &&
-      (composerReady || !lifecycle) &&
+      editorAttached &&
       (focusOnArrival.current || arrivalText.current) &&
       paneComposerRef.current
     ) {
@@ -589,7 +584,7 @@ const PaneBody = memo(function PaneBody({
       paneComposerRef.current.focusAtEnd();
     }
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A composer navigation tries the arrival focus again.
-  }, [active, composerNavigations, composerReady, lifecycle, mounted, paneComposerRef]);
+  }, [active, composerNavigations, editorAttached, mounted, paneComposerRef]);
 
   const snapshotPrepared = useRef(false);
   const producerInspected = useRef(false);
@@ -960,7 +955,10 @@ function PaneScrollState({
   );
 }
 
-export function usePaneComposerHandle(active: boolean, onAttach?: () => void): ComposerHandleRef {
+export function usePaneComposerHandle(
+  active: boolean,
+  onAttachment?: (attached: boolean) => void,
+): ComposerHandleRef {
   const appComposerRef = useComposerHandleContext();
   const [pane] = useState(() => {
     let handle: ChatComposerHandle | null = null;
@@ -973,7 +971,7 @@ export function usePaneComposerHandle(active: boolean, onAttach?: () => void): C
         set current(next: ChatComposerHandle | null) {
           if (connected && connected.current === handle) connected.current = next;
           handle = next;
-          if (next) onAttach?.();
+          onAttachment?.(next !== null);
         },
       },
       connect(app: ComposerHandleRef) {
