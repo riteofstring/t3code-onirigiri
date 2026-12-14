@@ -12,7 +12,7 @@ This page records constraints that span files and are easy to break without noti
 ## Build
 
 - The engine and the adapter are vendored tarballs in `apps/spatial/vendor`, pinned by integrity in
-  the lockfile: engine `0.4.0-beta.2` built from commit `96ce3c4` (branch `beta-focus-camera`,
+  the lockfile: engine `0.4.0-beta.2` built from commit `e0a2967` (branch `beta-focus-camera`,
   including main `6c1b46c`, split framing and configurable camera movement), adapter commit
   `61a9d90f5a5db77595a97a3b38ded8cd1b4edf38` (branch `feat/pane-tabs`). Their tests and Code Polishy checks belong in their
   own repositories; workspace integration tests remain here.
