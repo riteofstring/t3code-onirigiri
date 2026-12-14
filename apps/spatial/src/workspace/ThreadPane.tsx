@@ -435,7 +435,7 @@ const PaneBody = memo(function PaneBody({
         changedSincePicture.current ||
         arrivalText.current !== "" ||
         maximizedRef.current ||
-        !snapshots?.timelinePicture(paneId)
+        !snapshots?.timelinePicture(paneId, "decoded")
       );
     },
     prepareRemoval: () => {

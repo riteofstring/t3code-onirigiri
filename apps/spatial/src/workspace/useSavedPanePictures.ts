@@ -86,7 +86,10 @@ export type RequestPaneSnapshot = (paneId: string, element: HTMLElement) => numb
 interface PaneSnapshots {
   hasFreshPicture: (paneId: string) => boolean;
   geometryVersion: number;
-  timelinePicture: (paneId: string) => { url: string; width: number; height: number } | null;
+  timelinePicture: (
+    paneId: string,
+    require?: "decoded",
+  ) => { url: string; width: number; height: number } | null;
   request: RequestPaneSnapshot;
   invalidate: (paneId: string, committed?: boolean) => void;
   setLiveProducer: (paneId: string, present: boolean) => number;
@@ -464,38 +467,25 @@ export function useSavedPanePictures(
       pictureMatchesVisualRevision(paneId, picture.image),
     [pictureMatchesVisualRevision],
   );
-  const freshPictureFor = useCallback(
-    (paneId: string): SavedPanePicture | null => {
-      if (liveProducersRef.current.get(paneId) === "live") return null;
-      const key = recordKey(paneId);
-      const picture = key === null ? undefined : saved?.get(key);
-      const content = contentRevisions.get(paneId);
-      return picture && content && isCurrentPicture(paneId, picture, content) ? picture : null;
-    },
-    [contentRevisions, isCurrentPicture, recordKey, saved],
-  );
-
   const [pictureUrls] = useState(createPanePictureUrls);
-  const pictureFor = useCallback(
-    (paneId: string): SavedPanePicture | null => {
-      if (!enabled || liveProducersRef.current.get(paneId) === "live") return null;
-      const key = recordKey(paneId);
-      const picture = key === null ? undefined : saved?.get(key);
-      const content = contentRevisionsRef.current.get(paneId);
-      return picture && content && isCurrentPicture(paneId, picture, content) ? picture : null;
-    },
-    // oxlint-disable-next-line react/memo-dependencies -- Observer geometry changes which record is current.
-    [enabled, geometryVersion, isCurrentPicture, recordKey, saved],
-  );
   const displayedPictureFor = useCallback(
     (paneId: string): SavedPanePicture | null => {
-      const fresh = pictureFor(paneId);
-      if (fresh || !enabled) return fresh;
+      if (!enabled || !saved?.size) return null;
       const key = recordKey(paneId);
-      const picture = key === null ? undefined : saved?.get(key);
+      const picture = key === null ? undefined : saved.get(key);
       return picture && currentImplementation(picture) ? picture : null;
     },
-    [enabled, pictureFor, recordKey, saved],
+    // oxlint-disable-next-line react/memo-dependencies -- Observer geometry changes which record is current.
+    [enabled, geometryVersion, recordKey, saved],
+  );
+  const pictureFor = useCallback(
+    (paneId: string, revisions = contentRevisionsRef.current): SavedPanePicture | null => {
+      if (liveProducersRef.current.get(paneId) === "live") return null;
+      const picture = displayedPictureFor(paneId);
+      const content = revisions.get(paneId);
+      return picture && content && isCurrentPicture(paneId, picture, content) ? picture : null;
+    },
+    [displayedPictureFor, isCurrentPicture],
   );
   useLayoutEffect(() => {
     if (!enabled) return;
@@ -519,9 +509,8 @@ export function useSavedPanePictures(
   ]);
   useEffect(() => () => pictureUrls.dispose(), [pictureUrls]);
   const hasFreshPicture = useCallback(
-    (paneId: string) => freshPictureFor(paneId) !== null,
-    // oxlint-disable-next-line react/memo-dependencies -- Observer refs need to publish geometry changes to the lifecycle.
-    [freshPictureFor, geometryVersion],
+    (paneId: string) => pictureFor(paneId, contentRevisions) !== null,
+    [pictureFor, contentRevisions],
   );
   const getPanePresentation = useCallback<PanePresentationResolver>(
     (pane, { phase, visible, maximized, capabilities }) => {
@@ -532,37 +521,30 @@ export function useSavedPanePictures(
           (phase === "motion" || phase === "resize")
           ? { kind: "texture" }
           : "dom";
-      if (
-        visible &&
-        (phase === "rest" || (phase === "resize" && holdsLiveInMotion?.(pane.paneId) === undefined))
-      )
-        return phase === "rest" && coveredAtRest?.(pane.paneId) && freshPictureFor(pane.paneId)
+      const id = pane.paneId;
+      const ready = (picture: SavedPanePicture | null) =>
+        picture && pictureUrls.preparedUrl(picture.image);
+      if (phase === "rest" && visible) {
+        return coveredAtRest?.(id) && ready(pictureFor(id, contentRevisions))
           ? { kind: "placeholder" }
           : "dom";
-      if (
-        (phase === "overview" || phase === "overview-motion") &&
-        isPresented?.(pane.paneId) &&
-        !displayedPictureFor(pane.paneId)
-      )
-        return "dom";
-      if (phase === "motion" || phase === "resize") {
-        const holds = holdsLiveInMotion?.(pane.paneId);
-        if (holds !== undefined) {
-          if (holds) return "dom";
-          const picture = displayedPictureFor(pane.paneId);
-          return picture && pictureUrls.preparedUrl(picture.image)
-            ? { kind: "placeholder" }
-            : "dom";
-        }
-        flushPaneVisualChanges(pane.paneId);
-        if (pictureMount(pane.paneId) !== null && !displayedPictureFor(pane.paneId)) return "dom";
+      }
+      if (phase === "overview" || phase === "overview-motion") {
+        if (isPresented?.(id) && !ready(displayedPictureFor(id))) return "dom";
+      } else if (phase === "motion" || phase === "resize") {
+        const holds = holdsLiveInMotion?.(id);
+        if (holds || (phase === "resize" && visible && holds === undefined)) return "dom";
+        if (holds === undefined) flushPaneVisualChanges(id);
+        if ((holds === false || pictureMount(id) !== null) && !ready(displayedPictureFor(id)))
+          return "dom";
       }
       return { kind: "placeholder" };
     },
     [
       enabled,
       displayedPictureFor,
-      freshPictureFor,
+      pictureFor,
+      contentRevisions,
       pictureMount,
       holdsLiveInMotion,
       pictureUrls,
@@ -714,11 +696,13 @@ export function useSavedPanePictures(
     () => ({
       geometryVersion,
       hasFreshPicture,
-      timelinePicture: (paneId) => {
+      timelinePicture: (paneId, require) => {
         const picture = displayedPictureFor(paneId);
         const url =
           picture &&
-          (pictureUrls.preparedUrl(picture.image) ?? pictureUrls.shownUrl(picture.image));
+          (require === "decoded"
+            ? pictureUrls.preparedUrl(picture.image)
+            : pictureUrls.shownUrl(picture.image));
         return picture && url ? { url, ...picture.cssSize } : null;
       },
       invalidate: (paneId, committed = false) => {
@@ -764,11 +748,11 @@ export function useSavedPanePictures(
     return {
       "pictures enabled": enabled,
       "stage measured": stageSizeRef.current !== "",
-      "chats with a current picture": `${chats.filter((id) => pictureFor(id) !== null).length} of ${chats.length}`,
+      "chats with a current picture": `${chats.filter(hasFreshPicture).length} of ${chats.length}`,
       "pictures stored": savedRef.current?.size ?? "loading",
       "chats running": runningPanesRef.current.size,
     };
-  }, [enabled, pictureFor]);
+  }, [enabled, hasFreshPicture]);
 
   return {
     pictureStatus,

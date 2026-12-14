@@ -119,16 +119,14 @@ function alignGroupRows(
   rowGap: number,
   stripGroups?: ReadonlyMap<string, string | null>,
 ) {
-  const destinations = new Map(
-    fresh.columns.flatMap((column) =>
-      column.cells.map((cell) => [cell.paneId, column.planeIndex] as const),
-    ),
-  );
-  const desiredSlots = new Map(
-    fresh.columns.flatMap((column) =>
-      column.cells.map((cell) => [cell.paneId, slot(column)] as const),
-    ),
-  );
+  const destinations = new Map<string | null, number>();
+  const desiredSlots = new Map<string | null, number>();
+  for (const column of fresh.columns) {
+    for (const { paneId } of column.cells) {
+      destinations.set(paneId, column.planeIndex);
+      desiredSlots.set(paneId, slot(column));
+    }
+  }
   const occupied = new Map<number, Set<number>>();
   const aligned: WorkspaceColumn[] = [];
   for (const column of current.columns) {
@@ -207,8 +205,9 @@ export function reconcilePaneLayout(
       ),
     );
   }
-  const liveIds = new Set(fresh.panes.map((pane) => pane.paneId));
-  const columns = usesSidebarGroups(mode)
+  const grouped = usesSidebarGroups(mode);
+  const liveIds = new Set(grouped ? [] : fresh.panes.map((pane) => pane.paneId));
+  const columns = grouped
     ? alignGroupRows(fresh, current, rowGap, stripGroups)
     : current.columns
         .map((column) =>
@@ -219,65 +218,66 @@ export function reconcilePaneLayout(
           ),
         )
         .filter((column) => column.cells.length > 0);
-  const ownerByPane = new Map(
-    columns.flatMap((column) => column.cells.map((cell) => [cell.paneId, column] as const)),
-  );
+  const ownerByPane = new Map<string | null, WorkspaceColumn>();
+  const lastSlot = new Map<number, number>();
+  const rowHeight = new Map<number, number>();
+  function register(column: WorkspaceColumn) {
+    const row = column.planeIndex;
+    lastSlot.set(row, Math.max(lastSlot.get(row) ?? -Infinity, slot(column)));
+    if (column.cells.length === 1 && column.cells[0]!.heightPx !== undefined && !rowHeight.has(row))
+      rowHeight.set(row, column.cells[0]!.heightPx);
+    for (const { paneId } of column.cells) ownerByPane.set(paneId, column);
+  }
+  for (const column of columns) register(column);
+  let rows: ReturnType<typeof columnsByRow> | undefined;
   const columnIds = new Set(columns.map((column) => column.columnId));
 
   for (const source of fresh.columns) {
     if (source.cells.every((cell) => cell.paneId === null || ownerByPane.has(cell.paneId)))
       continue;
-    const neighbors = usesSidebarGroups(mode)
-      ? fresh.columns
-          .filter((column) => column.planeIndex === source.planeIndex)
-          .toSorted((a, b) => slot(a) - slot(b))
-      : [];
-    const at = neighbors.indexOf(source);
-    const before = neighbors.slice(0, at).toReversed();
-    const after = neighbors.slice(at + 1);
+    function neighbor(step: 1 | -1) {
+      if (!grouped) return;
+      if (!rows) {
+        rows = columnsByRow(fresh.columns);
+        for (const row of rows.values()) row.sort((a, b) => slot(a) - slot(b));
+      }
+      const row = rows.get(source.planeIndex)!;
+      for (let i = row.indexOf(source) + step; row[i]; i += step) {
+        const cells = row[i]!.cells;
+        for (let j = 0; j < cells.length; j++) {
+          const owner = ownerByPane.get(cells.at(step === 1 ? j : -1 - j)!.paneId);
+          if (owner) return owner;
+        }
+      }
+    }
     for (const cell of source.cells) {
       if (cell.paneId === null || ownerByPane.has(cell.paneId)) continue;
       const ownerId = beside?.get(cell.paneId);
-      const previous =
-        (ownerId && ownerByPane.get(ownerId)) ||
-        before
-          .flatMap((column) => column.cells.toReversed())
-          .map((item) => ownerByPane.get(item.paneId))
-          .find(Boolean);
-      const next = after
-        .flatMap((column) => column.cells)
-        .map((item) => ownerByPane.get(item.paneId))
-        .find(Boolean);
-      const anchor = previous ?? next;
+      const previous = (ownerId && ownerByPane.get(ownerId)) || neighbor(-1);
+      const anchor = previous ?? neighbor(1);
       const planeIndex = anchor?.planeIndex ?? source.planeIndex;
       let slotIndex = anchor ? slot(anchor) + (previous ? 1 : 0) : slot(source);
-      if (
-        anchor &&
-        (!ownerId ||
-          columns.some((column) => column.planeIndex === planeIndex && slot(column) === slotIndex))
-      ) {
-        for (const column of columns) {
-          if (column.planeIndex === planeIndex && slot(column) >= slotIndex) {
-            column.slotIndex = slot(column) + 1;
+      const last = lastSlot.get(planeIndex);
+      if (last !== undefined && slotIndex <= last) {
+        const occupied = new Set(columns.filter((c) => c.planeIndex === planeIndex).map(slot));
+        if (anchor && (!ownerId || occupied.has(slotIndex))) {
+          for (const column of columns) {
+            if (column.planeIndex === planeIndex && slot(column) >= slotIndex)
+              column.slotIndex = slot(column) + 1;
           }
+          lastSlot.set(planeIndex, last + 1);
+        } else {
+          while (occupied.has(slotIndex)) slotIndex++;
         }
-      } else {
-        const occupied = new Set(
-          columns.filter((column) => column.planeIndex === planeIndex).map(slot),
-        );
-        while (occupied.has(slotIndex)) slotIndex++;
       }
       let columnId = `spatial:${cell.paneId}`;
       for (let suffix = 1; columnIds.has(columnId); suffix += 1)
         columnId = `spatial:${cell.paneId}:${suffix}`;
       columnIds.add(columnId);
-      const reference = [anchor, ...columns].find(
-        (column) =>
-          column?.planeIndex === planeIndex &&
-          column.cells.length === 1 &&
-          column.cells[0]!.heightPx !== undefined,
-      );
-      const heightPx = cell.heightPx ?? reference?.cells[0]!.heightPx;
+      const heightPx =
+        cell.heightPx ??
+        (anchor?.cells.length === 1 ? anchor.cells[0]!.heightPx : undefined) ??
+        rowHeight.get(planeIndex);
       const added = {
         ...source,
         columnId,
@@ -286,7 +286,7 @@ export function reconcilePaneLayout(
         slotIndex,
       };
       columns.push(added);
-      ownerByPane.set(cell.paneId, added);
+      register(added);
     }
   }
   const ordered = columns.toSorted(columnOrder);

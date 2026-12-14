@@ -1848,6 +1848,7 @@ it.each([false, true])(
     await setCompact(!compact);
     expect(presentationAt("motion")).toBe("dom");
     await setCompact(compact);
+    await advance(5);
     expect(presentationAt("motion")).toEqual({ kind: "placeholder" });
   },
 );
@@ -1858,6 +1859,7 @@ it("shows the latest picture of changed mounted content in motion, flushing pend
   expect(presentationAt("rest", true, false)).toBe("dom");
   markPaneSynced(paneId, { updatedAt: store.updatedAt, theme: appearance });
   await act(() => drawPicture(pane, new Blob(["first picture"])));
+  await advance(5);
   expect(presentationAt("motion")).toEqual({ kind: "placeholder" });
   let flushed = false;
   const stop = observePaneVisualChanges(paneId, () => {
@@ -2300,6 +2302,7 @@ it("keeps a chat under its picture at rest until its turn, or live when it has n
   hook.paneSnapshots.request(paneId, { isConnected: true } as HTMLElement);
   await advance(260);
   expect(hook.displayedPictureFor(paneId)).not.toBeNull();
+  await advance(5);
   expect(presentationAt("rest")).toEqual({ kind: "placeholder" });
   coveredAtRest = false;
   expect(presentationAt("rest")).toBe("dom");
@@ -2443,26 +2446,32 @@ it.each([
   },
 );
 
-it("keeps live content until the pending motion cover has decoded", async () => {
-  const ready = Promise.withResolvers<void>();
-  vi.stubGlobal(
-    "Image",
-    class {
-      decode() {
-        return ready.promise;
-      }
-    },
-  );
-  const image = new Blob(["frame"]);
-  store.saved.set(paneId, savedPicture({ image }));
-  await mount();
-  markPaneSynced(paneId, { updatedAt: store.updatedAt, theme: appearance });
-  await act(() => drawPicture(pane, image));
-  await advance(5);
-  holdsLive = false;
-  expect(hook.displayedPictureFor(paneId)?.image).toBe(image);
-  expect(presentationAt("motion")).toBe("dom");
-  ready.resolve();
-  await advance(5);
-  expect(presentationAt("motion")).toEqual({ kind: "placeholder" });
-});
+it.each(["motion", "resize", "overview", "overview-motion", "rest"] as const)(
+  "keeps live content until its %s cover has decoded",
+  async (phase) => {
+    const ready = Promise.withResolvers<void>();
+    vi.stubGlobal(
+      "Image",
+      class {
+        decode() {
+          return ready.promise;
+        }
+      },
+    );
+    const image = new Blob(["frame"]);
+    store.saved.set(paneId, savedPicture({ image }));
+    await mount();
+    markPaneSynced(paneId, { updatedAt: store.updatedAt, theme: appearance });
+    await act(() => drawPicture(pane, image));
+    await advance(5);
+    holdsLive = phase === "overview" || phase === "overview-motion";
+    coveredAtRest = phase === "rest";
+    expect(hook.displayedPictureFor(paneId)?.image).toBe(image);
+    expect(presentationAt(phase)).toBe("dom");
+    expect(hook.paneSnapshots.timelinePicture(paneId, "decoded")).toBeNull();
+    ready.resolve();
+    await advance(5);
+    expect(hook.paneSnapshots.timelinePicture(paneId, "decoded")?.url).toBeTruthy();
+    expect(presentationAt(phase)).toEqual({ kind: "placeholder" });
+  },
+);

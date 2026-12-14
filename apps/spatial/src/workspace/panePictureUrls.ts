@@ -6,7 +6,7 @@ type PictureUrl = {
 
 export function createPanePictureUrls() {
   const entries = new Map<Blob, PictureUrl>();
-  let queue: Blob[] = [];
+  const queue = new Set<Blob>();
   let idle: number | null = null;
   let decoding = false;
 
@@ -19,7 +19,7 @@ export function createPanePictureUrls() {
   };
 
   const decode = (image: Blob, entry: PictureUrl) => {
-    queue = queue.filter((queued) => queued !== image);
+    queue.delete(image);
     entry.state = "decoding";
     const decoder = new Image();
     entry.decoder = decoder;
@@ -37,10 +37,10 @@ export function createPanePictureUrls() {
   };
 
   const schedule = () => {
-    if (idle !== null || decoding || queue.length === 0) return;
+    if (idle !== null || decoding || queue.size === 0) return;
     idle = requestIdleCallback(() => {
       idle = null;
-      const image = queue.shift();
+      const image = queue.values().next().value;
       if (!image) return;
       decoding = true;
       void decode(image, entryFor(image)).finally(() => {
@@ -53,7 +53,7 @@ export function createPanePictureUrls() {
   return {
     urlFor: (image: Blob): string => {
       const entry = entryFor(image);
-      if (entry.state === "queued" && !queue.includes(image)) queue.push(image);
+      if (entry.state === "queued") queue.add(image);
       schedule();
       return entry.url!;
     },
@@ -73,16 +73,17 @@ export function createPanePictureUrls() {
         entry.url = null;
         entries.delete(image);
       }
-      queue = [...images].filter((image) => {
+      queue.clear();
+      for (const image of images) {
         const entry = entries.get(image);
-        return !entry || entry.state === "queued";
-      });
+        if (!entry || entry.state === "queued") queue.add(image);
+      }
       schedule();
     },
     dispose() {
       if (idle !== null) cancelIdleCallback(idle);
       idle = null;
-      queue = [];
+      queue.clear();
       for (const entry of entries.values()) {
         if (entry.url !== null) URL.revokeObjectURL(entry.url);
         entry.url = null;
