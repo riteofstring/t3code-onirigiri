@@ -186,7 +186,7 @@ function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
       </div>
       <small>
         {!nearest
-          ? "Place the focused pane at the alignment selected below."
+          ? "When the camera moves, use the alignment below."
           : focusCamera === "always"
             ? "Snap even fully visible panes to the nearest edge as focus moves."
             : "Move just far enough to reveal the focused pane."}
