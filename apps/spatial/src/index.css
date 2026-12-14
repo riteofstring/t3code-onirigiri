@@ -997,7 +997,7 @@
   }
 }
 
-@media (max-height: 760px) {
+@media (max-height: 980px) {
   .spatial-settings-body {
     gap: 12px;
   }
@@ -1155,4 +1155,42 @@
 .spatial-workspace [data-overview-title] > :last-child {
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.spatial-workspace .onirigiri-workspace__stage:has(~ .spatial-group-labels[data-narrow="false"]) {
+  margin-left: 116px;
+  width: calc(100% - 116px);
+}
+
+.spatial-workspace
+  .onirigiri-workspace:not([data-presentation-mode="overview"])
+  [data-onirigiri-slot="minimap"][data-corner^="bottom"] {
+  bottom: min(150px, 25%);
+  max-height: calc(75% - var(--onirigiri-minimap-inset));
+}
+
+.spatial-workspace
+  [data-presentation-mode="overview"]
+  [data-onirigiri-slot="pane"]:not([data-focused="true"]) {
+  outline: 2px solid color-mix(in oklch, var(--foreground) 18%, transparent);
+  outline-offset: -2px;
+}
+
+.spatial-workspace[data-spatial-compact="true"] .spatial-workspace-controls__reveal {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  border-radius: 9px;
+  background: var(--popover);
+  box-shadow: 0 2px 12px #0002;
+}
+
+.spatial-workspace[data-spatial-compact="true"] .spatial-workspace-controls__actions {
+  padding: 6px;
+}
+
+.spatial-settings-row [data-slot="toggle"][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--option-edge);
+  color: var(--option-ink);
+  background: var(--option-fill);
 }

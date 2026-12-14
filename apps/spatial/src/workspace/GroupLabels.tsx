@@ -17,7 +17,12 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
 
   const position = () => {
     const view = stage.getBoundingClientRect();
-    const narrow = !columns && view.width < 600;
+    const narrow =
+      !columns && (stage.parentElement?.getBoundingClientRect().width ?? view.width) < 600;
+    if (!columns) {
+      overlay.style.top = stage.offsetTop + "px";
+      overlay.style.height = narrow ? "36px" : view.height + "px";
+    }
     let focused: string | null | undefined;
     let firstTop = Infinity;
     const length = columns ? view.width : view.height;
@@ -124,6 +129,6 @@ export function GroupLabels({
         </span>
       ))}
     </div>,
-    stage,
+    columns ? stage : (stage.parentElement ?? stage),
   );
 }

@@ -117,7 +117,7 @@ This page records constraints that span files and are easy to break without noti
   the existing minimap cells, leaving focus, dragging and resizing to the workspace.
   The optional Overview statuses setting centers the same icon and text over each chat card
   with a status. It works independently of minimap visibility and leaves pane clicks untouched.
-- Group labels appear only in overview. A noninteractive overlay inside the stage keeps
+- Group labels appear only in overview. A noninteractive overlay beside the stage keeps
   row names aligned on the left and column or Strip names along the top. Each group ID
   gets one label, including a single label for Ungrouped. The overlay tracks pane and world
   transforms during movement, independently of the delayed empty-cell measurements.
