@@ -21,7 +21,7 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
       !columns && (stage.parentElement?.getBoundingClientRect().width ?? view.width) < 600;
     if (!columns) {
       overlay.style.top = stage.offsetTop + "px";
-      overlay.style.height = narrow ? "36px" : view.height + "px";
+      overlay.style.height = narrow ? "50px" : view.height + "px";
     }
     let focused: string | null | undefined;
     let firstTop = Infinity;
@@ -65,7 +65,7 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
         label.style.width = Math.max(0, extent - 8) + "px";
       } else {
         label.style.top = narrow
-          ? "18px"
+          ? "25px"
           : Math.max(20, Math.min(length - 20, (start + end) / 2)) + "px";
       }
     }

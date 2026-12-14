@@ -447,6 +447,7 @@ function SpatialWorkspaceView({
     (choice) => choice.value === preferences.overviewZoom,
   )?.width;
   const [workspacePadding, setWorkspacePadding] = useState(0);
+  const [paneGap, setPaneGap] = useState(0);
   const [maximizedPaneId, setMaximizedPaneId] = useState<string | null>(null);
   const [overview, setOverview] = useState(false);
   const showMinimap = overview ? preferences.overviewMinimap : preferences.showMinimap;
@@ -588,24 +589,49 @@ function SpatialWorkspaceView({
       height: Math.max(0, stageViewport.height - workspacePadding * 2),
     };
   }, [stageViewport, workspacePadding]);
-  const columnWidthCap = preferences.maxColumnWidth || undefined;
+  const fitting =
+    preferences.fitWindow &&
+    !fullScreen &&
+    !stageViewport.compact &&
+    paneViewport !== null &&
+    paneViewport.width > 0 &&
+    paneViewport.height > 0;
+  const rows = gridAxes === "horizontal" ? 1 : preferences.fitDown;
+  const rowHeight = fitting
+    ? Math.max(1, Math.floor((paneViewport.height - paneGap * (rows - 1)) / rows))
+    : preferences.rowHeight;
+  const columnWidthCap = fitting
+    ? Math.max(
+        1,
+        Math.floor(
+          (paneViewport.width - paneGap * (preferences.fitAcross - 1)) / preferences.fitAcross,
+        ),
+      )
+    : preferences.maxColumnWidth || undefined;
   const maxColumnWidth = paneViewport
     ? Math.min(columnWidthCap ?? Infinity, Math.floor(paneViewport.width / 2))
     : null;
   const columnWidth =
-    maxColumnWidth === null
-      ? preferences.columnWidth
-      : Math.max(MIN_COLUMN_WIDTH, Math.min(preferences.columnWidth, maxColumnWidth));
+    fitting && columnWidthCap
+      ? columnWidthCap
+      : maxColumnWidth === null
+        ? preferences.columnWidth
+        : Math.max(MIN_COLUMN_WIDTH, Math.min(preferences.columnWidth, maxColumnWidth));
   const maxRowHeight =
-    gridAxes === "horizontal" ? undefined : preferences.maxRowHeight || undefined;
+    fitting && typeof rowHeight === "number"
+      ? rowHeight
+      : gridAxes === "horizontal"
+        ? undefined
+        : preferences.maxRowHeight || undefined;
   const workspacePaneDefaults = useMemo(
     () => ({
-      height: preferences.rowHeight,
+      height: rowHeight,
       width: columnWidth,
+      ...(fitting ? { minWidth: columnWidth } : {}),
       ...(fullScreen || columnWidthCap === undefined ? {} : { maxWidth: columnWidthCap }),
       ...(fullScreen || maxRowHeight === undefined ? {} : { maxHeight: maxRowHeight }),
     }),
-    [preferences.rowHeight, columnWidth, columnWidthCap, maxRowHeight, fullScreen],
+    [fitting, rowHeight, columnWidth, columnWidthCap, maxRowHeight, fullScreen],
   );
   const rowGap = useCallback(() => workspaceRef.current?.getScene().rowGap ?? 0, []);
   const rowHeightLimit = paneViewport
@@ -614,15 +640,15 @@ function SpatialWorkspaceView({
   const splitRowHeight =
     rowHeightLimit === null || fullScreen
       ? null
-      : preferences.rowHeight === "viewport"
+      : rowHeight === "viewport"
         ? rowHeightLimit
-        : Math.min(preferences.rowHeight, rowHeightLimit);
+        : Math.min(rowHeight, rowHeightLimit);
   const fitSplits = useCallback(
     (layout: OnirigiriLayout) =>
       splitRowHeight === null
         ? layout
-        : fitRows(layout, splitRowHeight, rowHeightLimit ?? splitRowHeight, rowGap()),
-    [rowGap, rowHeightLimit, splitRowHeight],
+        : fitRows(layout, splitRowHeight, rowHeightLimit ?? splitRowHeight, rowGap(), fitting),
+    [fitting, rowGap, rowHeightLimit, splitRowHeight],
   );
   const lastLayoutRevisionRef = useRef<number | null>(null);
   const layoutPersistence = useMemo(() => createPaneLayoutPersistence(layoutMode), [layoutMode]);
@@ -670,7 +696,9 @@ function SpatialWorkspaceView({
         setLayoutRevision(metadata.layoutRevision);
         syncFocusedRowHeight();
       }, LAYOUT_SETTLE_MS);
-      setWorkspacePadding(workspaceRef.current?.getScene().padding ?? 0);
+      const scene = workspaceRef.current?.getScene();
+      setWorkspacePadding(scene?.padding ?? 0);
+      setPaneGap(scene?.columnGap ?? 0);
       syncMaximized();
       onPictureLayoutChange();
       lifecycle?.setPanes(threadLayoutPositions(layout));
@@ -2210,8 +2238,8 @@ function SpatialWorkspaceView({
     cameraMoving,
     getLayout,
     getFocusedPaneId,
-    typeof preferences.rowHeight === "number"
-      ? Math.min(preferences.rowHeight, rowHeightLimit ?? preferences.rowHeight)
+    typeof rowHeight === "number"
+      ? Math.min(rowHeight, rowHeightLimit ?? rowHeight)
       : rowHeightLimit,
     `${layoutRevision}|${panes?.length ?? 0}|${overview}|${preferences.showGrid}`,
     layoutMode,
@@ -2309,7 +2337,7 @@ function SpatialWorkspaceView({
                       : {})}
                     chromeComponents={WORKSPACE_CHROME}
                     desktopControlsContainer={preferences.navigationBar ? null : controlsContainer}
-                    focusAnchor={frameMaximizedPane ? "center" : focusAnchor}
+                    focusAnchor={frameMaximizedPane ? "center" : fitting ? "top-left" : focusAnchor}
                     focusCamera={frameMaximizedPane ? "always" : alignment.focusCamera}
                     focusPlacement={frameMaximizedPane ? "anchor" : alignment.focusPlacement}
                     {...(stageViewport.compact && !overview ? { focusHighlight: false } : {})}

@@ -802,3 +802,11 @@ it("leaves a manually detached pane above its project on reload", () => {
   expect(threadLayoutPositions(restored)).toEqual(threadLayoutPositions(saved));
   expect(restored.cursor).toEqual({ row: -1, column: 0, split: 0 });
 });
+
+it("fits every row to one grid slot and shares the same space between splits", () => {
+  const split = placePaneInSplit(stripLayout(["a", "b", "c"]), "b", below("a"));
+  const layout = fitRows(withRowHeight(split, 200), 420, 420, 8, true);
+  expect(layout.columns[0]!.cells.map((cell) => cell.heightPx)).toEqual([206, 206]);
+  expect(layout.columns[1]!.cells[0]!.heightPx).toBeUndefined();
+  expect(fitRows(layout, 420, 420, 8, true)).toBe(layout);
+});

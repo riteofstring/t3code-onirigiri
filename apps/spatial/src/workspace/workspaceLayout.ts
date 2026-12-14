@@ -721,9 +721,14 @@ export function fitRows(
   rowHeight: number,
   maxRowHeight: number,
   rowGap: number,
+  uniform = false,
 ): OnirigiriLayout {
   const planeHeights = new Map<number, number>();
   for (const plane of new Set(layout.columns.map((column) => column.planeIndex))) {
+    if (uniform) {
+      planeHeights.set(plane, rowHeight);
+      continue;
+    }
     const columns = layout.columns.filter((column) => column.planeIndex === plane);
     const lone = columns.filter((column) => column.cells.length === 1);
     const heights = (lone.length > 0 ? lone : columns).map(

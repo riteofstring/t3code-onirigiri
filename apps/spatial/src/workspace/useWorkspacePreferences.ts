@@ -55,7 +55,13 @@ export const overviewZoomChoices = [
   { value: "near", label: "Near", width: 320 },
 ] as const;
 
+export const fitCounts = [1, 2, 3, 4] as const;
+export type FitCount = (typeof fitCounts)[number];
+
 export interface WorkspacePreferences {
+  fitWindow: boolean;
+  fitAcross: FitCount;
+  fitDown: FitCount;
   overviewZoom: (typeof overviewZoomChoices)[number]["value"];
   rowHeight: number | "viewport";
   maxRowHeight: number;
@@ -75,6 +81,9 @@ export interface WorkspacePreferences {
 }
 
 const defaults: WorkspacePreferences = {
+  fitWindow: false,
+  fitAcross: 3,
+  fitDown: 2,
   overviewZoom: "auto",
   rowHeight: "viewport",
   maxRowHeight: DEFAULT_MAX_ROW_HEIGHT,
@@ -112,6 +121,13 @@ function readPreferences(): WorkspacePreferences {
     const terminalBelow = "terminalBelow" in value ? value.terminalBelow : null;
     const keepRecentChats = "keepRecentChats" in value ? value.keepRecentChats : null;
     return {
+      fitWindow: "fitWindow" in value && value.fitWindow === true,
+      fitAcross:
+        fitCounts.find((count) => "fitAcross" in value && count === value.fitAcross) ??
+        defaults.fitAcross,
+      fitDown:
+        fitCounts.find((count) => "fitDown" in value && count === value.fitDown) ??
+        defaults.fitDown,
       overviewZoom: overviewZoomChoices.find((choice) => choice.value === zoom)?.value ?? "auto",
       rowHeight:
         typeof height === "number" && Number.isSafeInteger(height) && height >= MIN_ROW_HEIGHT

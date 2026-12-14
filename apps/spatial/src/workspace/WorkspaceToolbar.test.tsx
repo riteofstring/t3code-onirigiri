@@ -149,6 +149,9 @@ it("sets a maximum column width that stays at least the minimum and turns off at
 
 it("remembers overview and row defaults across reloads, with a way back to viewport height", async () => {
   expect(settings()).toEqual({
+    fitWindow: false,
+    fitAcross: 3,
+    fitDown: 2,
     overviewZoom: "auto",
     rowHeight: "viewport",
     maxRowHeight: 1200,
@@ -172,6 +175,9 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
   expect(button("Near").getAttribute("aria-pressed")).toBe("true");
   await typeHeight("384");
   expect(settings()).toEqual({
+    fitWindow: false,
+    fitAcross: 3,
+    fitDown: 2,
     overviewZoom: "near",
     rowHeight: 384,
     maxRowHeight: 1200,
@@ -194,6 +200,9 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
   root = createRoot(host);
   await act(() => root.render(<Workspace />));
   expect(settings()).toEqual({
+    fitWindow: false,
+    fitAcross: 3,
+    fitDown: 2,
     overviewZoom: "near",
     rowHeight: 384,
     maxRowHeight: 1200,
@@ -215,6 +224,9 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
   await click("Advanced workspace controls");
   await typeHeight("880");
   expect(settings()).toEqual({
+    fitWindow: false,
+    fitAcross: 3,
+    fitDown: 2,
     overviewZoom: "near",
     rowHeight: "viewport",
     maxRowHeight: 1200,
@@ -424,6 +436,9 @@ it("uses safe defaults for malformed saved preferences", async () => {
   root = createRoot(host);
   await act(() => root.render(<Workspace />));
   expect(settings()).toEqual({
+    fitWindow: false,
+    fitAcross: 3,
+    fitDown: 2,
     overviewZoom: "auto",
     rowHeight: "viewport",
     maxRowHeight: 1200,
@@ -780,7 +795,7 @@ it("remembers when to move the camera separately from where it lands", async () 
   expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
 });
 
-async function setOverviewOption(label: string, value: string) {
+async function setSegment(label: string, value: string) {
   const group = document.querySelector('[aria-label="' + label + '"]')!;
   const option = Array.from(group.querySelectorAll("button")).find((b) => b.textContent === value)!;
   await act(() => option.click());
@@ -790,7 +805,7 @@ it("keeps overview and normal maps independent across toolbar toggles and reload
   await click("Workspace controls");
   await click("Minimap");
   await click("Advanced workspace controls");
-  await setOverviewOption("Overview minimap", "On");
+  await setSegment("Overview minimap", "On");
   expect(settings()).toMatchObject({
     showMinimap: false,
     overviewMinimap: true,
@@ -811,7 +826,7 @@ it("keeps overview and normal maps independent across toolbar toggles and reload
 it("remembers overview statuses independently of the minimap", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await setOverviewOption("Overview statuses", "On");
+  await setSegment("Overview statuses", "On");
   expect(settings()).toMatchObject({ overviewStatuses: true, showMinimap: true });
   await act(() => root.unmount());
   root = createRoot(host);
@@ -819,6 +834,28 @@ it("remembers overview statuses independently of the minimap", async () => {
   expect(settings().overviewStatuses).toBe(true);
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await setOverviewOption("Overview statuses", "Off");
+  await setSegment("Overview statuses", "Off");
   expect(settings().overviewStatuses).toBe(false);
+});
+
+it("fits a chosen grid, keeps Strip one row, and remembers manual sizes", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("Fit to window");
+  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
+  expect(settings()).toMatchObject({ fitWindow: true, fitAcross: 3, fitDown: 2 });
+  await setSegment("Panes across", "2");
+  await setSegment("Rows down", "3");
+  await click("Strip");
+  expect(document.querySelector('[aria-label="Rows down"]')).toBeNull();
+  expect(settings()).toMatchObject({ fitWindow: true, fitAcross: 2, fitDown: 3 });
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
+  expect(settings()).toMatchObject({ fitWindow: true, fitAcross: 2, fitDown: 3 });
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("2D");
+  await click("Manual");
+  expect(settings()).toMatchObject({ fitWindow: false, rowHeight: "viewport", columnWidth: 840 });
 });

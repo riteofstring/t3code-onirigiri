@@ -92,6 +92,11 @@ The settings pane overlays the right side of the workspace. Try layouts and size
 Changes apply immediately. Close the pane with **×** or press **Escape** inside it to keep working
 with the full workspace visible. The browser remembers each layout separately.
 
+**Pane size → Fit to window** starts with three panes across and two rows down. Choose one to four
+for either count. Strip uses a single row and remembers your 2D row count. The grid resizes with the
+workspace, including when you open the sidebar. Split panes share one slot. Switch back to
+**Manual** to use your saved width, height and maximums. Compact screens keep a single pane in view.
+
 **Move camera** controls what happens when focus changes. Choose **Always** to follow every
 move or **If needed** to keep the view still while the selected pane is fully visible.
 Under **Focus position**, choose **Nearest edge** to reveal clipped panes while keeping the usual workspace margins.

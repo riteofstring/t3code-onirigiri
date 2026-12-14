@@ -7,6 +7,7 @@ import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group
 
 import {
   AUTO_CENTER_WIDTH,
+  fitCounts,
   DEFAULT_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   MIN_ROW_HEIGHT,
@@ -148,7 +149,10 @@ function LayoutChoices({
   );
 }
 
-function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
+function FocusCamera({
+  alignment,
+  fitting,
+}: Pick<WorkspaceSettings, "alignment"> & { fitting: boolean }) {
   const { focusCamera, focusPlacement, changeCamera, changePlacement } = alignment;
   const nearest = focusPlacement === "nearest";
   return (
@@ -186,12 +190,14 @@ function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
       </div>
       <small>
         {!nearest
-          ? "When the camera moves, use the alignment below."
+          ? fitting
+            ? "Fit to window aligns the focused pane at the top left."
+            : "When the camera moves, use the alignment below."
           : focusCamera === "always"
             ? "Snap even fully visible panes to the nearest edge as focus moves."
             : "Move just far enough to reveal the focused pane."}
       </small>
-      {!nearest && <PaneAlignment alignment={alignment} />}
+      {!nearest && !fitting && <PaneAlignment alignment={alignment} />}
     </>
   );
 }
@@ -350,7 +356,7 @@ export function WorkspaceSettingsPane({
           {showHints && (
             <small>Each view remembers separate layouts for Freeform and Sidebar groups.</small>
           )}
-          <FocusCamera alignment={alignment} />
+          <FocusCamera alignment={alignment} fitting={preferences.fitWindow} />
           <div className="spatial-settings-row">
             <span>Overview zoom</span>
             <ToggleGroup
@@ -388,42 +394,93 @@ export function WorkspaceSettingsPane({
           </OverviewToggle>
         </section>
         <section className="spatial-settings-sizes" aria-label="Pane size">
-          <div className="spatial-settings-row">
-            <RowHeightControl
-              height={height}
-              maximum={maxRowHeight}
-              capped={capped}
-              onChange={(rowHeight) => update({ rowHeight, maximizeAll: false })}
-            />
-            {strip ? (
-              <small className="text-right">No height limit</small>
-            ) : (
-              <MaxSizeControl
-                ariaLabel="Maximum row height in pixels"
-                minimum={MIN_ROW_HEIGHT}
-                size={preferences.maxRowHeight}
-                onChange={(maxRowHeight) => update({ maxRowHeight })}
-              />
+          <div className="spatial-settings-layout">
+            <div className="spatial-settings-row">
+              <span>Pane size</span>
+              <ToggleGroup
+                aria-label="Pane size mode"
+                value={[preferences.fitWindow ? "fit" : "manual"]}
+                onValueChange={([value]) => {
+                  if (value) update({ fitWindow: value === "fit", maximizeAll: false });
+                }}
+              >
+                <Toggle value="manual">Manual</Toggle>
+                <Toggle value="fit">Fit to window</Toggle>
+              </ToggleGroup>
+            </div>
+            {preferences.fitWindow && (
+              <>
+                {(["fitAcross", "fitDown"] as const).map((key) => {
+                  const label = key === "fitAcross" ? "Panes across" : "Rows down";
+                  if (strip && key === "fitDown") return null;
+                  return (
+                    <div className="spatial-settings-row" key={key}>
+                      <span>{label}</span>
+                      <ToggleGroup
+                        aria-label={label}
+                        value={[String(preferences[key])]}
+                        onValueChange={([value]) => {
+                          const count = fitCounts.find((n) => String(n) === value);
+                          if (count) update({ [key]: count, maximizeAll: false });
+                        }}
+                      >
+                        {fitCounts.map((n) => (
+                          <Toggle key={n} value={String(n)}>
+                            {n}
+                          </Toggle>
+                        ))}
+                      </ToggleGroup>
+                    </div>
+                  );
+                })}
+                <small>
+                  {strip
+                    ? "Strip uses one row. Your 2D row count is saved."
+                    : "Panes resize with the window. Splits share a cell."}
+                </small>
+              </>
             )}
           </div>
-          <div className="spatial-settings-row">
-            <ColumnWidthControl
-              width={preferences.columnWidth}
-              maximum={maxColumnWidth}
-              onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
-            />
-            <MaxSizeControl
-              ariaLabel="Maximum column width in pixels"
-              minimum={MIN_COLUMN_WIDTH}
-              size={preferences.maxColumnWidth}
-              onChange={(maxColumnWidth) => update({ maxColumnWidth })}
-            />
-          </div>
-          <small className="spatial-size-hint">
-            {showHints
-              ? "Max caps the pane size on large screens. Enter 0 for no limit."
-              : "0 = no limit"}
-          </small>
+          {!preferences.fitWindow && (
+            <>
+              <div className="spatial-settings-row">
+                <RowHeightControl
+                  height={height}
+                  maximum={maxRowHeight}
+                  capped={capped}
+                  onChange={(rowHeight) => update({ rowHeight, maximizeAll: false })}
+                />
+                {strip ? (
+                  <small className="text-right">No height limit</small>
+                ) : (
+                  <MaxSizeControl
+                    ariaLabel="Maximum row height in pixels"
+                    minimum={MIN_ROW_HEIGHT}
+                    size={preferences.maxRowHeight}
+                    onChange={(maxRowHeight) => update({ maxRowHeight })}
+                  />
+                )}
+              </div>
+              <div className="spatial-settings-row">
+                <ColumnWidthControl
+                  width={preferences.columnWidth}
+                  maximum={maxColumnWidth}
+                  onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
+                />
+                <MaxSizeControl
+                  ariaLabel="Maximum column width in pixels"
+                  minimum={MIN_COLUMN_WIDTH}
+                  size={preferences.maxColumnWidth}
+                  onChange={(maxColumnWidth) => update({ maxColumnWidth })}
+                />
+              </div>
+              <small className="spatial-size-hint">
+                {showHints
+                  ? "Max caps the pane size on large screens. Enter 0 for no limit."
+                  : "0 = no limit"}
+              </small>
+            </>
+          )}
         </section>
         <WorkspaceOptions
           preferences={preferences}

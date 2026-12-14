@@ -12,6 +12,7 @@
 
 /* T3's dark canvas is true black; the stage keeps the grey it had over neutral-950. */
 .dark .spatial-workspace {
+  --alert-fill: 24%;
   --spatial-stage: color-mix(in oklch, var(--color-neutral-950) 95.75%, var(--foreground));
   --spatial-navigation-bar: color-mix(in oklch, var(--color-neutral-950) 98%, var(--foreground));
 }
@@ -612,7 +613,7 @@
 }
 .spatial-group-labels[data-narrow="true"] {
   bottom: auto;
-  height: 36px;
+  height: 50px;
   background: var(--spatial-stage);
 }
 .spatial-group-labels[data-narrow="true"] .spatial-group-label {
@@ -893,7 +894,7 @@
   padding-inline: 6px;
 }
 
-.spatial-settings-sizes .spatial-settings-row {
+.spatial-settings-sizes > .spatial-settings-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 134px;
   column-gap: 16px;
@@ -942,7 +943,7 @@
     grid-row: 1;
     justify-self: end;
   }
-  .spatial-settings-sizes .spatial-settings-row {
+  .spatial-settings-sizes > .spatial-settings-row {
     grid-template-columns: minmax(0, 1fr) 128px;
     column-gap: 12px;
   }
@@ -1056,7 +1057,7 @@
     button[aria-pressed="true"]::before {
     inset: 5px 6px auto auto;
   }
-  .spatial-settings-sizes .spatial-settings-row {
+  .spatial-settings-sizes > .spatial-settings-row {
     column-gap: 6px;
   }
 }
@@ -1142,8 +1143,8 @@
     [data-status="limited"],
     [data-status="request"]
   ) {
-  background: color-mix(in oklch, var(--status-color) 13%, var(--background));
-  border-color: color-mix(in oklch, var(--status-color) 60%, var(--background));
+  background: color-mix(in srgb, var(--status-color) var(--alert-fill, 13%), var(--background));
+  border-color: color-mix(in srgb, var(--status-color) 68%, var(--background));
   font-weight: 650;
 }
 .spatial-workspace [data-overview-title] > :last-child > :last-child {
@@ -1172,8 +1173,8 @@
 .spatial-workspace
   [data-presentation-mode="overview"]
   [data-onirigiri-slot="pane"]:not([data-focused="true"]) {
-  outline: 2px solid color-mix(in oklch, var(--foreground) 18%, transparent);
-  outline-offset: -2px;
+  outline: 3px solid color-mix(in srgb, var(--foreground) 25%, transparent);
+  outline-offset: -3px;
 }
 
 .spatial-workspace[data-spatial-compact="true"] .spatial-workspace-controls__reveal {
