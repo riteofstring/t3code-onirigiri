@@ -72,6 +72,7 @@ function paneHasCommittedContent(
 }
 
 export interface PictureMotion {
+  readonly isPresented?: ((paneId: string) => boolean) | undefined;
   readonly holdsLive: (paneId: string) => boolean | undefined;
   /** At rest, a chat still under its picture until its turn to reappear. */
   readonly coveredAtRest?: (paneId: string) => boolean;
@@ -178,6 +179,7 @@ export function useSavedPanePictures(
   "use no memo";
   const holdsLiveInMotion = motion?.holdsLive;
   const cameraMoving = motion?.moving ?? false;
+  const isPresented = motion?.isPresented;
   const coveredAtRest = motion?.coveredAtRest;
   const revealStep = motion?.revealStep ?? 0;
   const threads = useThreadShells();
@@ -537,6 +539,12 @@ export function useSavedPanePictures(
         return phase === "rest" && coveredAtRest?.(pane.paneId) && freshPictureFor(pane.paneId)
           ? { kind: "placeholder" }
           : "dom";
+      if (
+        (phase === "overview" || phase === "overview-motion") &&
+        isPresented?.(pane.paneId) &&
+        !displayedPictureFor(pane.paneId)
+      )
+        return "dom";
       if (phase === "motion" || phase === "resize") {
         const holds = holdsLiveInMotion?.(pane.paneId);
         if (holds !== undefined) return holds ? "dom" : { kind: "placeholder" };
@@ -551,6 +559,7 @@ export function useSavedPanePictures(
       freshPictureFor,
       pictureMount,
       holdsLiveInMotion,
+      isPresented,
       coveredAtRest,
       // oxlint-disable-next-line react/memo-dependencies -- Motion changes which chats hold their DOM, so the engine must resolve presentations again.
       cameraMoving,

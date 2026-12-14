@@ -114,6 +114,7 @@ import { PaneLifecycleContext, createPaneLifecycleStore } from "./paneLifecycle"
 import { SavedPanePicture } from "./SavedPanePicture";
 import { spatialBrowserOccluders } from "./spatialBrowserOccluders";
 import { ThreadCard } from "./ThreadCard";
+import { OverviewChat } from "./OverviewChat";
 import { ChatPaneStandIn } from "./ChatPaneStandIn";
 import { SpatialWorkspaceActiveContext, ThreadPane } from "./ThreadPane";
 import { canTakeTab, toolPaneSurface, toolPaneSurfaces, type ToolPane } from "./useToolPanes";
@@ -521,6 +522,7 @@ function SpatialWorkspaceView({
     stageViewport,
   } = useSavedPanePictures(getScene, onSnapshotFailure, pictureMount, !alwaysLive, {
     holdsLive: holdsLiveInMotion,
+    isPresented: lifecycle?.isPresented,
     coveredAtRest,
     revealStep,
     focusedAt,
@@ -2184,14 +2186,18 @@ function SpatialWorkspaceView({
       const data = pane.data as ThreadPaneData;
       const picture = displayedPictureFor(pane.paneId);
       // The engine draws cards as soon as it enters overview, a render before the state here follows.
-      const titleOnly =
+      const inOverview =
         overview || workspaceRef.current?.getSnapshot().presentationMode === "overview";
+      if (inOverview && !picture) {
+        cardsAwaitingPicture.current.add(pane.paneId);
+        return <OverviewChat environmentId={data.environmentId} threadId={data.threadId} />;
+      }
       const card =
-        hasMoved || titleOnly ? (
+        hasMoved || inOverview ? (
           <ThreadCard
             environmentId={data.environmentId}
             threadId={data.threadId}
-            variant={titleOnly ? "title" : picture ? "summary" : "loading"}
+            variant={inOverview ? "title" : picture ? "summary" : "loading"}
           />
         ) : picture ? (
           <div className="relative h-full w-full bg-background" />
@@ -2199,7 +2205,6 @@ function SpatialWorkspaceView({
           <ChatPaneStandIn environmentId={data.environmentId} threadId={data.threadId} />
         );
       if (!picture) {
-        if (overview) cardsAwaitingPicture.current.add(pane.paneId);
         return card;
       }
       const fadeIn = overview && cardsAwaitingPicture.current.has(pane.paneId);

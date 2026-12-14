@@ -217,7 +217,6 @@ export function createPaneLifecycleStore(
       .filter(
         (id) =>
           !mounted.has(id) &&
-          // Overview covers every chat with its card, so a chat on screen can be pictured behind it.
           (overview || !visible.has(id)) &&
           !hasPicture(id) &&
           canPicture(id, visited.has(id)) &&
@@ -457,6 +456,7 @@ export function createPaneLifecycleStore(
       if (!pendingComposers.delete(paneId)) return;
       schedule();
     },
+    isPresented: (paneId: string) => presented.has(paneId),
     isMounted: (paneId: string) => mounted.has(paneId),
     /** Mounts a chat that takes another's place, such as a tab, before its first frame. */
     admit: (paneId: string) => {
@@ -483,6 +483,10 @@ export function createPaneLifecycleStore(
       if (shown === presented.has(paneId)) return;
       if (shown) presented.add(paneId);
       else presented.delete(paneId);
+      if (overview) {
+        revealStep += 1;
+        for (const listener of motionListeners) listener();
+      }
       if (shown) schedule();
     },
     contentMounted: (paneId: string) => {

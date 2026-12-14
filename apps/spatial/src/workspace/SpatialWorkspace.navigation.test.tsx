@@ -313,6 +313,7 @@ beforeEach(() => {
       unobserve() {}
     },
   );
+  vi.stubGlobal("IntersectionObserver", ResizeObserver);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
     width: 1200,
     height: 900,

@@ -110,7 +110,8 @@ export function createSnapshotQueue() {
     "wheel",
     "blur",
   ] as const;
-  const shown = (element: HTMLElement) => !covered && onScreen(element);
+  const shown = (element: HTMLElement) =>
+    (!covered || !!element.closest?.('[data-onirigiri-content-ready="true"]')) && onScreen(element);
   const cancelScheduled = () => {
     if (idle !== null) cancelIdleCallback(idle);
     if (timer !== null) clearTimeout(timer);

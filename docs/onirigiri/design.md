@@ -207,11 +207,12 @@ This page records constraints that span files and are easy to break without noti
   the move needs no loading: the focused one never left the screen, and the other
   visible ones leave their pictures one every two frames, nearest first, because rendering them
   all in the stopping frame was one long stall.
-- In overview no chat is admitted for arrival and thread data preparation stops. Chats without a
-  current picture are still mounted one at a time, hidden behind their cards, only to take their
-  picture: the chat focused most recently first, then those on screen, then nearest the pane
-  overview was entered from. So a chat never
-  opened gets a picture in overview instead of keeping its title card.
+- Overview uses saved pictures when available. Without one, a ready chat stays visible during
+  navigation. For other chats in or near the viewport, a read-only excerpt uses the thread
+  projection without mounting a composer or router. Only chats with no usable text, live
+  content or picture need a title card. The status overlay is independent of this choice.
+  Normal arrival and neighbour preparation pause while overview is open. Background picture
+  preparation still proceeds one chat at a time.
 - When idle, one offscreen chat at a time is mounted only to take its picture: the chat focused
   most recently first, then the nearest and, at equal distance, a chat with no cover at all before
   one with a stale cover; it waits behind
@@ -309,9 +310,8 @@ the thread shell, which is never stale.
   is unmounted on input. A picture that arrives while the camera moves shows without a fade.
 - A pane is only pictured while it is off screen or covered. Capturing on-screen chats was tried
   and produced one-frame blank panes, so a chat you are looking at gets its picture after it
-  scrolls away, or in overview, where a card covers every chat: there the chats still mounted are
-  pictured in place, so the chat you came from has its picture within a few seconds. Leaving
-  overview abandons a capture in progress.
+  scrolls away. In overview the queue checks the pane's actual cover before capture so
+  a visible live chat stays in place. Leaving overview abandons a capture in progress.
 - An off-screen chat keeps its contents unrendered until the engine moves them into its recording
   canvas, and they return to their place unrendered in the step that ends the recording. Showing
   them first and hiding them afterwards restyled the whole chat four times per picture, about

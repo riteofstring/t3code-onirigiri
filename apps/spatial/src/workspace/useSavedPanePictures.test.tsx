@@ -163,6 +163,7 @@ function Probe() {
   const pictureAppearance = usePanePictureTheme();
   const value = useSavedPanePictures(getScene, snapshotFailures, pictureMount, picturesEnabled, {
     holdsLive: () => holdsLive,
+    isPresented: () => holdsLive === true,
     coveredAtRest: () => coveredAtRest,
     moving: false,
   });
@@ -2280,13 +2281,13 @@ it("recaptures committed visible changes without a fixed quiet embargo", async (
 });
 
 it.each(["overview", "overview-motion"] as const)(
-  "keeps a held or unpictured chat on its card during %s",
+  "reveals an unpictured chat once its contents are ready during %s",
   async (phase) => {
     await mount();
     expect(presentationAt("motion")).toBe("dom");
     expect(presentationAt(phase)).toEqual({ kind: "placeholder" });
     holdsLive = true;
-    expect(presentationAt(phase)).toEqual({ kind: "placeholder" });
+    expect(presentationAt(phase)).toBe("dom");
     expect(presentationAt("rest")).toBe("dom");
   },
 );
