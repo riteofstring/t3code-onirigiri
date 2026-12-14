@@ -547,7 +547,13 @@ export function useSavedPanePictures(
         return "dom";
       if (phase === "motion" || phase === "resize") {
         const holds = holdsLiveInMotion?.(pane.paneId);
-        if (holds !== undefined) return holds ? "dom" : { kind: "placeholder" };
+        if (holds !== undefined) {
+          if (holds) return "dom";
+          const picture = displayedPictureFor(pane.paneId);
+          return picture && pictureUrls.preparedUrl(picture.image)
+            ? { kind: "placeholder" }
+            : "dom";
+        }
         flushPaneVisualChanges(pane.paneId);
         if (pictureMount(pane.paneId) !== null && !displayedPictureFor(pane.paneId)) return "dom";
       }
@@ -559,6 +565,7 @@ export function useSavedPanePictures(
       freshPictureFor,
       pictureMount,
       holdsLiveInMotion,
+      pictureUrls,
       isPresented,
       coveredAtRest,
       // oxlint-disable-next-line react/memo-dependencies -- Motion changes which chats hold their DOM, so the engine must resolve presentations again.

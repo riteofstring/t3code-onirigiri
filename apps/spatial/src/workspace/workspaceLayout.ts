@@ -592,7 +592,7 @@ export function pullPane(
   return withColumns(layout, columns, paneId);
 }
 
-export const COLUMN_WIDTH_PRESETS = [1 / 3, 1 / 2, 2 / 3, 1] as const;
+const COLUMN_WIDTH_PRESETS = [1 / 3, 1 / 2, 2 / 3, 1] as const;
 
 export function cycleColumnWidth(
   layout: OnirigiriLayout,
@@ -723,22 +723,30 @@ export function fitRows(
   rowGap: number,
   uniform = false,
 ): OnirigiriLayout {
-  const planeHeights = new Map<number, number>();
-  for (const plane of new Set(layout.columns.map((column) => column.planeIndex))) {
-    if (uniform) {
-      planeHeights.set(plane, rowHeight);
-      continue;
+  if (
+    uniform &&
+    layout.columns.every(({ cells }) => cells.length === 1 && cells[0]!.heightPx === undefined)
+  )
+    return layout;
+  const lone = new Map<number, number>();
+  const split = new Map<number, number>();
+  if (!uniform) {
+    for (const { planeIndex, cells } of layout.columns) {
+      const heights = cells.length === 1 ? lone : split;
+      const height = columnHeight(cells, rowGap) ?? rowHeight;
+      heights.set(planeIndex, Math.max(heights.get(planeIndex) ?? 0, height));
     }
-    const columns = layout.columns.filter((column) => column.planeIndex === plane);
-    const lone = columns.filter((column) => column.cells.length === 1);
-    const heights = (lone.length > 0 ? lone : columns).map(
-      (column) => columnHeight(column.cells, rowGap) ?? rowHeight,
-    );
-    planeHeights.set(plane, Math.min(maxRowHeight, Math.max(...heights)));
   }
   let changed = false;
   const columns = layout.columns.map((column) => {
-    const height = planeHeights.get(column.planeIndex)!;
+    const height = uniform
+      ? rowHeight
+      : Math.min(maxRowHeight, lone.get(column.planeIndex) ?? split.get(column.planeIndex)!);
+    if (
+      column.cells.length === 1 &&
+      column.cells[0]!.heightPx === (height === rowHeight ? undefined : height)
+    )
+      return column;
     const cells =
       column.cells.length === 1
         ? fillHeight(column.cells, height === rowHeight ? undefined : height, rowGap)

@@ -113,9 +113,7 @@ import {
 import { PaneLifecycleContext, createPaneLifecycleStore } from "./paneLifecycle";
 import { SavedPanePicture } from "./SavedPanePicture";
 import { spatialBrowserOccluders } from "./spatialBrowserOccluders";
-import { ThreadCard } from "./ThreadCard";
 import { OverviewChat } from "./OverviewChat";
-import { ChatPaneStandIn } from "./ChatPaneStandIn";
 import { SpatialWorkspaceActiveContext, ThreadPane } from "./ThreadPane";
 import { canTakeTab, toolPaneSurface, toolPaneSurfaces, type ToolPane } from "./useToolPanes";
 import { beginFullScreenGrow, FullScreenBorder, useFullScreenBorder } from "./FullScreenBorder";
@@ -488,18 +486,6 @@ function SpatialWorkspaceView({
     lifecycle?.subscribeMotion ?? (() => () => {}),
     lifecycle?.revealStep ?? (() => 0),
   );
-  const [interacted, setInteracted] = useState(false);
-  useEffect(() => {
-    if (interacted) return;
-    const done = () => setInteracted(true);
-    const types = ["pointerdown", "keydown", "wheel"] as const;
-    for (const type of types) window.addEventListener(type, done, { capture: true, passive: true });
-    return () => {
-      for (const type of types) window.removeEventListener(type, done, { capture: true });
-    };
-  }, [interacted]);
-  const [hasMoved, setHasMoved] = useState(false);
-  if (cameraMoving && interacted && !hasMoved) setHasMoved(true);
   const focusedAt = useCallback((id: string) => lifecycle?.focusedAt(id) ?? 0, [lifecycle]);
   const holdsLiveInMotion = useCallback(
     (id: string) => lifecycle?.holdsLiveInMotion(id),
@@ -2188,23 +2174,15 @@ function SpatialWorkspaceView({
       // The engine draws cards as soon as it enters overview, a render before the state here follows.
       const inOverview =
         overview || workspaceRef.current?.getSnapshot().presentationMode === "overview";
-      if (inOverview && !picture) {
-        cardsAwaitingPicture.current.add(pane.paneId);
-        return <OverviewChat environmentId={data.environmentId} threadId={data.threadId} />;
-      }
-      const card =
-        hasMoved || inOverview ? (
-          <ThreadCard
-            environmentId={data.environmentId}
-            threadId={data.threadId}
-            variant={inOverview ? "title" : picture ? "summary" : "loading"}
-          />
-        ) : picture ? (
-          <div className="relative h-full w-full bg-background" />
-        ) : (
-          <ChatPaneStandIn environmentId={data.environmentId} threadId={data.threadId} />
-        );
+      const card = (
+        <OverviewChat
+          overview={inOverview}
+          environmentId={data.environmentId}
+          threadId={data.threadId}
+        />
+      );
       if (!picture) {
+        if (inOverview) cardsAwaitingPicture.current.add(pane.paneId);
         return card;
       }
       const fadeIn = overview && cardsAwaitingPicture.current.has(pane.paneId);
@@ -2222,7 +2200,7 @@ function SpatialWorkspaceView({
         />
       );
     },
-    [displayedPictureFor, hasMoved, lifecycle, overview, pictureUrl, preparedPictureUrl],
+    [displayedPictureFor, lifecycle, overview, pictureUrl, preparedPictureUrl],
   );
 
   const [stageElement, setStageElement] = useState<HTMLElement | null>(null);

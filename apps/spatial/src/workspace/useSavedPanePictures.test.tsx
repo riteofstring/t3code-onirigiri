@@ -2306,13 +2306,13 @@ it("keeps a chat under its picture at rest until its turn, or live when it has n
 });
 
 it.each(["motion", "resize"] as const)(
-  "honors the held-live removal decision during %s, then returns live at rest",
+  "keeps the mounted chat visible without a decoded picture during %s",
   async (phase) => {
     await mount();
     holdsLive = true;
     expect(presentationAt(phase)).toBe("dom");
     holdsLive = false;
-    expect(presentationAt(phase)).toEqual({ kind: "placeholder" });
+    expect(presentationAt(phase)).toBe("dom");
     expect(presentationAt("rest")).toBe("dom");
     expect(
       hook.getPanePresentation(
@@ -2442,3 +2442,27 @@ it.each([
     });
   },
 );
+
+it("keeps live content until the pending motion cover has decoded", async () => {
+  const ready = Promise.withResolvers<void>();
+  vi.stubGlobal(
+    "Image",
+    class {
+      decode() {
+        return ready.promise;
+      }
+    },
+  );
+  const image = new Blob(["frame"]);
+  store.saved.set(paneId, savedPicture({ image }));
+  await mount();
+  markPaneSynced(paneId, { updatedAt: store.updatedAt, theme: appearance });
+  await act(() => drawPicture(pane, image));
+  await advance(5);
+  holdsLive = false;
+  expect(hook.displayedPictureFor(paneId)?.image).toBe(image);
+  expect(presentationAt("motion")).toBe("dom");
+  ready.resolve();
+  await advance(5);
+  expect(presentationAt("motion")).toEqual({ kind: "placeholder" });
+});

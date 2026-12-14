@@ -35,7 +35,7 @@ export function ThreadCard({
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  variant: "title" | "summary" | "loading";
+  variant: "title" | "summary";
 }) {
   const thread = useThreadShell({ environmentId, threadId });
   const project = useProject(thread ? { environmentId, projectId: thread.projectId } : null);
@@ -74,7 +74,6 @@ export function ThreadCard({
               {thread.branch ? <span>{thread.branch}</span> : null}
               <span>Updated {new Date(thread.updatedAt).toLocaleString()}</span>
             </div>
-            {variant === "loading" ? <Spinner size="lg" className="text-muted-foreground" /> : null}
           </div>
         )}
       </div>

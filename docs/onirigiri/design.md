@@ -12,7 +12,7 @@ This page records constraints that span files and are easy to break without noti
 ## Build
 
 - The engine and the adapter are vendored tarballs in `apps/spatial/vendor`, pinned by integrity in
-  the lockfile: engine `0.4.0-beta.2` built from commit `306e50e` (branch `beta-focus-camera`,
+  the lockfile: engine `0.4.0-beta.2` built from commit `eb4aa2f` (branch `perf/steady-motion`,
   including main `6c1b46c`, split framing and configurable camera movement), adapter commit
   `61a9d90f5a5db77595a97a3b38ded8cd1b4edf38` (branch `feat/pane-tabs`). Their tests and Code Polishy checks belong in their
   own repositories; workspace integration tests remain here.
@@ -237,12 +237,12 @@ This page records constraints that span files and are easy to break without noti
 
 ## Pictures
 
-Unmounted thread panes show a picture of their last synchronized content, or a `ThreadCard` built from
-the thread shell, which is never stale.
+Unmounted thread panes prefer the last synchronized picture, then recent messages from the thread
+projection. A shell card appears only when neither source is available.
 
 - During motion a chat with a usable picture shows that picture, even when slightly out of date,
-  including a chat with a running turn or a pending request. A chat with no picture at its current
-  geometry stays live until one is taken. At rest every visible chat is live again. Tool panes are
+  including a chat with a running turn or a pending request. A mounted chat stays live until a picture at its current
+  geometry has finished decoding. At rest every visible chat is live again. Tool panes are
   live unless the other-panes setting (below) selects pictures.
 - A chat moves as its picture, and can be evicted at rest, unless it holds state that lives only in its DOM:
   sections opened in the timeline, edits outside the composer, or arrival typing not yet delivered. Composer text,
@@ -252,11 +252,9 @@ the thread shell, which is never stale.
   even though that picture cannot show the producer.
   Once a chat holds state of its own, it keeps its DOM until it unmounts, so it also stays
   exempt from eviction; reload or close it to release the hold.
-- Overview never presents chat DOM. A chat without a usable picture shows a title card
-  (project icon, project and thread title) with no spinner or status. The card's icon and title
-  sit at the same height in every variant, with status and spinner hung below them, so a card that
-  changes variant as overview opens does not jump. Leaving overview restores
-  focus and visibility admission together, so the destination composer still loads first.
+- Overview keeps presented chat content when there is no usable picture. Other chats use the
+  same fallback order with a compact title card. Leaving overview restores focus and visibility
+  admission together so the destination composer loads first.
 - A record is keyed by pane and applied geometry: stage size, device pixel ratio, column and cell
   sizing, workspace defaults, the selected type defaults and per-pane defaults, plus `tiled` or
   `compact` layout. Read sizing from the engine scene when its layout notification arrives:

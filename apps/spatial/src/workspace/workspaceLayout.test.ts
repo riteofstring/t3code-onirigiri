@@ -810,3 +810,12 @@ it("fits every row to one grid slot and shares the same space between splits", (
   expect(layout.columns[1]!.cells[0]!.heightPx).toBeUndefined();
   expect(fitRows(layout, 420, 420, 8, true)).toBe(layout);
 });
+
+it("keeps uniform rows stable and restores independent manual heights per lane", () => {
+  const base = layoutFor([pane("a", 0, 0), pane("b", 0, 1), pane("c", 1, 0)]);
+  expect(fitRows(base, 500, 800, 8, true)).toBe(base);
+  const manual = withRowHeight(base, 300);
+  manual.columns[0]!.cells[0]!.heightPx = 510;
+  const fitted = fitRows(manual, 500, 800, 8);
+  expect(fitted.columns.map((column) => column.cells[0]!.heightPx)).toEqual([510, 510, 300]);
+});

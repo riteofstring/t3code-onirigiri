@@ -46,7 +46,7 @@ const TABBED_SURFACE_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new Set([
 ]);
 const CLOSED_TAB_LIMIT = 20;
 
-export function canHoldTabs(surface: RightPanelSurface | null | undefined) {
+function canHoldTabs(surface: RightPanelSurface | null | undefined) {
   return surface ? TABBED_SURFACE_KINDS.has(surface.kind) : false;
 }
 
@@ -164,7 +164,7 @@ export function useToolPanes() {
   }, []);
   const getPanes = useCallback(() => currentRef.current, []);
   const [initialHidden] = useState(() => {
-    const visible = new Set(currentRef.current.map((pane) => pane.paneId));
+    const visible = new Set(toolPanes.map((pane) => pane.paneId));
     return readToolPanes(HIDDEN_STORAGE_KEY).filter((pane) => !visible.has(pane.paneId));
   });
   const hiddenRef = useRef<readonly ToolPane[]>(initialHidden);

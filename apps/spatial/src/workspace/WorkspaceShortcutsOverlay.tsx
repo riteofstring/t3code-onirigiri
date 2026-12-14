@@ -8,7 +8,7 @@ import { shortcutKeys, workspaceShortcutList } from "./WorkspaceShortcutsDialog"
 export const SHORTCUT_HOLD_MS = 500;
 const MODAL_OPEN = "dialog[open], [role='dialog'][aria-modal='true']";
 
-export function useOptionHold(enabled: boolean): boolean {
+function useOptionHold(enabled: boolean): boolean {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!enabled) return;

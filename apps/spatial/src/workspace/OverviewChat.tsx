@@ -1,17 +1,39 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { appAtomRegistry } from "@t3tools/web/src/rpc/atomRegistry";
+import { environmentThreadStateAtom } from "@t3tools/web/src/state/threads";
 import { useThreadProjection, useThreadShell } from "@t3tools/web/src/state/entities";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { overviewMessages } from "./overviewMessages";
 import { ThreadCard } from "./ThreadCard";
 
-export function OverviewChat(thread: { environmentId: EnvironmentId; threadId: ThreadId }) {
+export function OverviewChat({
+  overview = true,
+  ...thread
+}: {
+  overview?: boolean;
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+}) {
   const host = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(() =>
+    appAtomRegistry
+      .getNodes()
+      .has(environmentThreadStateAtom(thread.environmentId, thread.threadId)),
+  );
+  const shell = useThreadShell(thread);
+  const detail = useThreadProjection(visible ? thread : null);
+  const [preview, setPreview] = useState<readonly { id: string; role: string; text: string }[]>([]);
+  const messages = detail ? overviewMessages(detail.projection.messages) : preview;
+  const changeVisibility = useEffectEvent((next: boolean) => {
+    if (!next && detail)
+      setPreview(messages.map(({ id, role, text }) => ({ id, role, text: text.slice(-2000) })));
+    setVisible(next);
+  });
   useEffect(() => {
     const element = host.current;
     if (!element) return;
     const observer = new IntersectionObserver(
-      ([entry]) => setVisible(entry?.isIntersecting ?? false),
+      ([entry]) => changeVisibility(entry?.isIntersecting ?? false),
       {
         root: element.closest('[data-onirigiri-slot="stage"]'),
         rootMargin: "120px",
@@ -20,9 +42,6 @@ export function OverviewChat(thread: { environmentId: EnvironmentId; threadId: T
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const shell = useThreadShell(thread);
-  const detail = useThreadProjection(visible ? thread : null);
-  const messages = overviewMessages(detail?.projection.messages ?? []);
   return (
     <div
       ref={host}
@@ -54,7 +73,7 @@ export function OverviewChat(thread: { environmentId: EnvironmentId; threadId: T
           </div>
         </>
       ) : (
-        <ThreadCard {...thread} variant="title" />
+        <ThreadCard {...thread} variant={overview ? "title" : "summary"} />
       )}
     </div>
   );

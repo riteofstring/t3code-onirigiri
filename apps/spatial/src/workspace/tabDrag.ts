@@ -40,8 +40,8 @@ export interface TabDragHandlers {
   readonly drop: (source: TabDragSource, target: TabDropTarget) => void;
 }
 
-export const DRAG_THRESHOLD_PX = 6;
-export const DROP_CHROME_HEIGHT_PX = 48;
+const DRAG_THRESHOLD_PX = 6;
+const DROP_CHROME_HEIGHT_PX = 48;
 const ZONE_INSET_PX = 8;
 
 let state: TabDragState | null = null;
@@ -100,7 +100,7 @@ function insertionIndex(pane: HTMLElement, source: TabDragSource, x: number) {
   return { index: at, marker };
 }
 
-export function resolveTabDropZone(
+function resolveTabDropZone(
   source: TabDragSource,
   x: number,
   y: number,

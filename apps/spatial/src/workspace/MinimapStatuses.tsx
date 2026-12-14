@@ -44,9 +44,11 @@ const overviewNames: Partial<Record<Status, string>> = {
 };
 
 function trackMarkers(map: SVGSVGElement, layer: SVGGElement) {
+  let widthPx = map.clientWidth;
+  let heightPx = map.clientHeight;
   const layout = () => {
     const box = map.viewBox.baseVal;
-    const scale = Math.min(map.clientWidth / box.width, map.clientHeight / box.height);
+    const scale = Math.min(widthPx / box.width, heightPx / box.height);
     const panes = new Map(
       Array.from(
         map.querySelectorAll<SVGRectElement>("[data-onirigiri-minimap-pane-id]"),
@@ -65,7 +67,9 @@ function trackMarkers(map: SVGSVGElement, layer: SVGGElement) {
       const size = Math.min(16 / scale, width * 0.9, height * 0.9);
       const x = pane.x.baseVal.value + width / 2;
       const y = pane.y.baseVal.value + height / 2;
-      marker.setAttribute("transform", `translate(${x} ${y}) scale(${size / 16})`);
+      const transform = `translate(${x} ${y}) scale(${size / 16})`;
+      if (marker.getAttribute("transform") !== transform)
+        marker.setAttribute("transform", transform);
     }
   };
   const observer = new MutationObserver(layout);
@@ -78,7 +82,12 @@ function trackMarkers(map: SVGSVGElement, layer: SVGGElement) {
       subtree: true,
       attributeFilter: ["x", "y", "width", "height"],
     });
-  const resize = new ResizeObserver(layout);
+  const resize = new ResizeObserver(([entry]) => {
+    if (!entry) return;
+    widthPx = entry.contentRect.width;
+    heightPx = entry.contentRect.height;
+    layout();
+  });
   resize.observe(map);
   layout();
   return () => {
@@ -210,6 +219,13 @@ function OverviewStatuses({
     const layer = overlay.current;
     if (!world || !layer) return;
     const pairs = new Map<HTMLElement, HTMLElement>();
+    const clear = () => {
+      for (const pane of pairs.keys()) {
+        pane.removeAttribute("data-spatial-status");
+        pane.style.removeProperty("--status-gap");
+      }
+      pairs.clear();
+    };
     const position = () => {
       const view = stage.getBoundingClientRect();
       const frames = Array.from(pairs, ([pane, label]) => ({
@@ -235,8 +251,7 @@ function OverviewStatuses({
     const observe = () => {
       motion.disconnect();
       motion.observe(world, { attributeFilter: ["style"] });
-      for (const pane of pairs.keys()) pane.style.removeProperty("--status-gap");
-      pairs.clear();
+      clear();
       const labels = new Map(
         Array.from(layer.children, (node) => {
           const label = node as HTMLElement;
@@ -250,6 +265,7 @@ function OverviewStatuses({
       )) {
         const label = labels.get(pane.dataset.onirigiriPaneId);
         if (!label) continue;
+        pane.setAttribute("data-spatial-status", "");
         pairs.set(pane, label);
         motion.observe(pane, { attributeFilter: ["style"] });
       }
@@ -265,7 +281,7 @@ function OverviewStatuses({
       motion.disconnect();
       membership.disconnect();
       resize.disconnect();
-      for (const pane of pairs.keys()) pane.style.removeProperty("--status-gap");
+      clear();
     };
   }, [stage, world]);
   return createPortal(

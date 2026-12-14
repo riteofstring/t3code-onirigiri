@@ -7,6 +7,7 @@ import { MinimapStatusLayer } from "./MinimapStatuses";
 
 it("tracks a tab stack's highest alert, clears read completions and follows the minimap cell", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const measure = vi.fn(() => 100);
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -29,7 +30,7 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
   const map = workspace.querySelector("svg")!;
   Object.defineProperties(map, {
     viewBox: { value: { baseVal: { width: 1000, height: 1000 } } },
-    clientWidth: { value: 100 },
+    clientWidth: { get: measure },
     clientHeight: { value: 100 },
   });
   const cell = map.querySelector("rect")!;
@@ -67,12 +68,23 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
     expect(map.querySelector("[data-status]")?.getAttribute("transform")).toBe(
       "translate(110 150) scale(10)",
     );
+    const reads = measure.mock.calls.length;
+    map.viewBox.baseVal.width = 2000;
+    map.setAttribute("viewBox", "0 0 2000 1000");
+    await Promise.resolve();
+    expect(map.querySelector("[data-status]")?.getAttribute("transform")).toBe(
+      "translate(110 150) scale(11.25)",
+    );
+    expect(measure).toHaveBeenCalledTimes(reads);
+    map.viewBox.baseVal.width = 1000;
+    expect(pane.hasAttribute("data-spatial-status")).toBe(true);
     expect(overlay()?.textContent).toBe("Approval");
     expect(overlay()?.style.left).toBe("170px");
     expect(overlay()?.style.top).toBe("140px");
     overview = false;
     expect(await render(working)).toBe("working");
     expect(overlay()).toBeNull();
+    expect(pane.hasAttribute("data-spatial-status")).toBe(false);
     cell.x.baseVal.value = 50;
     cell.setAttribute("x", "50");
     await Promise.resolve();
@@ -93,6 +105,7 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
     minimap = true;
     expect(await render(a, { ...done, lastVisitedAt: "2026-01-03" })).toBeUndefined();
     expect(overlay()).toBeNull();
+    expect(pane.hasAttribute("data-spatial-status")).toBe(false);
     expect(await render(a, { ...done, environmentId: "other" })).toBeUndefined();
   } finally {
     await act(() => root.unmount());

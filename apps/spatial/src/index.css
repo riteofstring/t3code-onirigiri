@@ -63,10 +63,7 @@
 
 @layer onirigiri {
   .spatial-workspace
-    .onirigiri-pane[data-onirigiri-presentation-live="true"][data-onirigiri-renderer="dom"]:is(
-      [data-moving="true"],
-      [data-presentation-mode="overview"]
-    )
+    .onirigiri-pane[data-onirigiri-presentation-live="true"][data-onirigiri-renderer="dom"][data-visible="true"]
     > .onirigiri-pane__content
     > .onirigiri-pane__content-surface
     > .onirigiri-pane__native-surface:not([hidden]) {
@@ -115,6 +112,10 @@
 
 .spatial-workspace:not(.dark *) :is(.onirigiri-workspace, .onirigiri-workspace__desktop-controls) {
   --onirigiri-focus: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+
+[data-slot="sidebar-container"] {
+  will-change: transform;
 }
 
 [data-slot="sidebar-gap"][style*="width"] {
@@ -1132,14 +1133,14 @@
 }
 
 .spatial-workspace
-  [data-onirigiri-slot="pane"][style*="--status-gap"]
+  [data-onirigiri-slot="pane"][data-spatial-status]
   [data-overview-title]
   > :first-child {
   position: absolute;
   bottom: var(--status-gap);
 }
 .spatial-workspace
-  [data-onirigiri-slot="pane"][style*="--status-gap"]
+  [data-onirigiri-slot="pane"][data-spatial-status]
   [data-overview-title]
   > :last-child {
   position: absolute;
