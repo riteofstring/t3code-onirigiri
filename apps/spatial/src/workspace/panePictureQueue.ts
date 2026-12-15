@@ -130,16 +130,19 @@ export function createSnapshotQueue() {
       !draw
     )
       return;
+    const wakeIn = (ms: number) => {
+      timer = setTimeout(() => {
+        timer = null;
+        next();
+      }, ms);
+    };
     const current = draw;
     idle = requestIdleCallback((deadline) => {
       idle = null;
       if (draw !== current) return;
       const rested = restedAt();
       if (finished.length > 0 && performance.now() < rested) {
-        timer = setTimeout(() => {
-          timer = null;
-          next();
-        }, rested - performance.now());
+        wakeIn(rested - performance.now());
         return;
       }
       const save = finished.shift();
@@ -180,10 +183,7 @@ export function createSnapshotQueue() {
           return;
         }
         if (resumeAt > now) {
-          timer = setTimeout(() => {
-            timer = null;
-            next();
-          }, resumeAt - now);
+          wakeIn(resumeAt - now);
           return;
         }
         if (continuation.background && deadline.timeRemaining() < PICTURE_IDLE_BUDGET_MS) {
@@ -210,10 +210,7 @@ export function createSnapshotQueue() {
         : offScreen.reduce((first, candidate) => (due(candidate) < due(first) ? candidate : first));
       const wait = due([paneId, request]) - now;
       if (wait > 0) {
-        timer = setTimeout(() => {
-          timer = null;
-          next();
-        }, wait);
+        wakeIn(wait);
         return;
       }
       if (request.background && deadline.timeRemaining() < PICTURE_IDLE_BUDGET_MS) {
