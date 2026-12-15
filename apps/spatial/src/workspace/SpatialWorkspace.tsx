@@ -586,7 +586,8 @@ function SpatialWorkspaceView({
     !stageViewport.compact &&
     paneViewport !== null &&
     paneViewport.width > 0 &&
-    paneViewport.height > 0;
+    paneViewport.height > 0 &&
+    (preferences.fitBreakpoint === 0 || stageViewport.width >= preferences.fitBreakpoint);
   const rows = gridAxes === "horizontal" ? 1 : preferences.fitDown;
   const rowHeight = fitting
     ? Math.max(1, Math.floor((paneViewport.height - paneGap * (rows - 1)) / rows))

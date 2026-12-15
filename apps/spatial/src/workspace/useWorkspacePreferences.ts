@@ -21,6 +21,7 @@ const DEFAULT_MINIMAP_PLACEMENT: OnirigiriMinimapPlacement = {
 export const MIN_COLUMN_WIDTH = 442;
 export const DEFAULT_COLUMN_WIDTH = 840;
 export const MIN_ROW_HEIGHT = 300;
+export const MIN_FIT_BREAKPOINT = 640;
 const DEFAULT_MAX_ROW_HEIGHT = 1200;
 const DEFAULT_MAX_COLUMN_WIDTH = 1100;
 
@@ -79,6 +80,7 @@ export const defaultFlyout: readonly FlyoutItem[] = [
 export interface WorkspacePreferences {
   flyout?: readonly FlyoutItem[];
   fitWindow: boolean;
+  fitBreakpoint: number;
   fitAcross: FitCount;
   fitDown: FitCount;
   overviewZoom: (typeof overviewZoomChoices)[number]["value"];
@@ -101,6 +103,7 @@ export interface WorkspacePreferences {
 
 const defaults: WorkspacePreferences = {
   fitWindow: false,
+  fitBreakpoint: 0,
   fitAcross: 3,
   fitDown: 2,
   overviewZoom: "auto",
@@ -121,18 +124,21 @@ const defaults: WorkspacePreferences = {
   keepRecentChats: false,
 };
 
-function readPreferences(): WorkspacePreferences {
+export const DEFAULT_WORKSPACE_PREFERENCES = defaults;
+
+export function parseWorkspacePreferences(raw: string): WorkspacePreferences | null {
   try {
-    const value: Record<string, unknown> | null = JSON.parse(readItem(STORAGE_KEY) ?? "null");
-    if (!value || typeof value !== "object") return defaults;
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const record = value as Record<string, unknown>;
     const preferences = { ...defaults };
     for (const key of Object.keys(defaults) as (keyof WorkspacePreferences)[]) {
-      const stored = value[key];
+      const stored = record[key];
       if (typeof defaults[key] === "boolean" && typeof stored === "boolean")
         Object.assign(preferences, { [key]: stored });
     }
-    if (Array.isArray(value.flyout))
-      preferences.flyout = value.flyout.filter(
+    if (Array.isArray(record.flyout))
+      preferences.flyout = record.flyout.filter(
         (item): item is FlyoutItem => typeof item === "string" && Object.hasOwn(flyoutLabels, item),
       );
     const dimension = (size: unknown, minimum: number) =>
@@ -140,19 +146,29 @@ function readPreferences(): WorkspacePreferences {
     const limit = (size: unknown, minimum: number) => (size === 0 ? 0 : dimension(size, minimum));
     return {
       ...preferences,
-      fitAcross: fitCounts.find((count) => count === value.fitAcross) ?? defaults.fitAcross,
-      fitDown: fitCounts.find((count) => count === value.fitDown) ?? defaults.fitDown,
+      fitBreakpoint: limit(record.fitBreakpoint, MIN_FIT_BREAKPOINT) ?? defaults.fitBreakpoint,
+      fitAcross: fitCounts.find((count) => count === record.fitAcross) ?? defaults.fitAcross,
+      fitDown: fitCounts.find((count) => count === record.fitDown) ?? defaults.fitDown,
       overviewZoom:
-        overviewZoomChoices.find((choice) => choice.value === value.overviewZoom)?.value ??
+        overviewZoomChoices.find((choice) => choice.value === record.overviewZoom)?.value ??
         defaults.overviewZoom,
-      rowHeight: dimension(value.rowHeight, MIN_ROW_HEIGHT) ?? defaults.rowHeight,
-      columnWidth: dimension(value.columnWidth, MIN_COLUMN_WIDTH) ?? defaults.columnWidth,
-      maxRowHeight: limit(value.maxRowHeight, MIN_ROW_HEIGHT) ?? defaults.maxRowHeight,
-      maxColumnWidth: limit(value.maxColumnWidth, MIN_COLUMN_WIDTH) ?? defaults.maxColumnWidth,
+      rowHeight: dimension(record.rowHeight, MIN_ROW_HEIGHT) ?? defaults.rowHeight,
+      columnWidth: dimension(record.columnWidth, MIN_COLUMN_WIDTH) ?? defaults.columnWidth,
+      maxRowHeight: limit(record.maxRowHeight, MIN_ROW_HEIGHT) ?? defaults.maxRowHeight,
+      maxColumnWidth: limit(record.maxColumnWidth, MIN_COLUMN_WIDTH) ?? defaults.maxColumnWidth,
     };
   } catch {
-    return defaults;
+    return null;
   }
+}
+
+export function formatWorkspacePreferences(preferences: WorkspacePreferences): string {
+  return JSON.stringify(preferences, null, 2);
+}
+
+function readPreferences(): WorkspacePreferences {
+  const stored = readItem(STORAGE_KEY);
+  return (stored ? parseWorkspacePreferences(stored) : null) ?? defaults;
 }
 
 export function useWorkspacePreferences() {

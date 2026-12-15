@@ -6,13 +6,17 @@ import { isGroupGrid } from "./workspaceLayout";
 import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group";
 import {
   AUTO_CENTER_WIDTH,
+  DEFAULT_COLUMN_WIDTH,
+  DEFAULT_WORKSPACE_PREFERENCES,
   defaultFlyout,
   flyoutLabels,
   fitCounts,
-  DEFAULT_COLUMN_WIDTH,
+  formatWorkspacePreferences,
   MIN_COLUMN_WIDTH,
+  MIN_FIT_BREAKPOINT,
   MIN_ROW_HEIGHT,
   overviewZoomChoices,
+  parseWorkspacePreferences,
   type WorkspacePreferences,
   type useFocusAnchorPreference,
   type useLayoutModePreference,
@@ -295,6 +299,9 @@ export function WorkspaceSettingsPane({
   onShortcuts: () => void;
 }) {
   const [editingFlyout, setEditingFlyout] = useState(false);
+  const [editingJson, setEditingJson] = useState(false);
+  const [jsonDraft, setJsonDraft] = useState("");
+  const [jsonError, setJsonError] = useState<string | null>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const flyout = preferences.flyout ?? defaultFlyout;
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -417,15 +424,48 @@ export function WorkspaceSettingsPane({
                     />
                   );
                 })}
+                <div className="spatial-settings-row">
+                  <ToggleRow
+                    label="Breakpoint"
+                    ariaLabel="Fit to window breakpoint"
+                    value={
+                      preferences.fitBreakpoint === 0
+                        ? "0"
+                        : preferences.fitBreakpoint === 1600
+                          ? "1600"
+                          : preferences.fitBreakpoint === 2000
+                            ? "2000"
+                            : "custom"
+                    }
+                    onChange={(value) => {
+                      if (value === "0" || value === "1600" || value === "2000")
+                        update({ fitBreakpoint: Number(value) });
+                    }}
+                    options={[
+                      { value: "0", label: "Always" },
+                      { value: "1600", label: "Desktop" },
+                      { value: "2000", label: "Wide" },
+                    ]}
+                  />
+                  <MaxSizeControl
+                    ariaLabel="Fit to window breakpoint in pixels"
+                    label="Min"
+                    minimum={MIN_FIT_BREAKPOINT}
+                    size={preferences.fitBreakpoint}
+                    onChange={(fitBreakpoint) => update({ fitBreakpoint })}
+                  />
+                </div>
                 <small>
-                  {strip
-                    ? "Strip uses one row. Your 2D row count is saved."
-                    : "Panes resize with the window. Splits share a cell."}
+                  {preferences.fitBreakpoint > 0
+                    ? `Below ${preferences.fitBreakpoint} px uses manual pane sizes; ${preferences.fitBreakpoint} px and up fits to window.`
+                    : strip
+                      ? "Strip uses one row. Your 2D row count is saved."
+                      : "Panes resize with the window. Splits share a cell."}
                 </small>
               </>
             )}
           </div>
-          {!preferences.maximizeAll && !preferences.fitWindow && (
+          {!preferences.maximizeAll && (!preferences.fitWindow || preferences.fitBreakpoint > 0) && (
             <>
               <div className="spatial-settings-row">
                 <SizeSlider
@@ -592,6 +632,72 @@ export function WorkspaceSettingsPane({
             </fieldset>
           )}
         </section>
+        <section className="spatial-settings-layout">
+          <div className="spatial-settings-row">
+            <h3>Config JSON</h3>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                if (!editingJson) {
+                  setJsonDraft(formatWorkspacePreferences(preferences));
+                  setJsonError(null);
+                }
+                setEditingJson((value) => !value);
+              }}
+            >
+              {editingJson ? "Hide JSON" : "Edit JSON"}
+            </Button>
+          </div>
+          {editingJson && (
+            <>
+              <textarea
+                aria-label="Workspace settings JSON"
+                className="min-h-44 w-full rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground"
+                spellCheck={false}
+                value={jsonDraft}
+                onChange={(event) => {
+                  setJsonDraft(event.currentTarget.value);
+                  setJsonError(null);
+                }}
+              />
+              {jsonError && (
+                <small role="alert" className="text-destructive">
+                  {jsonError}
+                </small>
+              )}
+              <div className="flex gap-2">
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={() => {
+                    const parsed = parseWorkspacePreferences(jsonDraft);
+                    if (!parsed) {
+                      setJsonError("Enter a valid JSON object.");
+                      return;
+                    }
+                    update(parsed);
+                    setJsonDraft(formatWorkspacePreferences(parsed));
+                    setJsonError(null);
+                  }}
+                >
+                  Apply JSON
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => {
+                    update(DEFAULT_WORKSPACE_PREFERENCES);
+                    setJsonDraft(formatWorkspacePreferences(DEFAULT_WORKSPACE_PREFERENCES));
+                    setJsonError(null);
+                  }}
+                >
+                  Reset defaults
+                </Button>
+              </div>
+            </>
+          )}
+        </section>
       </div>
     </aside>
   );
@@ -662,11 +768,13 @@ function SizeSlider({
 
 function MaxSizeControl({
   ariaLabel,
+  label = "Max",
   minimum,
   size,
   onChange,
 }: {
   ariaLabel: string;
+  label?: string;
   minimum: number;
   size: number;
   onChange: (size: number) => void;
@@ -694,7 +802,7 @@ function MaxSizeControl({
             {minimum}
           </small>
         ) : (
-          "Max"
+          label
         )}
       </span>
       <Input

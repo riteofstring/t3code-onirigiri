@@ -151,6 +151,7 @@ it("sets a maximum column width that stays at least the minimum and turns off at
 it("remembers overview and row defaults across reloads, with a way back to viewport height", async () => {
   expect(settings()).toEqual({
     fitWindow: false,
+    fitBreakpoint: 0,
     fitAcross: 3,
     fitDown: 2,
     overviewZoom: "auto",
@@ -177,6 +178,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
   await typeHeight("384");
   expect(settings()).toEqual({
     fitWindow: false,
+    fitBreakpoint: 0,
     fitAcross: 3,
     fitDown: 2,
     overviewZoom: "near",
@@ -202,6 +204,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
   await act(() => root.render(<Workspace />));
   expect(settings()).toEqual({
     fitWindow: false,
+    fitBreakpoint: 0,
     fitAcross: 3,
     fitDown: 2,
     overviewZoom: "near",
@@ -226,6 +229,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
   await typeHeight("880");
   expect(settings()).toEqual({
     fitWindow: false,
+    fitBreakpoint: 0,
     fitAcross: 3,
     fitDown: 2,
     overviewZoom: "near",
@@ -438,6 +442,7 @@ it("uses safe defaults for malformed saved preferences", async () => {
   await act(() => root.render(<Workspace />));
   expect(settings()).toEqual({
     fitWindow: false,
+    fitBreakpoint: 0,
     fitAcross: 3,
     fitDown: 2,
     overviewZoom: "auto",
@@ -863,6 +868,57 @@ it("fits a chosen grid, keeps Strip one row, and remembers manual sizes", async 
   await click("2D");
   await click("Manual");
   expect(settings()).toMatchObject({ fitWindow: false, rowHeight: "viewport", columnWidth: 840 });
+});
+
+it("remembers a fit-to-window breakpoint and exposes manual sizes below it", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("Fit to window");
+  expect(settings().fitBreakpoint).toBe(0);
+  expect(document.querySelector('[aria-label="Column width in pixels"]')).toBeNull();
+  await setSegment("Fit to window breakpoint", "Desktop");
+  expect(settings().fitBreakpoint).toBe(1600);
+  expect(document.querySelector('[aria-label="Column width in pixels"]')).not.toBeNull();
+  await setSegment("Fit to window breakpoint", "Wide");
+  expect(settings().fitBreakpoint).toBe(2000);
+  await act(() => root.unmount());
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
+  expect(settings()).toMatchObject({ fitWindow: true, fitBreakpoint: 2000 });
+});
+
+it("applies and validates workspace settings edited as JSON", async () => {
+  await click("Workspace controls");
+  await click("Advanced workspace controls");
+  await click("Edit JSON");
+  const editor = host.querySelector<HTMLTextAreaElement>(
+    'textarea[aria-label="Workspace settings JSON"]',
+  )!;
+  expect(editor).not.toBeNull();
+  const setValue = Object.getOwnPropertyDescriptor(
+    window.HTMLTextAreaElement.prototype,
+    "value",
+  )!.set!;
+  await act(() => {
+    setValue.call(editor, "{invalid");
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("Apply JSON");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("valid JSON");
+  await act(() => {
+    setValue.call(
+      editor,
+      JSON.stringify({ fitWindow: true, fitBreakpoint: 1800, fitAcross: 4, columnWidth: 720 }),
+    );
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("Apply JSON");
+  expect(settings()).toMatchObject({
+    fitWindow: true,
+    fitBreakpoint: 1800,
+    fitAcross: 4,
+    columnWidth: 720,
+  });
 });
 
 function flyoutChoice(name: string) {
