@@ -78,7 +78,7 @@ export interface PictureMotion {
   readonly coveredAtRest?: (paneId: string) => boolean;
   readonly revealStep?: number;
   readonly focusedAt?: (paneId: string) => number;
-  readonly moving: boolean;
+  readonly moving?: boolean;
 }
 
 export type RequestPaneSnapshot = (paneId: string, element: HTMLElement) => number;
@@ -181,7 +181,6 @@ export function useSavedPanePictures(
 } {
   "use no memo";
   const holdsLiveInMotion = motion?.holdsLive;
-  const cameraMoving = motion?.moving ?? false;
   const isPresented = motion?.isPresented;
   const coveredAtRest = motion?.coveredAtRest;
   const revealStep = motion?.revealStep ?? 0;
@@ -550,8 +549,6 @@ export function useSavedPanePictures(
       pictureUrls,
       isPresented,
       coveredAtRest,
-      // oxlint-disable-next-line react/memo-dependencies -- Motion changes which chats hold their DOM, so the engine must resolve presentations again.
-      cameraMoving,
       revealStep,
     ],
   );

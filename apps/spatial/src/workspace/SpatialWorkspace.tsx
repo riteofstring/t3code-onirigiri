@@ -474,10 +474,6 @@ function SpatialWorkspaceView({
     (paneId: string) => (lifecycle ? lifecycle.pictureMount(paneId) : "ordinary"),
     [lifecycle],
   );
-  const cameraMoving = useSyncExternalStore(
-    lifecycle?.subscribeMotion ?? (() => () => {}),
-    lifecycle?.isCameraMoving ?? (() => false),
-  );
   const coveredAtRest = useCallback(
     (id: string) => lifecycle?.coveredAtRest(id) ?? false,
     [lifecycle],
@@ -512,7 +508,6 @@ function SpatialWorkspaceView({
     coveredAtRest,
     revealStep,
     focusedAt,
-    moving: cameraMoving,
   });
   const alignment = useFocusAnchorPreference(stageViewport.width);
   const { focusAnchor, changeMode: changeFocusMode } = alignment;
@@ -2247,6 +2242,15 @@ function SpatialWorkspaceView({
     },
     [stageRef],
   );
+  useLayoutEffect(() => {
+    if (!stageElement) return;
+    const sync = () => {
+      if (lifecycle?.isCameraMoving()) stageElement.dataset.spatialCameraMoving = "";
+      else delete stageElement.dataset.spatialCameraMoving;
+    };
+    sync();
+    return lifecycle?.subscribeMotion(sync);
+  }, [lifecycle, stageElement]);
   const getFocusedPaneId = useCallback(() => focusedPaneIdRef.current, []);
   const emptySpots = useEmptySpots(
     stageElement,
@@ -2254,7 +2258,8 @@ function SpatialWorkspaceView({
       maximizedPaneId === null &&
       initialPanes !== null &&
       (alwaysLive || lifecycle !== null),
-    cameraMoving,
+    lifecycle?.subscribeMotion,
+    lifecycle?.isCameraMoving,
     getLayout,
     getFocusedPaneId,
     typeof rowHeight === "number"
@@ -2321,7 +2326,6 @@ function SpatialWorkspaceView({
         className="spatial-workspace relative flex h-full w-full flex-col"
         data-spatial-navigation-bar={String(preferences.navigationBar)}
         data-spatial-maximized={String(maximizedPaneId !== null)}
-        data-spatial-camera-moving={cameraMoving ? "" : undefined}
         data-spatial-full-screen-transition={fullScreenPhase ?? undefined}
       >
         <WorkspaceToolbar

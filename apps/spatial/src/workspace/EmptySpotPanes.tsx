@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 import { isStripMode, type PanePlacement } from "./workspaceLayout";
+import { parseTransform2D } from "./worldPaneGeometry";
 
 const DRAG_TOLERANCE_PX = 4;
 const DEFAULT_GAP_PX = 8;
@@ -116,14 +117,18 @@ function measureGrid(
     const id = element.dataset.onirigiriPaneId;
     const place = id ? located.get(id) : undefined;
     if (!id || !place) continue;
-    const box = element.getBoundingClientRect();
-    const start = toWorld(box.left, box.top);
+    const parsed = parseTransform2D(element.style.transform);
+    const pw = parsed ? Number.parseFloat(element.style.width) : Number.NaN;
+    const ph = parsed ? Number.parseFloat(element.style.height) : Number.NaN;
+    const hasFast = parsed !== null && Number.isFinite(pw) && Number.isFinite(ph) && pw > 0 && ph > 0;
+    const box = hasFast ? null : element.getBoundingClientRect();
+    const start = box ? toWorld(box.left, box.top) : null;
     placed.push({
       id,
-      left: start.x,
-      top: start.y,
-      width: box.width / scale,
-      height: box.height / scale,
+      left: hasFast ? parsed.x : start!.x,
+      top: hasFast ? parsed.y : start!.y,
+      width: hasFast ? pw * parsed.scale : box!.width / scale,
+      height: hasFast ? ph * parsed.scale : box!.height / scale,
       draft: element.dataset.onirigiriSurfaceKind === "draft",
       ...place,
     });
@@ -206,7 +211,8 @@ function measureGrid(
 export function useEmptySpots(
   stage: HTMLElement | null,
   enabled: boolean,
-  moving: boolean,
+  subscribeMotion: ((listener: () => void) => () => void) | undefined,
+  isCameraMoving: (() => boolean) | undefined,
   getLayout: () => OnirigiriLayout | null,
   getFocusedPaneId: () => string | null,
   defaultRowHeight: number | null,
@@ -215,9 +221,9 @@ export function useEmptySpots(
 ) {
   const [grid, setGrid] = useState(empty);
   const [container, setContainer] = useState<HTMLElement | null>(null);
-  const latest = useRef({ getLayout, getFocusedPaneId });
+  const latest = useRef({ getLayout, getFocusedPaneId, isCameraMoving });
   // oxlint-disable-next-line react/refs -- The settle timer reads the latest layout getters without restarting when they change.
-  latest.current = { getLayout, getFocusedPaneId };
+  latest.current = { getLayout, getFocusedPaneId, isCameraMoving };
   useEffect(() => {
     if (!stage || !enabled) {
       // oxlint-disable-next-line react/set-state-in-effect -- Drops the layer when the stage is gone or empty spots are turned off.
@@ -270,8 +276,9 @@ export function useEmptySpots(
       setGrid(empty);
       return;
     }
-    if (moving) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const measure = () => {
+      if (latest.current.isCameraMoving?.()) return;
       if (container) delete container.dataset.resizing;
       setGrid(
         measureGrid(
@@ -284,18 +291,21 @@ export function useEmptySpots(
         ),
       );
     };
-    let timer = setTimeout(measure, MEASURE_SETTLE_MS);
-    const resize = new ResizeObserver(() => {
+    const schedule = () => {
       clearTimeout(timer);
-      timer = setTimeout(measure, MEASURE_SETTLE_MS);
-    });
+      if (!latest.current.isCameraMoving?.()) timer = setTimeout(measure, MEASURE_SETTLE_MS);
+    };
+    schedule();
+    const stopMotion = subscribeMotion?.(schedule);
+    const resize = new ResizeObserver(schedule);
     resize.observe(stage);
     return () => {
       clearTimeout(timer);
+      stopMotion?.();
       resize.disconnect();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new layout revision measures the empty cells again.
-  }, [container, defaultRowHeight, enabled, mode, moving, revision, stage]);
+  }, [container, defaultRowHeight, enabled, mode, revision, stage, subscribeMotion]);
   return { cells: enabled ? grid : empty, container };
 }
 
