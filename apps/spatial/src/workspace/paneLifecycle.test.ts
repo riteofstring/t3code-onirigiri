@@ -771,3 +771,9 @@ it("releases unfinished offscreen hops but keeps pending edits during rapid move
   expect(store.holdsLiveInMotion("p2")).toBe(true);
   expect(store.holdsLiveInMotion("p4")).toBe(true);
 });
+
+it("does not throw when setVisible is called for a pane not yet in the layout map", () => {
+  const store = make();
+  expect(() => store.setVisible("draft-not-yet-placed", true)).not.toThrow();
+  expect(() => store.setVisible("draft-not-yet-placed", false)).not.toThrow();
+});

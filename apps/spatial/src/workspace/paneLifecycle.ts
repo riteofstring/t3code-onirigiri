@@ -210,9 +210,10 @@ export function createPaneLifecycleStore(
   };
   const adjacent = (paneId: string) => [1, 1000].includes(distance(paneId));
   const distance = (paneId: string) => {
+    const pane = panes.get(paneId);
+    if (!pane) return Number.MAX_SAFE_INTEGER;
     const centerId = focused ?? (overview ? overviewFocus : null);
     const center = centerId ? panes.get(centerId) : undefined;
-    const pane = panes.get(paneId)!;
     return (
       Math.abs(pane.plane - (center?.plane ?? 0)) * 1000 + Math.abs(pane.slot - (center?.slot ?? 0))
     );
