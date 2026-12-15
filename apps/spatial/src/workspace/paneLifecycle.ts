@@ -484,8 +484,7 @@ export function createPaneLifecycleStore(
     holdsLiveInMotion: (paneId: string) => motionHolds.get(paneId),
     focusedAt: (paneId: string) => focusedAt.get(paneId) ?? 0,
     timelineDeferred: (paneId: string) => deferred.has(paneId),
-    keepsDataReady: (paneId: string) =>
-      dataReady.has(paneId) || (!overview && visible.has(paneId) && !mounted.has(paneId)),
+    keepsDataReady: (paneId: string) => dataReady.has(paneId),
     subscribeDataReady: (paneId: string, listener: () => void) => {
       let entries = dataListeners.get(paneId);
       if (!entries) dataListeners.set(paneId, (entries = new Set()));
@@ -534,10 +533,6 @@ export function createPaneLifecycleStore(
     },
     contentMounted: (paneId: string) => {
       loaded.add(paneId);
-      if (overview && capturing?.paneId === paneId && deferred.delete(paneId)) {
-        notify(paneId);
-        return;
-      }
       if (deferred.has(paneId) && !moving && pointers.size === 0) schedule();
     },
     pictureMount: (paneId: string): PictureMount =>
@@ -596,9 +591,7 @@ export function createPaneLifecycleStore(
     },
     setOverview: (active: boolean, paneId: string | null) => {
       const returning = overview && !active && moving && paneId !== null && focused === paneId;
-      const changed = overview !== active;
       overview = active;
-      if (changed) for (const id of visible) if (!mounted.has(id)) notifyData(id);
       if (returning) arrive(paneId);
       store.setFocus(paneId);
       schedule();
@@ -725,13 +718,11 @@ export function createPaneLifecycleStore(
       for (const listener of motionListeners) listener();
     },
     setVisible: (paneId: string, isVisible: boolean) => {
-      const changed = isVisible !== visible.has(paneId);
-      if (changed) seenAt.set(paneId, performance.now());
+      if (isVisible !== visible.has(paneId)) seenAt.set(paneId, performance.now());
       if (isVisible) {
         visible.add(paneId);
         visited.add(paneId);
       } else visible.delete(paneId);
-      if (changed && !overview && !mounted.has(paneId)) notifyData(paneId);
       schedule();
     },
     dispose: () => {
