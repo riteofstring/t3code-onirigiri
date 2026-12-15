@@ -16,14 +16,12 @@ import type { WorkspaceSettings } from "./WorkspaceSettingsPane";
 export function Option({
   label,
   detail,
-  hint,
   active,
   onChange,
   children,
 }: {
   label: string;
   detail: string;
-  hint: string;
   active: boolean;
   onChange: (value: boolean) => void;
   children: ReactNode;
@@ -42,10 +40,7 @@ export function Option({
       <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
         {children}
       </svg>
-      <span>
-        {label}
-        <small aria-hidden="true">{hint}</small>
-      </span>
+      <span>{label}</span>
       <span hidden id={description}>
         {detail}
       </span>
@@ -96,23 +91,20 @@ export function WorkspaceOptions({
   preferences,
   onPreferencesChange: update,
   onShortcuts,
-  showHints,
 }: Pick<WorkspaceSettings, "preferences" | "onPreferencesChange"> & {
   onShortcuts: () => void;
-  showHints: boolean;
 }) {
   const [pictures] = useState(panePicturesEnabled);
   const [confirmReload, setConfirmReload] = useState(false);
   return (
-    <div role="group" aria-label="Workspace options" data-hints={showHints} className="spatial-options">
-      {OPTION_ITEMS.map(({ key, label, hint, detail, icon }) => (
-        <Option key={key} label={label} hint={hint} detail={detail} active={preferences[key]} onChange={(v) => update({ [key]: v })}>
+    <div role="group" aria-label="Workspace options" className="spatial-options">
+      {OPTION_ITEMS.map(({ key, label, detail, icon }) => (
+        <Option key={key} label={label} detail={detail} active={preferences[key]} onChange={(v) => update({ [key]: v })}>
           {icon}
         </Option>
       ))}
       <Option
         label="Pane snapshots"
-        hint="Smooth panning"
         detail="Use snapshots for smoother motion. Changing this reloads the app."
         active={pictures}
         onChange={() => setConfirmReload(true)}

@@ -26,6 +26,23 @@ export function WorkspaceTooltips({ children }: { children: ReactNode }) {
   );
 }
 
+export function WorkspaceTooltipText({
+  tooltip,
+  children,
+}: {
+  tooltip: string;
+  children: ReactNode;
+}) {
+  const handle = use(WorkspaceTooltipContext);
+  return (
+    <TooltipTrigger
+      handle={handle ?? undefined}
+      payload={tooltip}
+      render={<span className="cursor-help underline decoration-dotted decoration-muted-foreground/50 underline-offset-2">{children}</span>}
+    />
+  );
+}
+
 export function WorkspaceTooltipButton({
   tooltip,
   ...props

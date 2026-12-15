@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { Button } from "@t3tools/web/src/components/ui/button";
 import { Input } from "@t3tools/web/src/components/ui/input";
 import { Option, WorkspaceOptions } from "./WorkspaceOptions";
+import { WorkspaceTooltipText } from "./WorkspaceTooltips";
 import { isGroupGrid } from "./workspaceLayout";
 import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group";
 import {
@@ -43,19 +44,21 @@ interface ToggleOption {
 function ToggleRow({
   label,
   ariaLabel = label,
+  tooltip,
   value,
   options,
   onChange,
 }: {
   label: string;
   ariaLabel?: string;
+  tooltip?: string;
   value: string;
   options: readonly ToggleOption[];
   onChange: (value: string) => void;
 }) {
   return (
     <div className="spatial-settings-row">
-      <span>{label}</span>
+      <span>{tooltip ? <WorkspaceTooltipText tooltip={tooltip}>{label}</WorkspaceTooltipText> : label}</span>
       <ToggleGroup
         aria-label={ariaLabel}
         value={[value]}
@@ -208,6 +211,11 @@ function FocusCamera({
     <>
       <ToggleRow
         label="Move camera"
+        tooltip={
+          focusCamera === "always"
+            ? "Follow focus whenever you select another pane."
+            : "Move only when a pane is clipped or off screen."
+        }
         value={focusCamera}
         onChange={(v) => {
           if (v === "always" || v === "if-needed") changeCamera(v);
@@ -217,14 +225,18 @@ function FocusCamera({
           { value: "if-needed", label: "If needed" },
         ]}
       />
-      <small>
-        {focusCamera === "always"
-          ? "Follow focus whenever you select another pane."
-          : "Move only when a pane is clipped or off screen."}
-      </small>
       <ToggleRow
         label="Position"
         ariaLabel="Focus position"
+        tooltip={
+          !nearest
+            ? fitting
+              ? "Fit to window aligns panes at the top left."
+              : "Use the chosen alignment when the camera moves."
+            : focusCamera === "always"
+              ? "Snap even fully visible panes to the nearest edge as focus moves."
+              : "Move just far enough to reveal the focused pane."
+        }
         value={focusPlacement}
         onChange={(v) => {
           if (v === "nearest" || v === "anchor") changePlacement(v);
@@ -234,15 +246,6 @@ function FocusCamera({
           { value: "nearest", label: "Nearest edge" },
         ]}
       />
-      <small>
-        {!nearest
-          ? fitting
-            ? "Fit to window aligns panes at the top left."
-            : "Use the chosen alignment when the camera moves."
-          : focusCamera === "always"
-            ? "Snap even fully visible panes to the nearest edge as focus moves."
-            : "Move just far enough to reveal the focused pane."}
-      </small>
       {!nearest && !fitting && (
         <div className="spatial-settings-row spatial-alignment">
           <span>Alignment</span>
@@ -287,8 +290,6 @@ export function WorkspaceSettingsPane({
   strip,
   onToggleStrip,
   onGridModeChange,
-  showHints,
-  setShowHints,
   settingsViewRef,
   id,
   onClose,
@@ -357,26 +358,13 @@ export function WorkspaceSettingsPane({
     >
       <header className="spatial-settings-header">
         <h2>Workspace settings</h2>
-        <Button
-          size="sm"
-          variant="ghost-muted"
-          aria-label="Option hints"
-          aria-pressed={showHints}
-          onClick={() => setShowHints(!showHints)}
-        >
-          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-            <circle cx="8" cy="8" r="6.25" />
-            <path d="M8 7.5v3.5M8 5h.01" />
-          </svg>
-          Hints
-        </Button>
         <Button ref={closeRef} size="icon-sm" variant="ghost-muted" aria-label="Close" onClick={onClose}>
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
             <path d="m3.5 3.5 9 9m0-9-9 9" />
           </svg>
         </Button>
       </header>
-      <div ref={bodyRef} className="spatial-settings-body" data-hints={showHints}>
+      <div ref={bodyRef} className="spatial-settings-body">
         <section className="spatial-settings-layout">
           <h3>Layout</h3>
           <LayoutChoices
@@ -428,6 +416,11 @@ export function WorkspaceSettingsPane({
                   <ToggleRow
                     label="Breakpoint"
                     ariaLabel="Fit to window breakpoint"
+                    tooltip={
+                      preferences.fitBreakpoint > 0
+                        ? `Below ${preferences.fitBreakpoint} px uses manual pane sizes; ${preferences.fitBreakpoint} px and up fits to window.`
+                        : "Minimum stage width for Fit to window. Below it, uses your manual pane sizes. Set to 0 to always fit."
+                    }
                     value={
                       preferences.fitBreakpoint === 0
                         ? "0"
@@ -455,13 +448,6 @@ export function WorkspaceSettingsPane({
                     onChange={(fitBreakpoint) => update({ fitBreakpoint })}
                   />
                 </div>
-                <small>
-                  {preferences.fitBreakpoint > 0
-                    ? `Below ${preferences.fitBreakpoint} px uses manual pane sizes; ${preferences.fitBreakpoint} px and up fits to window.`
-                    : strip
-                      ? "Strip uses one row. Your 2D row count is saved."
-                      : "Panes resize with the window. Splits share a cell."}
-                </small>
               </>
             )}
           </div>
@@ -515,11 +501,6 @@ export function WorkspaceSettingsPane({
                   onChange={(maxColumnWidth) => update({ maxColumnWidth })}
                 />
               </div>
-              {showHints && (
-                <small className="spatial-size-hint">
-                  Max caps the pane size on large screens. Enter 0 for no limit.
-                </small>
-              )}
             </>
           )}
         </section>
@@ -541,10 +522,9 @@ export function WorkspaceSettingsPane({
             }}
             options={overviewZoomChoices.map((c) => ({ value: c.value, label: c.label }))}
           />
-          <div className="spatial-options" data-hints={showHints}>
+          <div className="spatial-options">
             <Option
               label="Chat statuses"
-              hint="Center of each chat"
               detail="Show the status of each chat in overview."
               active={preferences.overviewStatuses}
               onChange={(overviewStatuses) => update({ overviewStatuses })}
@@ -554,7 +534,6 @@ export function WorkspaceSettingsPane({
             </Option>
             <Option
               label="Minimap"
-              hint="In overview"
               detail="Show the minimap in overview."
               active={preferences.overviewMinimap}
               onChange={(overviewMinimap) => update({ overviewMinimap })}
@@ -587,7 +566,6 @@ export function WorkspaceSettingsPane({
           <WorkspaceOptions
             preferences={preferences}
             onPreferencesChange={update}
-            showHints={showHints}
             onShortcuts={onShortcuts}
           />
         </section>

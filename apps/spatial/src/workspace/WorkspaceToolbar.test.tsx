@@ -307,7 +307,6 @@ it("handles Escape from portalled controls", async () => {
 it("starts Groups in rows, remembers columns and switches back to Freeform", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await click("Option hints");
   host.querySelector<HTMLElement>(".spatial-settings-body")!.scrollTop = 18;
   await click("Sidebar groups");
   expect(host.querySelector(".spatial-settings-body")?.scrollTop).toBe(18);
@@ -316,11 +315,6 @@ it("starts Groups in rows, remembers columns and switches back to Freeform", asy
   await click("Columns");
   expect(document.activeElement).toBe(button("Columns"));
   expect(button("2D").getAttribute("aria-pressed")).toBe("true");
-  expect(host.textContent).toContain("updates sidebar groups");
-  expect(document.querySelector('[aria-label="Pane size"]')?.textContent).toContain(
-    "Enter 0 for no limit.",
-  );
-  expect(button("Option hints").getAttribute("aria-pressed")).toBe("true");
   expect(host.querySelector("[data-layout-mode]")?.getAttribute("data-layout-mode")).toBe(
     "group-columns",
   );
@@ -731,16 +725,7 @@ it("exposes the preferences and keyboard shortcuts as named icon buttons", async
     );
   }
   const grid = dialog.querySelector('[aria-label="Workspace options"]')!;
-  expect(grid.getAttribute("data-hints")).toBe("false");
-  const before = settings();
-  await click("Option hints");
-  expect(grid.getAttribute("data-hints")).toBe("true");
-  expect(button("Navigation bar").querySelector("small")?.textContent).toBe("Bottom controls");
-  expect(dialog.textContent).toContain("Freeform and Groups each remember their layout");
-  expect(dialog.textContent).toContain("Max caps the pane size");
-  await click("Option hints");
-  expect(button("Option hints").getAttribute("aria-pressed")).toBe("false");
-  expect(settings()).toEqual(before);
+  expect(grid).not.toBeNull();
   expect(button("Keyboard shortcuts").getAttribute("aria-haspopup")).toBe("dialog");
   await click("Keyboard shortcuts");
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
