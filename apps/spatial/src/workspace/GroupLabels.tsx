@@ -1,20 +1,9 @@
 import type { ThreadGroup } from "@t3tools/contracts";
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { paneBoxInStage, parseTransform2D } from "./worldPaneGeometry";
 
 type Groups = ReadonlyMap<string, ThreadGroup | null>;
-
-function parseTransform(transform: string): { x: number; y: number; scale: number } | null {
-  if (!transform) return null;
-  const translate = /translate3d\(\s*([+-]?[\d.eE+-]+)px,\s*([+-]?[\d.eE+-]+)px/.exec(transform);
-  if (!translate) return null;
-  const x = Number.parseFloat(translate[1]!);
-  const y = Number.parseFloat(translate[2]!);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-  const scaleMatch = /scale\(\s*([+-]?[\d.eE+-]+)\s*\)/.exec(transform);
-  const scale = scaleMatch ? Number.parseFloat(scaleMatch[1]!) : 1;
-  return Number.isFinite(scale) && scale > 0 ? { x, y, scale } : null;
-}
 
 function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, columns: boolean) {
   const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
@@ -39,7 +28,7 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
   measureStage();
 
   const position = () => {
-    const worldTransform = stage.clientWidth > 0 ? parseTransform(world.style.transform) : null;
+    const worldTransform = stage.clientWidth > 0 ? parseTransform2D(world.style.transform) : null;
     const view = worldTransform && stageRect.width > 0 ? stageRect : stage.getBoundingClientRect();
     const narrow =
       !columns &&
@@ -47,7 +36,8 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
         ? parentWidth
         : (stage.parentElement?.getBoundingClientRect().width ?? view.width)) < 600;
     if (!columns) {
-      const topPx = (worldTransform && stageRect.width > 0 ? stageOffsetTop : stage.offsetTop) + "px";
+      const topPx =
+        (worldTransform && stageRect.width > 0 ? stageOffsetTop : stage.offsetTop) + "px";
       const heightPx = narrow ? "50px" : view.height + "px";
       if (overlay.style.top !== topPx) overlay.style.top = topPx;
       if (overlay.style.height !== heightPx) overlay.style.height = heightPx;
@@ -57,31 +47,12 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
     const length = columns ? view.width : view.height;
     const bounds = new Map<string | null, { start: number; end: number }>();
     for (const [pane, id] of panes) {
-      let left: number;
-      let top: number;
-      let width: number;
-      let height: number;
-      const pt = worldTransform ? parseTransform(pane.style.transform) : null;
-      const pw = pt ? Number.parseFloat(pane.style.width) : Number.NaN;
-      const ph = pt ? Number.parseFloat(pane.style.height) : Number.NaN;
-      if (worldTransform && pt && Number.isFinite(pw) && Number.isFinite(ph) && pw > 0 && ph > 0) {
-        left = worldTransform.x + pt.x * worldTransform.scale;
-        top = worldTransform.y + pt.y * worldTransform.scale;
-        width = pw * pt.scale * worldTransform.scale;
-        height = ph * pt.scale * worldTransform.scale;
-      } else {
-        const rect = pane.getBoundingClientRect();
-        if (!rect.width || !rect.height) continue;
-        left = rect.left - view.left;
-        top = rect.top - view.top;
-        width = rect.width;
-        height = rect.height;
-      }
-      if (!width || !height) continue;
+      const box = paneBoxInStage(pane, worldTransform, () => view);
+      if (!box) continue;
       if (pane.dataset.focused === "true") focused = id;
-      firstTop = Math.min(firstTop, top);
-      const start = columns ? left : top;
-      const end = start + (columns ? width : height);
+      firstTop = Math.min(firstTop, box.top);
+      const start = columns ? box.left : box.top;
+      const end = start + (columns ? box.width : box.height);
       const band = bounds.get(id);
       if (band) {
         band.start = Math.min(band.start, start);

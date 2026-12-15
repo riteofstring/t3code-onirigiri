@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { paneBoxInStage, parseTransform2D } from "./worldPaneGeometry";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   hasUnseenCompletion,
@@ -226,57 +227,24 @@ function OverviewStatuses({
       }
       pairs.clear();
     };
-    const parseTransform = (transform: string) => {
-      const match = /translate3d\(\s*([+-]?[\d.eE+-]+)px,\s*([+-]?[\d.eE+-]+)px/.exec(transform);
-      if (!match) return null;
-      const x = Number.parseFloat(match[1]!);
-      const y = Number.parseFloat(match[2]!);
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-      const scaleMatch = /scale\(\s*([+-]?[\d.eE+-]+)\s*\)/.exec(transform);
-      const scale = scaleMatch ? Number.parseFloat(scaleMatch[1]!) : 1;
-      return Number.isFinite(scale) && scale > 0 ? { x, y, scale } : null;
-    };
     const position = () => {
-      const wt = parseTransform(world.style.transform);
+      const wt = parseTransform2D(world.style.transform);
       let view: DOMRect | null = null;
-      const frames = Array.from(pairs, ([pane, label]) => {
-        const pt = wt ? parseTransform(pane.style.transform) : null;
-        const pw = pt ? Number.parseFloat(pane.style.width) : Number.NaN;
-        const ph = pt ? Number.parseFloat(pane.style.height) : Number.NaN;
-        if (wt && pt && Number.isFinite(pw) && Number.isFinite(ph) && pw > 0 && ph > 0) {
-          return {
-            pane,
-            label,
-            left: wt.x + pt.x * wt.scale,
-            top: wt.y + pt.y * wt.scale,
-            width: pw * pt.scale * wt.scale,
-            height: ph * pt.scale * wt.scale,
-            unscaledWidth: pw,
-          };
-        }
-        view ??= stage.getBoundingClientRect();
-        const box = pane.getBoundingClientRect();
-        return {
-          pane,
-          label,
-          left: box.left - view.left,
-          top: box.top - view.top,
-          width: box.width,
-          height: box.height,
-          unscaledWidth: pane.offsetWidth,
-        };
-      });
-      for (const { pane, label, left, top, width, height, unscaledWidth } of frames) {
+      const stageRect = () => (view ??= stage.getBoundingClientRect());
+      for (const [pane, label] of pairs) {
+        const box = paneBoxInStage(pane, wt, stageRect);
+        const width = box?.width ?? 0;
+        const height = box?.height ?? 0;
         const hidden = width < 48 || height < 36;
         if (label.hidden !== hidden) label.hidden = hidden;
-        if (unscaledWidth && width) {
-          const gap = Math.ceil((26 * unscaledWidth) / width) + "px";
+        if (box && box.unscaledWidth && width) {
+          const gap = Math.ceil((26 * box.unscaledWidth) / width) + "px";
           if (pane.style.getPropertyValue("--status-gap") !== gap)
             pane.style.setProperty("--status-gap", gap);
         }
-        if (hidden) continue;
-        const leftPx = left + width / 2 + "px";
-        const topPx = top + height / 2 + "px";
+        if (hidden || !box) continue;
+        const leftPx = box.left + width / 2 + "px";
+        const topPx = box.top + height / 2 + "px";
         const maxWidthPx = Math.max(24, width - 12) + "px";
         if (label.style.left !== leftPx) label.style.left = leftPx;
         if (label.style.top !== topPx) label.style.top = topPx;
