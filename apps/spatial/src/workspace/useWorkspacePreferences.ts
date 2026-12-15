@@ -77,6 +77,15 @@ export const defaultFlyout: readonly FlyoutItem[] = [
   "directions",
 ];
 
+export const pictureDelayChoices = [
+  { value: 400, label: "Fast" },
+  { value: 1000, label: "Balanced" },
+  { value: 2000, label: "Default" },
+] as const;
+
+export const neighbourLoadModes = ["after-chat", "after-composer"] as const;
+export type NeighbourLoadMode = (typeof neighbourLoadModes)[number];
+
 export interface WorkspacePreferences {
   flyout?: readonly FlyoutItem[];
   fitWindow: boolean;
@@ -99,6 +108,8 @@ export interface WorkspacePreferences {
   toolTabs: boolean;
   terminalBelow: boolean;
   keepRecentChats: boolean;
+  pictureDelayMs: number;
+  neighbourLoadMode: NeighbourLoadMode;
 }
 
 const defaults: WorkspacePreferences = {
@@ -122,6 +133,8 @@ const defaults: WorkspacePreferences = {
   toolTabs: true,
   terminalBelow: false,
   keepRecentChats: false,
+  pictureDelayMs: 2000,
+  neighbourLoadMode: "after-chat",
 };
 
 export const DEFAULT_WORKSPACE_PREFERENCES = defaults;
@@ -156,6 +169,16 @@ export function parseWorkspacePreferences(raw: string): WorkspacePreferences | n
       columnWidth: dimension(record.columnWidth, MIN_COLUMN_WIDTH) ?? defaults.columnWidth,
       maxRowHeight: limit(record.maxRowHeight, MIN_ROW_HEIGHT) ?? defaults.maxRowHeight,
       maxColumnWidth: limit(record.maxColumnWidth, MIN_COLUMN_WIDTH) ?? defaults.maxColumnWidth,
+      pictureDelayMs:
+        typeof record.pictureDelayMs === "number" &&
+        Number.isSafeInteger(record.pictureDelayMs) &&
+        record.pictureDelayMs >= 0 &&
+        record.pictureDelayMs <= 10_000
+          ? record.pictureDelayMs
+          : defaults.pictureDelayMs,
+      neighbourLoadMode:
+        neighbourLoadModes.find((mode) => mode === record.neighbourLoadMode) ??
+        defaults.neighbourLoadMode,
     };
   } catch {
     return null;

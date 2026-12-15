@@ -70,8 +70,9 @@ export function createSnapshotQueue() {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastInput = performance.now();
   // Pictures wait for a few seconds of rest after any input or camera motion.
+  let restMs = PICTURE_REST_MS;
   let restSince = performance.now();
-  const restedAt = () => restSince + PICTURE_REST_MS;
+  const restedAt = () => restSince + restMs;
   let activeCapture: AbortController | null = null;
   const pointers = new Set<number>();
   const noteInput = (event?: Event) => {
@@ -351,5 +352,12 @@ export function createSnapshotQueue() {
     cancelScheduled();
     next();
   };
-  return { request, setDraw, setActivity, setCovered, shown };
+  const setRestMs = (nextRestMs: number) => {
+    const clamped = Math.max(0, Math.min(10_000, Math.round(nextRestMs)));
+    if (restMs === clamped) return;
+    restMs = clamped;
+    cancelScheduled();
+    next();
+  };
+  return { request, setDraw, setActivity, setCovered, setRestMs, shown };
 }

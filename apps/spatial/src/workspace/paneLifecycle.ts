@@ -69,6 +69,8 @@ export function createPaneLifecycleStore(
   let overview = false;
   let overviewFocus: string | null = null;
   let backgroundPictures = false;
+  let pictureRestMs = PICTURE_REST_MS;
+  let neighbourLoadMode: "after-chat" | "after-composer" = "after-chat";
   let picturesReady = true;
   let storedTimer: ReturnType<typeof setTimeout> | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -137,7 +139,13 @@ export function createPaneLifecycleStore(
     for (;;) {
       const loading = nearest(
         mounted,
-        (id) => keep.has(id) && chats.has(id) && !presented.has(id) && !overdue.has(id),
+        (id) =>
+          keep.has(id) &&
+          chats.has(id) &&
+          (neighbourLoadMode === "after-composer"
+            ? pendingComposers.has(id)
+            : !presented.has(id)) &&
+          !overdue.has(id),
       );
       if (loading === undefined) {
         arriving = null;
@@ -362,14 +370,14 @@ export function createPaneLifecycleStore(
     // One whose composer never loads is left to the picture timeout below and holds nothing back.
     const staged = nearest(mounted, (id) => deferred.has(id) && loaded.has(id));
     if (staged !== undefined) {
-      const rest = PICTURE_REST_MS - (performance.now() - quietSince);
+      const rest = pictureRestMs - (performance.now() - quietSince);
       if (rest > 0) {
         timer = setTimeout(schedule, rest);
         return;
       }
       idle = requestIdleCallback((deadline) => {
         idle = null;
-        if (moving || pointers.size > 0 || performance.now() - quietSince < PICTURE_REST_MS) return;
+        if (moving || pointers.size > 0 || performance.now() - quietSince < pictureRestMs) return;
         if (!deadline.didTimeout && deadline.timeRemaining() >= PICTURE_IDLE_BUDGET_MS) {
           if (deferred.delete(staged)) notify(staged);
         }
@@ -389,7 +397,7 @@ export function createPaneLifecycleStore(
         return;
       }
     }
-    const restRemaining = PICTURE_REST_MS - (performance.now() - quietSince);
+    const restRemaining = pictureRestMs - (performance.now() - quietSince);
     if (restRemaining > 0) {
       timer = setTimeout(schedule, restRemaining);
       return;
@@ -407,7 +415,7 @@ export function createPaneLifecycleStore(
     }
     idle = requestIdleCallback((deadline) => {
       idle = null;
-      if (moving || pointers.size > 0 || performance.now() - quietSince < PICTURE_REST_MS) return;
+      if (moving || pointers.size > 0 || performance.now() - quietSince < pictureRestMs) return;
       if (deadline.didTimeout || deadline.timeRemaining() < PICTURE_IDLE_BUDGET_MS) {
         timer = setTimeout(schedule, 50);
         return;
@@ -512,7 +520,7 @@ export function createPaneLifecycleStore(
     isCameraMoving: () => moving,
     /** True once nothing has moved or been pressed for the rest that pictures wait for. */
     isRested: () =>
-      !moving && pointers.size === 0 && performance.now() - quietSince >= PICTURE_REST_MS,
+      !moving && pointers.size === 0 && performance.now() - quietSince >= pictureRestMs,
     /** Reports whether a chat's live contents are on screen and interactive. */
     setPresented: (paneId: string, shown: boolean) => {
       if (shown === presented.has(paneId)) return;
@@ -599,6 +607,17 @@ export function createPaneLifecycleStore(
     setKeepRecent: (next: boolean) => {
       if (keepRecent === next) return;
       keepRecent = next;
+      schedule();
+    },
+    setPictureRestMs: (next: number) => {
+      const clamped = Math.max(0, Math.min(10_000, Math.round(next)));
+      if (pictureRestMs === clamped) return;
+      pictureRestMs = clamped;
+      schedule();
+    },
+    setNeighbourLoadMode: (next: "after-chat" | "after-composer") => {
+      if (neighbourLoadMode === next) return;
+      neighbourLoadMode = next;
       schedule();
     },
     setKeepNeighbours: (next: boolean) => {

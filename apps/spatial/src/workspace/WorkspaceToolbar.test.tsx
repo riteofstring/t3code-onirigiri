@@ -170,6 +170,8 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     toolTabs: true,
     terminalBelow: false,
     keepRecentChats: false,
+    pictureDelayMs: 2000,
+    neighbourLoadMode: "after-chat",
   });
   await click("Workspace controls");
   await click("Advanced workspace controls");
@@ -197,6 +199,8 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     toolTabs: true,
     terminalBelow: false,
     keepRecentChats: false,
+    pictureDelayMs: 2000,
+    neighbourLoadMode: "after-chat",
   });
 
   await act(() => root.unmount());
@@ -223,6 +227,8 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     toolTabs: true,
     terminalBelow: false,
     keepRecentChats: false,
+    pictureDelayMs: 2000,
+    neighbourLoadMode: "after-chat",
   });
   await click("Workspace controls");
   await click("Advanced workspace controls");
@@ -248,6 +254,8 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     toolTabs: true,
     terminalBelow: false,
     keepRecentChats: false,
+    pictureDelayMs: 2000,
+    neighbourLoadMode: "after-chat",
   });
 });
 
@@ -455,6 +463,8 @@ it("uses safe defaults for malformed saved preferences", async () => {
     toolTabs: true,
     terminalBelow: false,
     keepRecentChats: false,
+    pictureDelayMs: 2000,
+    neighbourLoadMode: "after-chat",
   });
 });
 

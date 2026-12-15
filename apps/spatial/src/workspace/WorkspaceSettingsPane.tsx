@@ -18,6 +18,7 @@ import {
   MIN_ROW_HEIGHT,
   overviewZoomChoices,
   parseWorkspacePreferences,
+  pictureDelayChoices,
   type WorkspacePreferences,
   type useFocusAnchorPreference,
   type useLayoutModePreference,
@@ -563,6 +564,35 @@ export function WorkspaceSettingsPane({
               ]}
             />
           ))}
+          <ToggleRow
+            label="Picture delay"
+            ariaLabel="Background picture delay"
+            tooltip="How long to wait after stopping before taking background and overview pictures."
+            value={
+              pictureDelayChoices.some((choice) => choice.value === preferences.pictureDelayMs)
+                ? String(preferences.pictureDelayMs)
+                : "custom"
+            }
+            onChange={(value) => {
+              const choice = pictureDelayChoices.find((item) => String(item.value) === value);
+              if (choice) update({ pictureDelayMs: choice.value });
+            }}
+            options={pictureDelayChoices.map((c) => ({ value: String(c.value), label: c.label }))}
+          />
+          <ToggleRow
+            label="Load neighbours"
+            ariaLabel="Neighbour pane loading"
+            tooltip="After chat waits for the focused chat to finish loading first. After input starts neighbour panes as soon as the focused input box is ready."
+            value={preferences.neighbourLoadMode}
+            onChange={(value) => {
+              if (value === "after-chat" || value === "after-composer")
+                update({ neighbourLoadMode: value });
+            }}
+            options={[
+              { value: "after-chat", label: "After chat" },
+              { value: "after-composer", label: "After input" },
+            ]}
+          />
           <WorkspaceOptions
             preferences={preferences}
             onPreferencesChange={update}

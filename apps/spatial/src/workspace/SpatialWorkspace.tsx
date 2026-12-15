@@ -514,6 +514,7 @@ function SpatialWorkspaceView({
     picturesLoaded,
     paneSnapshots,
     setCaptureActivity,
+    setCaptureRestMs,
     setPicturesCovered,
     stageRef,
     stageViewport,
@@ -1019,6 +1020,14 @@ function SpatialWorkspaceView({
     () => lifecycle?.setKeepRecent(preferences.keepRecentChats),
     [lifecycle, preferences.keepRecentChats],
   );
+  useEffect(() => {
+    lifecycle?.setPictureRestMs(preferences.pictureDelayMs);
+    setCaptureRestMs(preferences.pictureDelayMs);
+  }, [lifecycle, preferences.pictureDelayMs, setCaptureRestMs]);
+  useEffect(
+    () => lifecycle?.setNeighbourLoadMode(preferences.neighbourLoadMode),
+    [lifecycle, preferences.neighbourLoadMode],
+  );
   const { setOpensAsTabs } = toolController;
   useEffect(() => setOpensAsTabs(preferences.toolTabs), [preferences.toolTabs, setOpensAsTabs]);
   const fullScreenPhaseRef = useRef(fullScreenPhase);
@@ -1035,6 +1044,7 @@ function SpatialWorkspaceView({
     lifecycle,
     overview,
     setCaptureActivity,
+    setCaptureRestMs,
     setPicturesCovered,
   ]);
 

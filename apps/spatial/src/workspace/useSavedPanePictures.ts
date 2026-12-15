@@ -174,6 +174,7 @@ export function useSavedPanePictures(
   picturesLoaded: boolean;
   paneSnapshots: PaneSnapshots;
   setCaptureActivity: (enabled: boolean, moving: boolean) => void;
+  setCaptureRestMs: (restMs: number) => void;
   setPicturesCovered: (covered: boolean) => void;
   stageRef: (element: HTMLElement | null) => void;
   stageViewport: { width: number; height: number; compact: boolean };
@@ -769,6 +770,7 @@ export function useSavedPanePictures(
     picturesLoaded: !enabled || saved !== null,
     paneSnapshots,
     setCaptureActivity: snapshots.setActivity,
+    setCaptureRestMs: snapshots.setRestMs,
     setPicturesCovered: snapshots.setCovered,
     stageRef,
     stageViewport,
