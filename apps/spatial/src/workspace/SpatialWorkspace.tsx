@@ -116,6 +116,7 @@ import {
   stepChatTab,
 } from "./chatTabs";
 import { PaneLifecycleContext, createPaneLifecycleStore } from "./paneLifecycle";
+import { setLiveCameraMoving } from "./liveMountQueue";
 import { SavedPanePicture } from "./SavedPanePicture";
 import { spatialBrowserOccluders } from "./spatialBrowserOccluders";
 import { ThreadCard } from "./ThreadCard";
@@ -1116,6 +1117,7 @@ function SpatialWorkspaceView({
         moving,
       );
       lifecycle?.setMoving(activeRef.current && moving);
+      if (alwaysLive) setLiveCameraMoving(activeRef.current && moving);
       const snapshot = workspaceRef.current?.getSnapshot();
       if (snapshot?.presentationMode === "overview") {
         const selected = snapshot.focusedPaneId ?? null;

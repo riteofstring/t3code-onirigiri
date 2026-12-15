@@ -534,6 +534,10 @@ export function createPaneLifecycleStore(
     },
     contentMounted: (paneId: string) => {
       loaded.add(paneId);
+      if (overview && capturing?.paneId === paneId && deferred.delete(paneId)) {
+        notify(paneId);
+        return;
+      }
       if (deferred.has(paneId) && !moving && pointers.size === 0) schedule();
     },
     pictureMount: (paneId: string): PictureMount =>

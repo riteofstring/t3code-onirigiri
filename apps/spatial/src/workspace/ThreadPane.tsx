@@ -59,6 +59,7 @@ import {
 } from "@t3tools/web/src/panelAnimations";
 
 import { usePaneActivity } from "./paneActivity";
+import { enqueueLiveOffscreenMount } from "./liveMountQueue";
 import { ThreadDataReady } from "./ThreadDataReady";
 import { type ChatRemoval, PaneLifecycleContext, usePaneMounted } from "./paneLifecycle";
 import { hasLivePaneProducer, livePaneProducer } from "./panePictureSnapshot";
@@ -89,6 +90,26 @@ const paneRouteTree = paneRootRoute.addChildren([
     component: PaneThreadRoute,
   }),
 ]);
+
+const MountedPaneRouter = memo(function MountedPaneRouter({
+  threadPath,
+  onNavigateAway,
+}: {
+  threadPath: string;
+  onNavigateAway: (href: string) => void;
+}) {
+  const [router] = useState(() => createPaneRouter(threadPath));
+  useEffect(
+    () =>
+      router.history.subscribe(({ location }) => {
+        if (location.pathname === threadPath) return;
+        onNavigateAway(location.href);
+        router.history.replace(threadPath);
+      }),
+    [onNavigateAway, router, threadPath],
+  );
+  return <PaneRouter router={router} threadPath={threadPath} />;
+});
 
 const PaneRouter = memo(function PaneRouter({
   router,
@@ -134,12 +155,15 @@ function usePaneContent(
   const mounted = lifecycleMounted || handoff;
   const shell = useThreadShell(thread);
   const [contentMounted, setContentMounted] = useState(handoff);
+  const [liveAdmitted, setLiveAdmitted] = useState(handoff);
   const renderContent = mounted && contentMounted;
   const projection = useThreadProjection(renderContent ? thread : null)?.projection ?? null;
   const history = useThreadHistory(renderContent ? thread : null);
   const updatedAt = shell?.updatedAt ?? null;
   const projectionUpdatedAt = projection ? DateTime.formatIso(projection.updatedAt) : null;
-  const status = useThreadStatus(mounted ? thread : null);
+  const liveOnly = lifecycle === null && snapshots === null;
+  const statusSubscribed = mounted && (!liveOnly || focused || visible || liveAdmitted);
+  const status = useThreadStatus(statusSubscribed ? thread : null);
   const statusReady = status === "live" || status === "cached" || status === "deleted";
   const [waitedForStatus, setWaitedForStatus] = useState(false);
   useEffect(() => {
@@ -147,7 +171,16 @@ function usePaneContent(
     const timer = setTimeout(() => setWaitedForStatus(true), STATUS_WAIT_MS);
     return () => clearTimeout(timer);
   }, [mounted, statusReady, visible, waitedForStatus]);
-  const contentAvailable = focused || statusReady || waitedForStatus;
+  const contentAvailable =
+    focused || (liveOnly && !visible ? liveAdmitted : statusReady || waitedForStatus);
+  useEffect(() => {
+    if (!mounted) {
+      setLiveAdmitted(false);
+      return;
+    }
+    if (!liveOnly || focused || visible || liveAdmitted) return;
+    return enqueueLiveOffscreenMount(paneId, () => setLiveAdmitted(true));
+  }, [focused, liveAdmitted, liveOnly, mounted, paneId, visible]);
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- An unmounted pane drops its content so the next mount is staged again.
     if (!mounted) setContentMounted(false);
@@ -164,7 +197,7 @@ function usePaneContent(
         } else if (focused || visible) {
           if (focused || !snapshots?.hasFreshPicture(paneId)) show();
           else dwell = setTimeout(show, NEIGHBOUR_MOUNT_DELAY_MS);
-        } else if (lifecycle?.pictureMount(paneId) === "background") {
+        } else if (liveOnly || lifecycle?.pictureMount(paneId) === "background") {
           show();
         } else
           idle = requestIdleCallback((deadline) => {
@@ -380,7 +413,6 @@ const PaneBody = memo(function PaneBody({
   const liveVisible = workspaceActive && interactive;
   const active = focused && liveVisible && !presentedCameraMoving;
   const threadPath = `/${encodeURIComponent(thread.environmentId)}/${encodeURIComponent(thread.threadId)}`;
-  const [router] = useState(() => createPaneRouter(threadPath));
   const [visualRevision, setVisualRevision] = useState(0);
   const [composerReady, setComposerReady] = useState(false);
   const [editorAttached, setEditorAttached] = useState(false);
@@ -782,16 +814,6 @@ const PaneBody = memo(function PaneBody({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Visibility retries a previously unmeasurable pane.
   }, [active, paneId, picturable, snapshots, visible]);
 
-  useEffect(
-    () =>
-      router.history.subscribe(({ location }) => {
-        if (location.pathname === threadPath) return;
-        onNavigateAway(location.href);
-        router.history.replace(threadPath);
-      }),
-    [onNavigateAway, router, threadPath],
-  );
-
   return (
     <ChatPaneControlsContext value={controls}>
       <ChatViewActivityContext value={activity}>
@@ -818,7 +840,7 @@ const PaneBody = memo(function PaneBody({
               <ChatViewContentReadyProvider onReadyChange={onContentReadyChange}>
                 {mounted ? (
                   <PaneScrollState positions={scrollPositions} ready={!preparing}>
-                    <PaneRouter router={router} threadPath={threadPath} />
+                    <MountedPaneRouter threadPath={threadPath} onNavigateAway={onNavigateAway} />
                   </PaneScrollState>
                 ) : dataReady ? (
                   <ThreadDataReady thread={thread} />
