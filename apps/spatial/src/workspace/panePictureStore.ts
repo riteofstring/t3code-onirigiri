@@ -37,6 +37,7 @@ function openDatabase(): Promise<IDBDatabase> {
       const db = request.result;
       const forget = () => {
         database = null;
+        storedIndex = null;
       };
       db.addEventListener("close", forget);
       db.addEventListener("versionchange", () => {
@@ -49,6 +50,7 @@ function openDatabase(): Promise<IDBDatabase> {
     request.addEventListener("blocked", () => reject(new Error("picture database blocked")));
   }).catch((error: unknown) => {
     database = null;
+    storedIndex = null;
     throw error;
   });
   return database;
@@ -96,36 +98,47 @@ export async function savePanePicture(
   const transaction = db.transaction(STORE, "readwrite");
   const store = transaction.objectStore(STORE);
   store.put(picture);
-  if (storedIndex) {
-    storedIndex.set(picture.recordKey, { savedAt: picture.savedAt, size: picture.image.size });
+  const nextIndex = storedIndex ? new Map(storedIndex) : null;
+  let needsCursorPrune = nextIndex === null;
+  if (nextIndex) {
+    nextIndex.set(picture.recordKey, { savedAt: picture.savedAt, size: picture.image.size });
     let totalBytes = 0;
-    for (const entry of storedIndex.values()) totalBytes += entry.size;
-    if (storedIndex.size > MAX_SAVED || totalBytes > MAX_SAVED_BYTES) {
-      const ordered = [...storedIndex.entries()].sort(([, a], [, b]) => b.savedAt - a.savedAt);
-      let count = 0;
-      let bytes = 0;
-      for (const [key, entry] of ordered) {
-        count += 1;
-        bytes += entry.size;
-        if (count > MAX_SAVED || bytes > MAX_SAVED_BYTES) {
-          store.delete(key);
-          storedIndex.delete(key);
-        }
-      }
-    }
-  } else {
+    for (const entry of nextIndex.values()) totalBytes += entry.size;
+    if (nextIndex.size > MAX_SAVED || totalBytes > MAX_SAVED_BYTES) needsCursorPrune = true;
+  }
+  const runCursorPrune = () => {
+    const rebuilt = new Map<string, { savedAt: number; size: number }>();
     let count = 0;
     let bytes = 0;
     const cursor = store.index(BY_SAVED_AT).openCursor(null, "prev");
     cursor.addEventListener("success", () => {
       const current = cursor.result;
-      if (!current) return;
+      if (!current) {
+        rebuiltIndex = rebuilt;
+        return;
+      }
       const saved = current.value as SavedPanePicture;
       count += 1;
       bytes += saved.image.size;
       if (count > MAX_SAVED || bytes > MAX_SAVED_BYTES) current.delete();
+      else rebuilt.set(saved.recordKey, { savedAt: saved.savedAt, size: saved.image.size });
       current.continue();
     });
+  };
+  let rebuiltIndex: Map<string, { savedAt: number; size: number }> | null = null;
+  if (needsCursorPrune) {
+    runCursorPrune();
+  } else {
+    const countReq = store.count();
+    countReq.addEventListener("success", () => {
+      if (countReq.result !== nextIndex!.size) runCursorPrune();
+    });
   }
-  await completed(transaction);
+  try {
+    await completed(transaction);
+    storedIndex = rebuiltIndex ?? nextIndex;
+  } catch (error) {
+    storedIndex = null;
+    throw error;
+  }
 }

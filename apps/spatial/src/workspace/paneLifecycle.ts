@@ -385,7 +385,7 @@ export function createPaneLifecycleStore(
         release(false);
       else if (performance.now() - capturing.since >= PICTURE_TIMEOUT_MS) release(false);
       else {
-        timer = setTimeout(schedule, 16);
+        timer = setTimeout(schedule, 50);
         return;
       }
     }
@@ -409,7 +409,7 @@ export function createPaneLifecycleStore(
       idle = null;
       if (moving || pointers.size > 0 || performance.now() - quietSince < PICTURE_REST_MS) return;
       if (deadline.didTimeout || deadline.timeRemaining() < PICTURE_IDLE_BUDGET_MS) {
-        timer = setTimeout(schedule, 16);
+        timer = setTimeout(schedule, 50);
         return;
       }
       const keep = retained();
@@ -430,7 +430,7 @@ export function createPaneLifecycleStore(
       capturing = { paneId, since };
       retryAt.set(paneId, since + PICTURE_RETRY_MS);
       mount(paneId);
-      timer = setTimeout(schedule, 16);
+      timer = setTimeout(schedule, 50);
     });
   };
   const noteInput = (event: Event) => {
@@ -584,7 +584,9 @@ export function createPaneLifecycleStore(
     },
     setOverview: (active: boolean, paneId: string | null) => {
       const returning = overview && !active && moving && paneId !== null && focused === paneId;
+      const changed = overview !== active;
       overview = active;
+      if (changed) for (const id of visible) if (!mounted.has(id)) notifyData(id);
       if (returning) arrive(paneId);
       store.setFocus(paneId);
       schedule();
