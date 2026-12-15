@@ -666,18 +666,42 @@ function SpatialWorkspaceView({
     [],
   );
   const [focusedRowHeight, setFocusedRowHeight] = useState<number | null>(null);
+  const paneRowHeightsRef = useRef(new Map<string, number | null>());
   const syncFocusedRowHeight = useCallback(() => {
-    const workspace = workspaceRef.current;
-    const focusedId = workspace?.getSnapshot().focusedPaneId;
-    const cell = workspace
-      ?.getLayout()
-      .columns.flatMap((column) => column.cells)
-      .find((candidate) => candidate.paneId === focusedId);
-    setFocusedRowHeight(cell?.heightPx ?? null);
+    const focusedId = workspaceRef.current?.getSnapshot().focusedPaneId;
+    if (!focusedId) {
+      setFocusedRowHeight(null);
+      return;
+    }
+    const cached = paneRowHeightsRef.current.get(focusedId);
+    if (cached !== undefined) {
+      setFocusedRowHeight(cached);
+      return;
+    }
+    const layout = workspaceRef.current?.getLayout();
+    if (!layout) {
+      setFocusedRowHeight(null);
+      return;
+    }
+    const map = new Map<string, number | null>();
+    for (const column of layout.columns) {
+      for (const cell of column.cells) {
+        if (cell.paneId) map.set(cell.paneId, cell.heightPx ?? null);
+      }
+    }
+    paneRowHeightsRef.current = map;
+    setFocusedRowHeight(map.get(focusedId) ?? null);
   }, []);
   const onLayoutChange = useCallback<NonNullable<OnirigiriWorkspaceProps["onLayoutChange"]>>(
     (layout, metadata) => {
       layoutPersistence.save(layout);
+      const heights = new Map<string, number | null>();
+      for (const column of layout.columns) {
+        for (const cell of column.cells) {
+          if (cell.paneId) heights.set(cell.paneId, cell.heightPx ?? null);
+        }
+      }
+      paneRowHeightsRef.current = heights;
       if (lastLayoutRevisionRef.current === metadata.layoutRevision) return;
       lastLayoutRevisionRef.current = metadata.layoutRevision;
       if (layoutSettleRef.current !== null) clearTimeout(layoutSettleRef.current);
@@ -1048,8 +1072,8 @@ function SpatialWorkspaceView({
   }, [routePaneId, active, clearRouteFollow]);
   useEffect(() => clearRouteFollow, [clearRouteFollow]);
   useEffect(() => {
-    if (!active) useWorkspaceFocusedThreadStore.getState().setFocusedThreadKey(null);
-    return () => useWorkspaceFocusedThreadStore.getState().setFocusedThreadKey(null);
+    if (!active) useWorkspaceFocusedThreadStore.getState().setFocusedThreadKey(undefined);
+    return () => useWorkspaceFocusedThreadStore.getState().setFocusedThreadKey(undefined);
   }, [active]);
 
   const overviewPaneRef = useRef<string | null | undefined>(undefined);

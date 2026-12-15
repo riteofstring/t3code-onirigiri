@@ -226,25 +226,61 @@ function OverviewStatuses({
       }
       pairs.clear();
     };
+    const parseTransform = (transform: string) => {
+      const match = /translate3d\(\s*([+-]?[\d.eE+-]+)px,\s*([+-]?[\d.eE+-]+)px/.exec(transform);
+      if (!match) return null;
+      const x = Number.parseFloat(match[1]!);
+      const y = Number.parseFloat(match[2]!);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const scaleMatch = /scale\(\s*([+-]?[\d.eE+-]+)\s*\)/.exec(transform);
+      const scale = scaleMatch ? Number.parseFloat(scaleMatch[1]!) : 1;
+      return Number.isFinite(scale) && scale > 0 ? { x, y, scale } : null;
+    };
     const position = () => {
-      const view = stage.getBoundingClientRect();
-      const frames = Array.from(pairs, ([pane, label]) => ({
-        pane,
-        label,
-        box: pane.getBoundingClientRect(),
-        width: pane.offsetWidth,
-      }));
-      for (const { pane, label, box, width } of frames) {
-        label.hidden = box.width < 48 || box.height < 36;
-        if (width && box.width) {
-          const gap = Math.ceil((26 * width) / box.width) + "px";
+      const wt = parseTransform(world.style.transform);
+      let view: DOMRect | null = null;
+      const frames = Array.from(pairs, ([pane, label]) => {
+        const pt = wt ? parseTransform(pane.style.transform) : null;
+        const pw = pt ? Number.parseFloat(pane.style.width) : Number.NaN;
+        const ph = pt ? Number.parseFloat(pane.style.height) : Number.NaN;
+        if (wt && pt && Number.isFinite(pw) && Number.isFinite(ph) && pw > 0 && ph > 0) {
+          return {
+            pane,
+            label,
+            left: wt.x + pt.x * wt.scale,
+            top: wt.y + pt.y * wt.scale,
+            width: pw * pt.scale * wt.scale,
+            height: ph * pt.scale * wt.scale,
+            unscaledWidth: pw,
+          };
+        }
+        view ??= stage.getBoundingClientRect();
+        const box = pane.getBoundingClientRect();
+        return {
+          pane,
+          label,
+          left: box.left - view.left,
+          top: box.top - view.top,
+          width: box.width,
+          height: box.height,
+          unscaledWidth: pane.offsetWidth,
+        };
+      });
+      for (const { pane, label, left, top, width, height, unscaledWidth } of frames) {
+        const hidden = width < 48 || height < 36;
+        if (label.hidden !== hidden) label.hidden = hidden;
+        if (unscaledWidth && width) {
+          const gap = Math.ceil((26 * unscaledWidth) / width) + "px";
           if (pane.style.getPropertyValue("--status-gap") !== gap)
             pane.style.setProperty("--status-gap", gap);
         }
-        if (label.hidden) continue;
-        label.style.left = box.left - view.left + box.width / 2 + "px";
-        label.style.top = box.top - view.top + box.height / 2 + "px";
-        label.style.maxWidth = Math.max(24, box.width - 12) + "px";
+        if (hidden) continue;
+        const leftPx = left + width / 2 + "px";
+        const topPx = top + height / 2 + "px";
+        const maxWidthPx = Math.max(24, width - 12) + "px";
+        if (label.style.left !== leftPx) label.style.left = leftPx;
+        if (label.style.top !== topPx) label.style.top = topPx;
+        if (label.style.maxWidth !== maxWidthPx) label.style.maxWidth = maxWidthPx;
       }
     };
     const motion = new MutationObserver(position);
