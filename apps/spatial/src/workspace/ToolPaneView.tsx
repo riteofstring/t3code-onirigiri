@@ -473,12 +473,10 @@ export function ToolPaneView({
         onKeyDownCapture={(event) => {
           const native = event.nativeEvent;
           if (
-            surface?.kind !== "terminal" ||
             event.defaultPrevented ||
             !event.altKey ||
             event.ctrlKey ||
             event.metaKey ||
-            event.shiftKey ||
             native.isComposing ||
             native.keyCode === 229 ||
             native.getModifierState("AltGraph") ||
@@ -487,10 +485,35 @@ export function ToolPaneView({
           )
             return;
           const direction = directions[event.key];
-          if (direction) {
+          if (!direction) return;
+          if (surface?.kind === "terminal") {
+            if (event.shiftKey) return;
             event.preventDefault();
             onNavigate(direction);
+            return;
           }
+          const field =
+            isElementOfAnyWindow(event.target) &&
+            (event.target instanceof HTMLInputElement ||
+              event.target instanceof HTMLTextAreaElement)
+              ? event.target
+              : null;
+          if (!field) return;
+          const start = field.selectionStart;
+          const end = field.selectionEnd;
+          if (start !== null && end !== null && start !== end) return;
+          const vertical = direction === "up" || direction === "down";
+          const atEdge =
+            event.shiftKey ||
+            (field instanceof HTMLInputElement && vertical) ||
+            (direction === "left" || direction === "up"
+              ? (start ?? 0) === 0
+              : (end ?? field.value.length) === field.value.length);
+          if (!atEdge) return;
+          event.stopPropagation();
+          event.preventDefault();
+          field.blur();
+          onNavigate(direction);
         }}
       >
         <header

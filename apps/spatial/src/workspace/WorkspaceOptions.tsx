@@ -105,7 +105,7 @@ export function WorkspaceOptions({
       ))}
       <Option
         label="Pane snapshots"
-        detail="Use snapshots for smoother motion. Changing this reloads the app."
+        detail="Uses HTML-in-Canvas snapshots for smoother motion (turn off for Live mode). Changing this reloads the app."
         active={pictures}
         onChange={() => setConfirmReload(true)}
       >
