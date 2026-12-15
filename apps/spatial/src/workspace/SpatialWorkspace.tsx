@@ -40,8 +40,7 @@ import { agentControlledBrowserCloseConfirmation } from "@t3tools/web/src/compon
 import { LinkPullRequestDialogHost } from "@t3tools/web/src/components/pullRequest/LinkPullRequestDialog";
 import { readLocalApi } from "@t3tools/web/src/localApi";
 import { contextMenuSourceOf } from "@t3tools/web/src/contextMenuSource";
-import { msg } from "gt-react";
-import { m } from "@t3tools/web/src/i18n/messages";
+import { mSource, msg } from "gt-react";
 import { toastManager } from "@t3tools/web/src/components/ui/toast";
 import { writeTextToClipboard } from "@t3tools/web/src/hooks/useCopyToClipboard";
 import { confirmTerminalClose } from "@t3tools/web/src/lib/terminalCloseConfirm";
@@ -1806,8 +1805,8 @@ function SpatialWorkspaceView({
                 type: "error",
                 title:
                   source.kind === "chat"
-                    ? m(msg("Failed to copy link to the clipboard."))
-                    : m(msg("Failed to copy path")),
+                    ? mSource(msg`Failed to copy link to the clipboard.`)
+                    : mSource(msg`Failed to copy path`),
               });
             });
           }

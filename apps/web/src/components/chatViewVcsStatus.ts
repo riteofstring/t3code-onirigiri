@@ -3,6 +3,7 @@ import type { VcsStatusResult } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { mSource } from "gt-react";
 import { formatEnvironmentQueryError } from "../state/query";
 
 const EMPTY_STATUS_ATOM = Atom.make(AsyncResult.initial<VcsStatusResult>(false));
@@ -27,7 +28,7 @@ function selectChatViewVcsStatus<E>(result: AsyncResult.AsyncResult<VcsStatusRes
                     headRef: status.pr.headRef,
                   },
           },
-    error: result._tag === "Failure" ? formatEnvironmentQueryError(result.cause) : null,
+    error: result._tag === "Failure" ? formatEnvironmentQueryError(result.cause, mSource) : null,
   };
 }
 

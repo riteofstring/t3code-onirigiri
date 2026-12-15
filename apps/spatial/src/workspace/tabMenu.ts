@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "@t3tools/web/src/i18n/messages";
+import { mSource, msg } from "gt-react";
 import type { ContextMenuItem } from "@t3tools/contracts";
 
 export type TabMenuAction =
@@ -38,8 +37,8 @@ export function tabMenuItems(
     items.push({
       id: "copy",
       ...(source.kind === "chat"
-        ? { label: m(msg("Copy link")), icon: "link" }
-        : { label: m(msg("Copy path")), icon: "copy" }),
+        ? { label: mSource(msg`Copy link`), icon: "link" }
+        : { label: mSource(msg`Copy path`), icon: "copy" }),
       separatorBefore: items.length > 0,
     });
   const closesSelection =

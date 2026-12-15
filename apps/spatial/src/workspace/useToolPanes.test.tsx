@@ -567,16 +567,16 @@ it("matches native device title trimming and fallback without changing the devic
   await act(() => {
     native.openDevice(ref, target);
     navigation.openDevice(ref, target);
-    native.renameDevice(ref, "device:local:phone", "  Test phone  ");
-    navigation.renameDevice(ref, "device:local:phone", "  Test phone  ");
+    native.renameDevice(ref, "device:local:phone", "  Test phone  ", "Device");
+    navigation.renameDevice(ref, "device:local:phone", "  Test phone  ", "Device");
   });
   expect(hook.toolPanes[0]?.surface).toMatchObject({ title: "Test phone", target });
   expect(hook.toolPanes.map((pane) => pane.surface)).toEqual(
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces,
   );
   await act(() => {
-    native.renameDevice(ref, "device:local:phone", "  ");
-    navigation.renameDevice(ref, "device:local:phone", "  ");
+    native.renameDevice(ref, "device:local:phone", "  ", "Device");
+    navigation.renameDevice(ref, "device:local:phone", "  ", "Device");
   });
   expect(hook.toolPanes[0]?.surface).toMatchObject({ title: "Phone", target });
   expect(hook.toolPanes.map((pane) => pane.surface)).toEqual(

@@ -38,6 +38,7 @@ import {
 } from "@t3tools/web/src/lib/terminalCloseShortcut";
 import { getTerminalFocusOwner } from "@t3tools/web/src/lib/terminalFocus";
 import { useThreadPreviewState } from "@t3tools/web/src/previewStateStore";
+import { mSource } from "gt-react";
 import { formatEnvironmentQueryError } from "@t3tools/web/src/state/query";
 import { previewEnvironment } from "@t3tools/web/src/state/preview";
 import { terminalEnvironment } from "@t3tools/web/src/state/terminal";
@@ -250,7 +251,7 @@ export function ToolPaneView({
         ...(profileId === undefined ? {} : { profileId }),
       });
       if (result._tag === "Failure") {
-        if (rootRef.current === source) setError(formatEnvironmentQueryError(result.cause));
+        if (rootRef.current === source) setError(formatEnvironmentQueryError(result.cause, mSource));
       } else if (rootRef.current === source && isPresent()) {
         navigation.openBrowser(threadRef, result.value.tabId);
       } else {
@@ -265,7 +266,7 @@ export function ToolPaneView({
           toastManager.add({
             type: "error",
             title: "Unable to close browser",
-            description: formatEnvironmentQueryError(closed.cause),
+            description: formatEnvironmentQueryError(closed.cause, mSource),
           });
         }
       }
@@ -300,7 +301,7 @@ export function ToolPaneView({
         },
       });
       if (result._tag === "Failure") {
-        if (rootRef.current === source) setError(formatEnvironmentQueryError(result.cause));
+        if (rootRef.current === source) setError(formatEnvironmentQueryError(result.cause, mSource));
       } else if (
         rootRef.current !== source ||
         !isPresent() ||
@@ -315,7 +316,7 @@ export function ToolPaneView({
           toastManager.add({
             type: "error",
             title: "Unable to close terminal",
-            description: formatEnvironmentQueryError(closed.cause),
+            description: formatEnvironmentQueryError(closed.cause, mSource),
           });
         }
       } else if (split && surface?.kind === "terminal") {
@@ -334,7 +335,7 @@ export function ToolPaneView({
     if (result._tag === "Success") {
       navigation.closeTerminal(threadRef, surface.id, terminalId);
       setTerminalFocusRequestId((value) => value + 1);
-    } else setError(formatEnvironmentQueryError(result.cause));
+    } else setError(formatEnvironmentQueryError(result.cause, mSource));
   };
   const openDiff = () => {
     useDiffPanelStore.getState().selectGitScope(threadRef, "unstaged");

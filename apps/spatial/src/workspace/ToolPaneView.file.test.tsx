@@ -114,10 +114,11 @@ vi.mock("@t3tools/web/src/state/filesystem", () => ({
 }));
 vi.mock("@t3tools/web/src/state/session", async () => {
   const { Atom } = await import("effect/reactivity");
-  const sessionState = Atom.make(null);
+  const sessionState = Atom.make({ waiting: false, session: null });
   return {
     useEnvironmentScope: () => true,
     readEnvironmentScope: () => true,
+    sessionHasScope: () => true,
     environmentSession: { sessionStateAtom: () => sessionState },
   };
 });

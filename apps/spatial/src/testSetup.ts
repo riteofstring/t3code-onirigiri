@@ -1,4 +1,7 @@
+import { initializeGT } from "gt-react/testing";
 import { vi } from "vite-plus/test";
+
+initializeGT({ defaultLocale: "en" });
 
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
@@ -24,7 +27,7 @@ vi.mock("gt-react", async (importOriginal) => {
     ...gt,
     T: ({ children }: { children: React.ReactNode }) => children,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     useLocale: () => "en",
   };
 });

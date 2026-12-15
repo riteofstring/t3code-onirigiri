@@ -24,6 +24,7 @@ const badges = {
   failed: ["Failed", "#dc2626", alert],
   limited: ["Usage limited", "#b45309", alert],
   approval: ["Approval needed", "#b45309", "M0 -5L5 -3Q5 3 0 5Q-5 3 -5 -3Z"],
+  action: ["Action needed", "#b45309", alert],
   input: ["Awaiting input", "#4f46e5", "M-3 -2C-3 -6 3 -6 3 -2Q3 0 0 1V2 M0 5h.01"],
   request: ["Guest request", "#9333ea", "M-2 -2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M-4 4Q0 -1 4 4"],
   offline: ["Offline", "#52525b", connection],
