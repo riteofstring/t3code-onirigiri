@@ -3,21 +3,15 @@ import {
   type OnirigiriLayout,
   type WorkspaceColumn,
 } from "@riteofstring/onirigiri";
-
 import type { ChatTabGroups } from "./chatTabs";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
-export function isStripMode(mode: string | null): mode is "strip" | "group-strip" {
-  return mode === "strip" || mode === "group-strip";
-}
-
-export function isGroupGrid(mode: string | null): mode is "group-rows" | "group-columns" {
-  return mode === "group-rows" || mode === "group-columns";
-}
-
-export function usesSidebarGroups(mode: WorkspaceLayoutMode) {
-  return isGroupGrid(mode) || mode === "group-strip";
-}
+export const isStripMode = (mode: string | null): mode is "strip" | "group-strip" =>
+  mode === "strip" || mode === "group-strip";
+export const isGroupGrid = (mode: string | null): mode is "group-rows" | "group-columns" =>
+  mode === "group-rows" || mode === "group-columns";
+export const usesSidebarGroups = (mode: WorkspaceLayoutMode) =>
+  isGroupGrid(mode) || mode === "group-strip";
 
 export function readPaneLayout(mode: WorkspaceLayoutMode): OnirigiriLayout | null {
   try {
@@ -57,48 +51,62 @@ export function createPaneLayoutPersistence(mode: WorkspaceLayoutMode) {
 }
 
 const slot = (column: WorkspaceColumn) => column.slotIndex ?? column.index;
-
 type Cell = WorkspaceColumn["cells"][number];
+
+const columnOrder = (a: WorkspaceColumn, b: WorkspaceColumn) =>
+  a.planeIndex - b.planeIndex || slot(a) - slot(b);
+const sortColumns = (columns: readonly WorkspaceColumn[]) =>
+  columns.toSorted(columnOrder).map((column, index) => ({ ...column, index }));
+const findColumn = (columns: readonly WorkspaceColumn[], paneId: string) =>
+  columns.find((column) => column.cells.some((cell) => cell.paneId === paneId));
+const findSingleColumn = (columns: readonly WorkspaceColumn[], paneId: string | null | undefined) =>
+  columns.find((column) => column.cells.length === 1 && column.cells[0]!.paneId === paneId);
+const shiftSlot = (column: WorkspaceColumn, plane: number, from: number, delta: number) =>
+  column.planeIndex === plane && slot(column) >= from
+    ? { ...column, slotIndex: slot(column) + delta }
+    : column;
+
+function uniqueColumnId(ids: Set<string>, paneId: string): string {
+  let id = `spatial:${paneId}`;
+  for (let suffix = 1; ids.has(id); suffix += 1) id = `spatial:${paneId}:${suffix}`;
+  ids.add(id);
+  return id;
+}
 
 function columnHeight(cells: readonly Cell[], rowGap: number): number | undefined {
   if (cells.some((cell) => cell.heightPx === undefined)) return undefined;
   return cells.reduce((sum, cell) => sum + cell.heightPx!, 0) + rowGap * (cells.length - 1);
 }
 
-function fillHeight(cells: readonly Cell[], height: number | undefined, rowGap: number): Cell[] {
-  const open = cells.map(({ heightPx: _heightPx, ...cell }) => cell);
-  if (height === undefined) return open;
-  const available = Math.max(0, height - rowGap * (cells.length - 1));
-  const weights = open.reduce((sum, cell) => sum + (cell.weight ?? 1), 0);
-  const heights = open.map((cell) => Math.floor((available * (cell.weight ?? 1)) / weights));
-  heights[heights.length - 1]! += available - heights.reduce((sum, value) => sum + value, 0);
-  return open.map((cell, index) => ({ ...cell, heightPx: heights[index]! }));
+function distributeHeights(wanted: readonly number[], available: number): number[] {
+  const total = wanted.reduce((sum, v) => sum + v, 0);
+  const heights = wanted.map((v) => Math.floor(total > 0 ? (v * available) / total : 0));
+  heights[heights.length - 1]! += available - heights.reduce((sum, v) => sum + v, 0);
+  return heights;
 }
 
-function withCells(
-  column: WorkspaceColumn,
-  cells: readonly Cell[],
-  rowGap: number,
-): WorkspaceColumn {
+function fillHeight(cells: readonly Cell[], height: number | undefined, rowGap: number): Cell[] {
+  const open = cells.map(({ heightPx: _, ...cell }) => cell);
+  if (height === undefined) return open;
+  const available = Math.max(0, height - rowGap * (cells.length - 1));
+  const heights = distributeHeights(
+    open.map((cell) => cell.weight ?? 1),
+    available,
+  );
+  return open.map((cell, i) => ({ ...cell, heightPx: heights[i]! }));
+}
+
+function withCells(column: WorkspaceColumn, cells: readonly Cell[], rowGap: number): WorkspaceColumn {
   if (cells.length === column.cells.length) return { ...column, cells: [...cells] };
   return { ...column, cells: fillHeight(cells, columnHeight(column.cells, rowGap), rowGap) };
 }
 
-function columnOrder(a: WorkspaceColumn, b: WorkspaceColumn) {
-  return a.planeIndex - b.planeIndex || slot(a) - slot(b);
-}
-
 function transpose(layout: OnirigiriLayout): OnirigiriLayout {
-  const columns = layout.columns
-    .map((column) => ({
-      ...column,
-      planeIndex: slot(column),
-      slotIndex: column.planeIndex,
-    }))
-    .sort(columnOrder);
   return {
     ...layout,
-    columns: columns.map((column, index) => ({ ...column, index })),
+    columns: sortColumns(
+      layout.columns.map((c) => ({ ...c, planeIndex: slot(c), slotIndex: c.planeIndex })),
+    ),
     cursor: { ...layout.cursor, column: layout.cursor.row, row: layout.cursor.column },
   };
 }
@@ -111,6 +119,21 @@ function columnsByRow(columns: WorkspaceColumn[]) {
     else rows.set(column.planeIndex, [column]);
   }
   return rows;
+}
+
+function orderSidebarColumns(
+  columns: WorkspaceColumn[],
+  desiredSlots: ReadonlyMap<string | null, number>,
+) {
+  for (const row of columnsByRow(columns).values()) {
+    const slots = row.map(slot).sort((a, b) => a - b);
+    const rank = (c: WorkspaceColumn) =>
+      Math.min(...c.cells.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
+    row.sort((a, b) => rank(a) - rank(b));
+    row.forEach((c, i) => {
+      c.slotIndex = slots[i]!;
+    });
+  }
 }
 
 function alignGroupRows(
@@ -130,9 +153,7 @@ function alignGroupRows(
   const occupied = new Map<number, Set<number>>();
   const aligned: WorkspaceColumn[] = [];
   for (const column of current.columns) {
-    const first = column.cells.find(
-      (cell) => cell.paneId !== null && destinations.has(cell.paneId),
-    );
+    const first = column.cells.find((c) => c.paneId !== null && destinations.has(c.paneId));
     if (!first) continue;
     const planeIndex = destinations.get(first.paneId)!;
     const taken = occupied.get(planeIndex) ?? new Set<number>();
@@ -142,9 +163,9 @@ function alignGroupRows(
     taken.add(slotIndex);
     const group = stripGroups?.get(first.paneId!);
     const cells = column.cells.filter(
-      (cell) =>
-        cell.paneId === null ||
-        (destinations.get(cell.paneId) === planeIndex && stripGroups?.get(cell.paneId) === group),
+      (c) =>
+        c.paneId === null ||
+        (destinations.get(c.paneId) === planeIndex && stripGroups?.get(c.paneId) === group),
     );
     aligned.push({ ...withCells(column, cells, rowGap), planeIndex, slotIndex });
   }
@@ -152,19 +173,38 @@ function alignGroupRows(
   return aligned;
 }
 
-function orderSidebarColumns(
-  columns: WorkspaceColumn[],
-  desiredSlots: ReadonlyMap<string | null, number>,
-) {
-  for (const row of columnsByRow(columns).values()) {
-    const slots = row.map(slot).sort((a, b) => a - b);
-    const rank = (column: WorkspaceColumn) =>
-      Math.min(...column.cells.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
-    row.sort((a, b) => rank(a) - rank(b));
-    row.forEach((column, i) => {
-      column.slotIndex = slots[i]!;
-    });
-  }
+function cursorOn(columns: readonly WorkspaceColumn[], paneId: string) {
+  const column = findColumn(columns, paneId);
+  return column
+    ? {
+        column: slot(column),
+        row: column.planeIndex,
+        split: column.cells.findIndex((cell) => cell.paneId === paneId),
+      }
+    : null;
+}
+
+function cursorPaneId(layout: OnirigiriLayout): string | null {
+  const column = layout.columns.find(
+    (c) => c.planeIndex === layout.cursor.row && slot(c) === layout.cursor.column,
+  );
+  return column?.cells[layout.cursor.split]?.paneId ?? null;
+}
+
+function withColumns(layout: OnirigiriLayout, columns: WorkspaceColumn[], focusPaneId: string) {
+  const ordered = sortColumns(columns);
+  const owner = new Map(
+    ordered.flatMap((c) => c.cells.map((cell) => [cell.paneId, c.columnId] as const)),
+  );
+  return {
+    ...layout,
+    columns: ordered,
+    panes: layout.panes.map((pane) => ({
+      ...pane,
+      columnId: owner.get(pane.paneId) ?? pane.columnId,
+    })),
+    cursor: cursorOn(ordered, focusPaneId) ?? layout.cursor,
+  };
 }
 
 export function restoreChatTabSlots(
@@ -173,13 +213,13 @@ export function restoreChatTabSlots(
   fresh: OnirigiriLayout,
 ): OnirigiriLayout {
   if (!groups.length) return saved;
-  const shown = new Set(fresh.panes.map((pane) => pane.paneId));
-  const previous = new Set(saved.panes.map((pane) => pane.paneId));
+  const shown = new Set(fresh.panes.map((p) => p.paneId));
+  const previous = new Set(saved.panes.map((p) => p.paneId));
   let layout = saved;
   for (const { hostId, tabs } of groups) {
     const current = tabs.find((tab) => shown.has(tab.id));
     if (!current) continue;
-    const from = [hostId, current.id, ...tabs.map((tab) => tab.id)].find((id) => previous.has(id));
+    const from = [hostId, current.id, ...tabs.map((t) => t.id)].find((id) => previous.has(id));
     if (from && from !== current.id) layout = replacePane(layout, from, current.id);
   }
   return layout;
@@ -196,46 +236,39 @@ export function reconcilePaneLayout(
 ): OnirigiriLayout {
   if (mode === "group-columns") {
     return transpose(
-      reconcilePaneLayout(
-        transpose(fresh),
-        transpose(current),
-        focusedPaneId,
-        rowGap,
-        "group-rows",
-      ),
+      reconcilePaneLayout(transpose(fresh), transpose(current), focusedPaneId, rowGap, "group-rows"),
     );
   }
   const grouped = usesSidebarGroups(mode);
-  const liveIds = new Set(grouped ? [] : fresh.panes.map((pane) => pane.paneId));
+  const liveIds = new Set(grouped ? [] : fresh.panes.map((p) => p.paneId));
   const columns = grouped
     ? alignGroupRows(fresh, current, rowGap, stripGroups)
     : current.columns
-        .map((column) =>
+        .map((c) =>
           withCells(
-            column,
-            column.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
+            c,
+            c.cells.filter((cell) => cell.paneId === null || liveIds.has(cell.paneId)),
             rowGap,
           ),
         )
-        .filter((column) => column.cells.length > 0);
+        .filter((c) => c.cells.length > 0);
   const ownerByPane = new Map<string | null, WorkspaceColumn>();
   const lastSlot = new Map<number, number>();
   const rowHeight = new Map<number, number>();
-  function register(column: WorkspaceColumn) {
+  const register = (column: WorkspaceColumn) => {
     const row = column.planeIndex;
     lastSlot.set(row, Math.max(lastSlot.get(row) ?? -Infinity, slot(column)));
     if (column.cells.length === 1 && column.cells[0]!.heightPx !== undefined && !rowHeight.has(row))
       rowHeight.set(row, column.cells[0]!.heightPx);
     for (const { paneId } of column.cells) ownerByPane.set(paneId, column);
-  }
+  };
   for (const column of columns) register(column);
   let rows: ReturnType<typeof columnsByRow> | undefined;
-  const columnIds = new Set(columns.map((column) => column.columnId));
+  const columnIds = new Set(columns.map((c) => c.columnId));
 
   for (const source of fresh.columns) {
-    if (source.cells.every((cell) => cell.paneId === null || ownerByPane.has(cell.paneId)))
-      continue;
-    function neighbor(step: 1 | -1) {
+    if (source.cells.every((c) => c.paneId === null || ownerByPane.has(c.paneId))) continue;
+    const neighbor = (step: 1 | -1) => {
       if (!grouped) return;
       if (!rows) {
         rows = columnsByRow(fresh.columns);
@@ -249,7 +282,7 @@ export function reconcilePaneLayout(
           if (owner) return owner;
         }
       }
-    }
+    };
     for (const cell of source.cells) {
       if (cell.paneId === null || ownerByPane.has(cell.paneId)) continue;
       const ownerId = beside?.get(cell.paneId);
@@ -261,26 +294,21 @@ export function reconcilePaneLayout(
       if (last !== undefined && slotIndex <= last) {
         const occupied = new Set(columns.filter((c) => c.planeIndex === planeIndex).map(slot));
         if (anchor && (!ownerId || occupied.has(slotIndex))) {
-          for (const column of columns) {
-            if (column.planeIndex === planeIndex && slot(column) >= slotIndex)
-              column.slotIndex = slot(column) + 1;
+          for (const c of columns) {
+            if (c.planeIndex === planeIndex && slot(c) >= slotIndex) c.slotIndex = slot(c) + 1;
           }
           lastSlot.set(planeIndex, last + 1);
         } else {
           while (occupied.has(slotIndex)) slotIndex++;
         }
       }
-      let columnId = `spatial:${cell.paneId}`;
-      for (let suffix = 1; columnIds.has(columnId); suffix += 1)
-        columnId = `spatial:${cell.paneId}:${suffix}`;
-      columnIds.add(columnId);
       const heightPx =
         cell.heightPx ??
         (anchor?.cells.length === 1 ? anchor.cells[0]!.heightPx : undefined) ??
         rowHeight.get(planeIndex);
       const added = {
         ...source,
-        columnId,
+        columnId: uniqueColumnId(columnIds, cell.paneId),
         cells: [heightPx === undefined ? { ...cell } : { ...cell, heightPx }],
         planeIndex,
         slotIndex,
@@ -289,39 +317,27 @@ export function reconcilePaneLayout(
       register(added);
     }
   }
-  const ordered = columns.toSorted(columnOrder);
-  const selectedId =
-    focusedPaneId ??
-    current.columns.find(
-      (column) =>
-        column.planeIndex === current.cursor.row && slot(column) === current.cursor.column,
-    )?.cells[current.cursor.split]?.paneId;
-  const owner = selectedId ? ownerByPane.get(selectedId) : undefined;
+  const ordered = sortColumns(columns);
+  const selectedId = focusedPaneId ?? cursorPaneId(current);
   return {
     ...fresh,
-    columns: ordered.map((column, index) => ({ ...column, index })),
+    columns: ordered,
     panes: fresh.panes.map((pane) => ({
       ...pane,
       columnId: ownerByPane.get(pane.paneId)!.columnId,
     })),
-    cursor: owner
-      ? {
-          column: slot(owner),
-          row: owner.planeIndex,
-          split: owner.cells.findIndex((cell) => cell.paneId === selectedId),
-        }
-      : current.cursor,
+    cursor: (selectedId ? cursorOn(ordered, selectedId) : null) ?? current.cursor,
   };
 }
 
 export function threadLayoutPositions(layout: OnirigiriLayout) {
   const threadIds = new Set(
-    layout.panes.filter((pane) => pane.surfaceKind === "thread").map((pane) => pane.paneId),
+    layout.panes.filter((p) => p.surfaceKind === "thread").map((p) => p.paneId),
   );
-  return layout.columns.flatMap((column) =>
-    column.cells.flatMap((cell) =>
+  return layout.columns.flatMap((c) =>
+    c.cells.flatMap((cell) =>
       cell.paneId !== null && threadIds.has(cell.paneId)
-        ? [{ paneId: cell.paneId, plane: column.planeIndex, slot: slot(column) }]
+        ? [{ paneId: cell.paneId, plane: c.planeIndex, slot: slot(c) }]
         : [],
     ),
   );
@@ -339,113 +355,52 @@ export function placePane(
   layout: OnirigiriLayout,
   paneId: string,
   placement: PanePlacement,
-  {
-    focusPaneId = paneId,
-    inserted = true,
-  }: { focusPaneId?: string | null; inserted?: boolean } = {},
+  { focusPaneId = paneId, inserted = true }: { focusPaneId?: string | null; inserted?: boolean } = {},
 ): OnirigiriLayout {
-  const moving = layout.columns.find(
-    (column) => column.cells.length === 1 && column.cells[0]!.paneId === paneId,
-  );
+  const moving = findSingleColumn(layout.columns, paneId);
   if (!moving) return layout;
   const rest = layout.columns
-    .filter((column) => column !== moving)
-    .map((column) => ({
-      ...column,
-      slotIndex:
-        inserted && column.planeIndex === moving.planeIndex && slot(column) > slot(moving)
-          ? slot(column) - 1
-          : slot(column),
-    }));
+    .filter((c) => c !== moving)
+    .map((c) => (inserted ? shiftSlot(c, moving.planeIndex, slot(moving) + 1, -1) : { ...c, slotIndex: slot(c) }));
   const offset = Math.max(0, -placement.slot);
   const rowOffset = Math.max(0, -placement.plane);
   const target = placement.slot + offset;
   const plane = placement.plane + rowOffset;
   const occupied = rest.some(
-    (column) => column.planeIndex === placement.plane && slot(column) + offset === target,
+    (c) => c.planeIndex === placement.plane && slot(c) + offset === target,
   );
-  const shifted = rest.map((column) => {
-    const moved = {
-      ...column,
-      planeIndex: column.planeIndex + rowOffset,
-      slotIndex: slot(column) + offset,
-    };
-    return occupied && moved.planeIndex === plane && moved.slotIndex >= target
-      ? { ...moved, slotIndex: moved.slotIndex + 1 }
-      : moved;
+  const shifted = rest.map((c) => {
+    const moved = { ...c, planeIndex: c.planeIndex + rowOffset, slotIndex: slot(c) + offset };
+    return occupied ? shiftSlot(moved, plane, target, 1) : moved;
   });
-  const match = layout.columns.find(
-    (column) => column.cells.length === 1 && column.cells[0]!.paneId === placement.matchPaneId,
-  );
+  const match = findSingleColumn(layout.columns, placement.matchPaneId);
   const heightPx =
     placement.heightPx !== undefined
       ? (placement.heightPx ?? undefined)
       : match
         ? match.cells[0]!.heightPx
         : moving.cells[0]!.heightPx;
-  const { heightPx: _previous, ...cell } = moving.cells[0]!;
-  const placed = {
-    ...moving,
-    cells: [heightPx === undefined ? cell : { ...cell, heightPx }],
-    planeIndex: plane,
-    slotIndex: target,
-  };
-  const columns = [...shifted, placed]
-    .toSorted((a, b) => a.planeIndex - b.planeIndex || slot(a) - slot(b))
-    .map((column, index) => ({ ...column, index }));
-  const focused =
-    focusPaneId === null
-      ? undefined
-      : columns.find((column) => column.cells.some((cell) => cell.paneId === focusPaneId));
-  const column = layout.cursor.column + offset;
+  const { heightPx: _, ...cell } = moving.cells[0]!;
+  const columns = sortColumns([
+    ...shifted,
+    {
+      ...moving,
+      cells: [heightPx === undefined ? cell : { ...cell, heightPx }],
+      planeIndex: plane,
+      slotIndex: target,
+    },
+  ]);
+  const col = layout.cursor.column + offset;
   const row = layout.cursor.row + rowOffset;
   return {
     ...layout,
     columns,
-    cursor: focused
-      ? {
-          column: slot(focused),
-          row: focused.planeIndex,
-          split: focused.cells.findIndex((cell) => cell.paneId === focusPaneId),
-        }
-      : {
-          ...layout.cursor,
-          row,
-          column: column + (occupied && row === plane && column >= target ? 1 : 0),
-        },
-  };
-}
-
-function cursorOn(columns: readonly WorkspaceColumn[], paneId: string) {
-  const column = columns.find((candidate) =>
-    candidate.cells.some((cell) => cell.paneId === paneId),
-  );
-  return column
-    ? {
-        column: slot(column),
-        row: column.planeIndex,
-        split: column.cells.findIndex((cell) => cell.paneId === paneId),
-      }
-    : null;
-}
-
-function withColumns(layout: OnirigiriLayout, columns: WorkspaceColumn[], focusPaneId: string) {
-  const ordered = columns
-    .toSorted((a, b) => a.planeIndex - b.planeIndex || slot(a) - slot(b))
-    .map((column, index) => ({ ...column, index }));
-  const owner = new Map(
-    ordered.flatMap((column) =>
-      column.cells.map((cell) => [cell.paneId, column.columnId] as const),
-    ),
-  );
-  return {
-    ...layout,
-    columns: ordered,
-    panes: layout.panes.map((pane) => ({
-      ...pane,
-      columnId: owner.get(pane.paneId) ?? pane.columnId,
-    })),
-    cursor: cursorOn(ordered, focusPaneId) ?? layout.cursor,
+    cursor:
+      (focusPaneId ? cursorOn(columns, focusPaneId) : null) ?? {
+        ...layout.cursor,
+        row,
+        column: col + (occupied && row === plane && col >= target ? 1 : 0),
+      },
   };
 }
 
@@ -455,11 +410,9 @@ export interface SplitPlacement {
 }
 
 export function splitPlacementOf(layout: OnirigiriLayout, paneId: string): SplitPlacement | null {
-  const column = layout.columns.find((candidate) =>
-    candidate.cells.some((cell) => cell.paneId === paneId),
-  );
+  const column = findColumn(layout.columns, paneId);
   if (!column || column.cells.length < 2) return null;
-  const at = column.cells.findIndex((cell) => cell.paneId === paneId);
+  const at = column.cells.findIndex((c) => c.paneId === paneId);
   const above = column.cells[at - 1]?.paneId;
   if (above) return { anchorPaneId: above, position: "below" };
   const below = column.cells[at + 1]?.paneId;
@@ -472,26 +425,21 @@ export function placePaneInSplit(
   { anchorPaneId, position }: SplitPlacement,
   rowGap = 0,
 ): OnirigiriLayout {
-  const moving = layout.columns.find(
-    (column) => column.cells.length === 1 && column.cells[0]!.paneId === paneId,
-  );
+  const moving = findSingleColumn(layout.columns, paneId);
   const target = layout.columns.find(
-    (column) => column !== moving && column.cells.some((cell) => cell.paneId === anchorPaneId),
+    (c) => c !== moving && c.cells.some((cell) => cell.paneId === anchorPaneId),
   );
   if (!moving || !target) return layout;
-  const anchor = target.cells.findIndex((cell) => cell.paneId === anchorPaneId);
+  const anchor = target.cells.findIndex((c) => c.paneId === anchorPaneId);
   const at = position === "below" ? anchor + 1 : anchor;
   const columns = layout.columns
-    .filter((column) => column !== moving)
-    .map((column) => {
-      const shifted =
-        column.planeIndex === moving.planeIndex && slot(column) > slot(moving)
-          ? { ...column, slotIndex: slot(column) - 1 }
-          : column;
-      if (column !== target) return shifted;
-      const cells: Cell[] = [...column.cells];
+    .filter((c) => c !== moving)
+    .map((c) => {
+      const shifted = shiftSlot(c, moving.planeIndex, slot(moving) + 1, -1);
+      if (c !== target) return shifted;
+      const cells: Cell[] = [...c.cells];
       cells.splice(at, 0, { paneId, reserved: false, weight: cells[anchor]!.weight });
-      return { ...shifted, cells: fillHeight(cells, columnHeight(column.cells, rowGap), rowGap) };
+      return { ...shifted, cells: fillHeight(cells, columnHeight(c.cells, rowGap), rowGap) };
     });
   return withColumns(layout, columns, paneId);
 }
@@ -502,38 +450,27 @@ function expelPane(
   side: "left" | "right",
   rowGap: number,
 ): OnirigiriLayout {
-  const source = layout.columns.find((column) =>
-    column.cells.some((cell) => cell.paneId === paneId),
-  );
+  const source = findColumn(layout.columns, paneId);
   if (!source || source.cells.length < 2) return layout;
-  const cell = source.cells.find((candidate) => candidate.paneId === paneId)!;
+  const cell = source.cells.find((c) => c.paneId === paneId)!;
   const at = side === "left" ? slot(source) : slot(source) + 1;
-  const ids = new Set(layout.columns.map((column) => column.columnId));
-  let columnId = `spatial:${paneId}`;
-  for (let suffix = 1; ids.has(columnId); suffix += 1) columnId = `spatial:${paneId}:${suffix}`;
-  const { heightPx: _heightPx, ...expelled } = cell;
+  const ids = new Set(layout.columns.map((c) => c.columnId));
+  const { heightPx: _, ...expelled } = cell;
   const height = columnHeight(source.cells, rowGap);
-  const columns = layout.columns.map((column) => {
-    const shifted =
-      column.planeIndex === source.planeIndex && slot(column) >= at
-        ? { ...column, slotIndex: slot(column) + 1 }
-        : column;
-    return column === source
+  const columns = layout.columns.map((c) => {
+    const shifted = shiftSlot(c, source.planeIndex, at, 1);
+    return c === source
       ? withCells(
           shifted,
-          column.cells.filter((candidate) => candidate !== cell),
+          c.cells.filter((candidate) => candidate !== cell),
           rowGap,
         )
       : shifted;
   });
   columns.push({
     ...source,
-    columnId,
-    cells: [
-      height === undefined
-        ? { ...expelled, weight: 1 }
-        : { ...expelled, weight: 1, heightPx: height },
-    ],
+    columnId: uniqueColumnId(ids, paneId),
+    cells: [height === undefined ? { ...expelled, weight: 1 } : { ...expelled, weight: 1, heightPx: height }],
     slotIndex: at,
   });
   return withColumns(layout, columns, paneId);
@@ -546,46 +483,33 @@ export function pullPane(
   rowGap = 0,
   stripGroups?: ReadonlyMap<string, string | null>,
 ): OnirigiriLayout {
-  const source = layout.columns.find((column) =>
-    column.cells.some((cell) => cell.paneId === paneId),
-  );
+  const source = findColumn(layout.columns, paneId);
   if (!source) return layout;
   if (source.cells.length > 1) {
     const expelled = expelPane(layout, paneId, side, rowGap);
     if (!stripGroups) return expelled;
-    const columns = expelled.columns.map((column) => ({ ...column }));
-    orderSidebarColumns(columns, new Map([...stripGroups.keys()].map((id, index) => [id, index])));
+    const columns = expelled.columns.map((c) => ({ ...c }));
+    orderSidebarColumns(columns, new Map([...stripGroups.keys()].map((id, i) => [id, i])));
     return withColumns(expelled, columns, paneId);
   }
   const target = layout.columns.find(
-    (column) =>
-      column.planeIndex === source.planeIndex &&
-      slot(column) === slot(source) + (side === "left" ? -1 : 1),
+    (c) => c.planeIndex === source.planeIndex && slot(c) === slot(source) + (side === "left" ? -1 : 1),
   );
-  if (!target) return layout;
   if (
-    stripGroups &&
-    target.cells.some(
-      (cell) => cell.paneId && stripGroups.get(cell.paneId) !== stripGroups.get(paneId),
-    )
+    !target ||
+    (stripGroups &&
+      target.cells.some((c) => c.paneId && stripGroups.get(c.paneId) !== stripGroups.get(paneId)))
   )
     return layout;
-  const { heightPx: _heightPx, ...joined } = source.cells[0]!;
+  const { heightPx: _, ...joined } = source.cells[0]!;
   const columns = layout.columns
-    .filter((column) => column !== source)
-    .map((column) => {
-      const moved =
-        column.planeIndex === source.planeIndex && slot(column) > slot(source)
-          ? { ...column, slotIndex: slot(column) - 1 }
-          : column;
-      return column === target
+    .filter((c) => c !== source)
+    .map((c) => {
+      const moved = shiftSlot(c, source.planeIndex, slot(source) + 1, -1);
+      return c === target
         ? {
             ...moved,
-            cells: fillHeight(
-              [...column.cells, { ...joined, weight: 1 }],
-              columnHeight(column.cells, rowGap),
-              rowGap,
-            ),
+            cells: fillHeight([...c.cells, { ...joined, weight: 1 }], columnHeight(c.cells, rowGap), rowGap),
           }
         : moved;
     });
@@ -599,9 +523,7 @@ export function cycleColumnWidth(
   paneId: string,
   { available, minimum, maximum }: { available: number; minimum: number; maximum: number },
 ): OnirigiriLayout {
-  const column = layout.columns.find((candidate) =>
-    candidate.cells.some((cell) => cell.paneId === paneId),
-  );
+  const column = findColumn(layout.columns, paneId);
   if (!column || available <= 0) return layout;
   const current =
     column.widthSpec.unit === "px" ? column.widthSpec.value : column.widthSpec.value * available;
@@ -612,14 +534,11 @@ export function cycleColumnWidth(
       ),
     ),
   ];
-  const next = widths.find((width) => width > current + 1) ?? widths[0]!;
-  const width = { unit: "px" as const, value: next };
+  const width = { unit: "px" as const, value: widths.find((w) => w > current + 1) ?? widths[0]! };
   return {
     ...layout,
-    columns: layout.columns.map((candidate) =>
-      slot(candidate) === slot(column)
-        ? { ...candidate, widthSpec: width, idealWidthSpec: width, widthOverride: true }
-        : candidate,
+    columns: layout.columns.map((c) =>
+      slot(c) === slot(column) ? { ...c, widthSpec: width, idealWidthSpec: width, widthOverride: true } : c,
     ),
   };
 }
@@ -630,24 +549,20 @@ export function replacePane(
   toPaneId: string,
   rowGap = 0,
 ): OnirigiriLayout {
-  const target = layout.columns.find((column) =>
-    column.cells.some((cell) => cell.paneId === fromPaneId),
-  );
+  const target = findColumn(layout.columns, fromPaneId);
   if (!target || fromPaneId === toPaneId) return layout;
   const source = layout.columns.find(
-    (column) => column !== target && column.cells.some((cell) => cell.paneId === toPaneId),
+    (c) => c !== target && c.cells.some((cell) => cell.paneId === toPaneId),
   );
   const emptied = source !== undefined && source.cells.length === 1;
-  const shift = (column: WorkspaceColumn) =>
-    emptied && column.planeIndex === source.planeIndex && slot(column) > slot(source)
-      ? { ...column, slotIndex: slot(column) - 1 }
-      : column;
-  const columns = layout.columns.flatMap((column) => {
-    if (column === target)
+  const shift = (c: WorkspaceColumn) =>
+    emptied ? shiftSlot(c, source.planeIndex, slot(source) + 1, -1) : c;
+  const columns = layout.columns.flatMap((c) => {
+    if (c === target)
       return [
         {
-          ...shift(column),
-          cells: column.cells.flatMap((cell) =>
+          ...shift(c),
+          cells: c.cells.flatMap((cell) =>
             cell.paneId === fromPaneId
               ? [{ ...cell, paneId: toPaneId }]
               : cell.paneId === toPaneId
@@ -656,33 +571,19 @@ export function replacePane(
           ),
         },
       ];
-    if (column === source)
+    if (c === source)
       return emptied
         ? []
-        : [
-            withCells(
-              column,
-              column.cells.filter((cell) => cell.paneId !== toPaneId),
-              rowGap,
-            ),
-          ];
-    return [shift(column)];
+        : [withCells(c, c.cells.filter((cell) => cell.paneId !== toPaneId), rowGap)];
+    return [shift(c)];
   });
   const cursorId = cursorPaneId(layout);
   const focusedId = cursorId === null || cursorId === fromPaneId ? toPaneId : cursorId;
-  const hasTarget = layout.panes.some((pane) => pane.paneId === toPaneId);
-  const panes = layout.panes.flatMap((pane) =>
-    pane.paneId !== fromPaneId ? [pane] : hasTarget ? [] : [{ ...pane, paneId: toPaneId }],
+  const hasTarget = layout.panes.some((p) => p.paneId === toPaneId);
+  const panes = layout.panes.flatMap((p) =>
+    p.paneId !== fromPaneId ? [p] : hasTarget ? [] : [{ ...p, paneId: toPaneId }],
   );
   return withColumns({ ...layout, panes }, columns, focusedId);
-}
-
-function cursorPaneId(layout: OnirigiriLayout): string | null {
-  const column = layout.columns.find(
-    (candidate) =>
-      candidate.planeIndex === layout.cursor.row && slot(candidate) === layout.cursor.column,
-  );
-  return column?.cells[layout.cursor.split]?.paneId ?? null;
 }
 
 export type DockSide = "above" | "below" | "right";
@@ -695,19 +596,13 @@ export function dockPane(
   rowGap = 0,
 ): OnirigiriLayout {
   if (paneId === anchorPaneId) return layout;
-  const owner = (id: string) =>
-    layout.columns.find((column) => column.cells.some((cell) => cell.paneId === id));
-  if (!owner(paneId) || !owner(anchorPaneId)) return layout;
-  const lone =
-    owner(paneId)!.cells.length > 1 ? expelPane(layout, paneId, "right", rowGap) : layout;
+  const movingCol = findColumn(layout.columns, paneId);
+  if (!movingCol || !findColumn(layout.columns, anchorPaneId)) return layout;
+  const lone = movingCol.cells.length > 1 ? expelPane(layout, paneId, "right", rowGap) : layout;
   if (side !== "right")
     return placePaneInSplit(lone, paneId, { anchorPaneId, position: side }, rowGap);
-  const anchor = lone.columns.find((column) =>
-    column.cells.some((cell) => cell.paneId === anchorPaneId),
-  )!;
-  const moving = lone.columns.find((column) =>
-    column.cells.some((cell) => cell.paneId === paneId),
-  )!;
+  const anchor = findColumn(lone.columns, anchorPaneId)!;
+  const moving = findColumn(lone.columns, paneId)!;
   const before = moving.planeIndex === anchor.planeIndex && slot(moving) < slot(anchor);
   return placePane(lone, paneId, {
     plane: anchor.planeIndex,
@@ -733,42 +628,37 @@ export function fitRows(
   if (!uniform) {
     for (const { planeIndex, cells } of layout.columns) {
       const heights = cells.length === 1 ? lone : split;
-      const height = columnHeight(cells, rowGap) ?? rowHeight;
-      heights.set(planeIndex, Math.max(heights.get(planeIndex) ?? 0, height));
+      heights.set(planeIndex, Math.max(heights.get(planeIndex) ?? 0, columnHeight(cells, rowGap) ?? rowHeight));
     }
   }
   let changed = false;
-  const columns = layout.columns.map((column) => {
+  const columns = layout.columns.map((c) => {
     const height = uniform
       ? rowHeight
-      : Math.min(maxRowHeight, lone.get(column.planeIndex) ?? split.get(column.planeIndex)!);
-    if (
-      column.cells.length === 1 &&
-      column.cells[0]!.heightPx === (height === rowHeight ? undefined : height)
-    )
-      return column;
+      : Math.min(maxRowHeight, lone.get(c.planeIndex) ?? split.get(c.planeIndex)!);
+    if (c.cells.length === 1 && c.cells[0]!.heightPx === (height === rowHeight ? undefined : height))
+      return c;
     const cells =
-      column.cells.length === 1
-        ? fillHeight(column.cells, height === rowHeight ? undefined : height, rowGap)
-        : splitHeights(column.cells, height, rowGap);
-    if (column.cells.every((cell, index) => cell.heightPx === cells[index]!.heightPx))
-      return column;
+      c.cells.length === 1
+        ? fillHeight(c.cells, height === rowHeight ? undefined : height, rowGap)
+        : splitHeights(c.cells, height, rowGap);
+    if (c.cells.every((cell, i) => cell.heightPx === cells[i]!.heightPx)) return c;
     changed = true;
-    return { ...column, cells };
+    return { ...c, cells };
   });
   return changed ? { ...layout, columns } : layout;
 }
 
 function splitHeights(cells: readonly Cell[], height: number, rowGap: number): Cell[] {
   const available = Math.max(0, height - rowGap * (cells.length - 1));
-  const fixed = cells.reduce((sum, cell) => sum + (cell.heightPx ?? 0), 0);
-  const open = cells.filter((cell) => cell.heightPx === undefined);
-  const weights = open.reduce((sum, cell) => sum + (cell.weight ?? 1), 0);
+  const fixed = cells.reduce((sum, c) => sum + (c.heightPx ?? 0), 0);
+  const open = cells.filter((c) => c.heightPx === undefined);
+  const weights = open.reduce((sum, c) => sum + (c.weight ?? 1), 0);
   const remainder = available - fixed;
   const share = open.length === 0 ? 0 : remainder > 0 ? remainder : available / cells.length;
-  const wanted = cells.map((cell) => cell.heightPx ?? (share * (cell.weight ?? 1)) / weights);
-  const total = wanted.reduce((sum, value) => sum + value, 0);
-  const heights = wanted.map((value) => Math.floor(total > 0 ? (value * available) / total : 0));
-  heights[heights.length - 1]! += available - heights.reduce((sum, value) => sum + value, 0);
-  return cells.map((cell, index) => ({ ...cell, heightPx: heights[index]! }));
+  const heights = distributeHeights(
+    cells.map((c) => c.heightPx ?? (share * (c.weight ?? 1)) / weights),
+    available,
+  );
+  return cells.map((cell, i) => ({ ...cell, heightPx: heights[i]! }));
 }
