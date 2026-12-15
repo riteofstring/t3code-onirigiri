@@ -7,6 +7,7 @@
   background: var(--spatial-stage);
   --spatial-compact-toolbar-height: 52px;
   --spatial-stage: color-mix(in oklch, var(--background) 94%, var(--foreground));
+  --spatial-group-rail: color-mix(in oklch, var(--background) 97%, var(--foreground));
   --spatial-navigation-bar: var(--card);
   --spatial-cell: color-mix(in oklch, var(--color-neutral-950) 93.5%, var(--foreground));
   --spatial-cell-hover: color-mix(in oklch, var(--color-neutral-950) 89.5%, var(--foreground));
@@ -171,6 +172,7 @@
 .dark .spatial-workspace {
   --alert-fill: 24%;
   --spatial-stage: color-mix(in oklch, var(--color-neutral-950) 95.75%, var(--foreground));
+  --spatial-group-rail: color-mix(in oklch, var(--background) 97%, var(--foreground));
   --spatial-navigation-bar: color-mix(in oklch, var(--color-neutral-950) 98%, var(--foreground));
 }
 
@@ -367,14 +369,16 @@
     }
     &[data-narrow="false"] {
       width: 116px;
-      background: var(--spatial-stage);
+      background: var(--spatial-group-rail);
+      border-right: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
       .spatial-group-label { right: 6px; > span { max-width: 100%; } }
     }
   }
   &[data-narrow="true"] {
     bottom: auto;
     height: 50px;
-    background: var(--spatial-stage);
+    background: var(--spatial-group-rail);
+    border-bottom: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
     .spatial-group-label {
       left: 50%;
       transform: translate(-50%, -50%);
@@ -416,7 +420,7 @@
     overflow-wrap: anywhere;
     text-wrap: balance;
     padding: 3px 6px;
-    background: var(--spatial-stage);
+    background: var(--spatial-group-rail);
     border-radius: 4px;
   }
 }
