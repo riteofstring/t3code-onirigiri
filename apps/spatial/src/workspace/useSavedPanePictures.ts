@@ -529,7 +529,12 @@ export function useSavedPanePictures(
           : "dom";
       }
       if (phase === "overview" || phase === "overview-motion") {
-        if (isPresented?.(id) && !ready(displayedPictureFor(id))) return "dom";
+        if (
+          pictureMount(id) !== "background" &&
+          isPresented?.(id) &&
+          !ready(displayedPictureFor(id))
+        )
+          return "dom";
       } else if (phase === "motion" || phase === "resize") {
         const holds = holdsLiveInMotion?.(id);
         if (holds || (phase === "resize" && visible && holds === undefined)) return "dom";

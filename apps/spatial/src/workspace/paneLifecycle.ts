@@ -257,13 +257,29 @@ export function createPaneLifecycleStore(
           .slice(0, NEIGHBOURS_LOADED)
           .find((id) => !mounted.has(id));
   const nearestOffscreen = () =>
-    [...panes.keys()]
-      .filter((id) => id !== focused && !visible.has(id) && !mounted.has(id))
-      .sort((a, b) => distance(a) - distance(b))
-      .slice(0, DATA_READY);
+    overview
+      ? [...panes.keys()]
+          .filter(
+            (id) =>
+              !mounted.has(id) &&
+              !hasPicture(id) &&
+              canPicture(id, visited.has(id)) &&
+              (retryAt.get(id) ?? 0) <= performance.now(),
+          )
+          .sort(
+            (a, b) =>
+              (focusedAt.get(b) ?? 0) - (focusedAt.get(a) ?? 0) ||
+              Number(visible.has(b)) - Number(visible.has(a)) ||
+              distance(a) - distance(b),
+          )
+          .slice(0, DATA_READY)
+      : [...panes.keys()]
+          .filter((id) => id !== focused && !visible.has(id) && !mounted.has(id))
+          .sort((a, b) => distance(a) - distance(b))
+          .slice(0, DATA_READY);
   const keepDataReady = () => {
-    if (overview) return;
     const near = nearestOffscreen();
+    if (overview && near.length === 0) return;
     for (const id of dataReady)
       if (!near.includes(id)) {
         dataReady.delete(id);
@@ -357,7 +373,7 @@ export function createPaneLifecycleStore(
         if (!deadline.didTimeout && deadline.timeRemaining() >= PICTURE_IDLE_BUDGET_MS) {
           if (deferred.delete(staged)) notify(staged);
         }
-        timer = setTimeout(schedule, 100);
+        timer = setTimeout(schedule, 16);
       });
       return;
     }
@@ -369,7 +385,7 @@ export function createPaneLifecycleStore(
         release(false);
       else if (performance.now() - capturing.since >= PICTURE_TIMEOUT_MS) release(false);
       else {
-        timer = setTimeout(schedule, 100);
+        timer = setTimeout(schedule, 16);
         return;
       }
     }
@@ -393,7 +409,7 @@ export function createPaneLifecycleStore(
       idle = null;
       if (moving || pointers.size > 0 || performance.now() - quietSince < PICTURE_REST_MS) return;
       if (deadline.didTimeout || deadline.timeRemaining() < PICTURE_IDLE_BUDGET_MS) {
-        timer = setTimeout(schedule, 100);
+        timer = setTimeout(schedule, 16);
         return;
       }
       const keep = retained();
@@ -414,7 +430,7 @@ export function createPaneLifecycleStore(
       capturing = { paneId, since };
       retryAt.set(paneId, since + PICTURE_RETRY_MS);
       mount(paneId);
-      timer = setTimeout(schedule, 100);
+      timer = setTimeout(schedule, 16);
     });
   };
   const noteInput = (event: Event) => {
@@ -460,7 +476,8 @@ export function createPaneLifecycleStore(
     holdsLiveInMotion: (paneId: string) => motionHolds.get(paneId),
     focusedAt: (paneId: string) => focusedAt.get(paneId) ?? 0,
     timelineDeferred: (paneId: string) => deferred.has(paneId),
-    keepsDataReady: (paneId: string) => dataReady.has(paneId),
+    keepsDataReady: (paneId: string) =>
+      dataReady.has(paneId) || (!overview && visible.has(paneId) && !mounted.has(paneId)),
     subscribeDataReady: (paneId: string, listener: () => void) => {
       let entries = dataListeners.get(paneId);
       if (!entries) dataListeners.set(paneId, (entries = new Set()));
@@ -509,6 +526,7 @@ export function createPaneLifecycleStore(
     },
     contentMounted: (paneId: string) => {
       loaded.add(paneId);
+      if (deferred.has(paneId) && !moving && pointers.size === 0) schedule();
     },
     pictureMount: (paneId: string): PictureMount =>
       !mounted.has(paneId) ? null : capturing?.paneId === paneId ? "background" : "ordinary",
@@ -682,11 +700,13 @@ export function createPaneLifecycleStore(
       for (const listener of motionListeners) listener();
     },
     setVisible: (paneId: string, isVisible: boolean) => {
-      if (isVisible !== visible.has(paneId)) seenAt.set(paneId, performance.now());
+      const changed = isVisible !== visible.has(paneId);
+      if (changed) seenAt.set(paneId, performance.now());
       if (isVisible) {
         visible.add(paneId);
         visited.add(paneId);
       } else visible.delete(paneId);
+      if (changed && !overview && !mounted.has(paneId)) notifyData(paneId);
       schedule();
     },
     dispose: () => {

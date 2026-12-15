@@ -4,11 +4,13 @@ type PictureUrl = {
   decoder?: HTMLImageElement;
 };
 
+const MAX_CONCURRENT_DECODES = 4;
+
 export function createPanePictureUrls() {
   const entries = new Map<Blob, PictureUrl>();
   const queue = new Set<Blob>();
   let idle: number | null = null;
-  let decoding = false;
+  let decoding = 0;
 
   const revoke = (entry: PictureUrl) => {
     if (entry.url !== null) URL.revokeObjectURL(entry.url);
@@ -41,16 +43,18 @@ export function createPanePictureUrls() {
   };
 
   const schedule = () => {
-    if (idle !== null || decoding || queue.size === 0) return;
+    if (idle !== null || decoding >= MAX_CONCURRENT_DECODES || queue.size === 0) return;
     idle = requestIdleCallback(() => {
       idle = null;
-      const image = queue.values().next().value;
-      if (!image) return;
-      decoding = true;
-      void decode(image, entryFor(image)).finally(() => {
-        decoding = false;
-        schedule();
-      });
+      while (decoding < MAX_CONCURRENT_DECODES && queue.size > 0) {
+        const image = queue.values().next().value;
+        if (!image) break;
+        decoding += 1;
+        void decode(image, entryFor(image)).finally(() => {
+          decoding -= 1;
+          schedule();
+        });
+      }
     });
   };
 

@@ -164,6 +164,8 @@ function usePaneContent(
         } else if (focused || visible) {
           if (focused || !snapshots?.hasFreshPicture(paneId)) show();
           else dwell = setTimeout(show, NEIGHBOUR_MOUNT_DELAY_MS);
+        } else if (lifecycle?.pictureMount(paneId) === "background") {
+          show();
         } else
           idle = requestIdleCallback((deadline) => {
             idle = null;
@@ -263,14 +265,24 @@ function usePaneContent(
     `${revision}|${presented && !prepared}|${visualRevision}`,
   );
 
+  const focusedRef = useRef(focused);
+  // oxlint-disable-next-line react/refs -- Settling reads whether the pane is focused without resetting settled on focus changes.
+  focusedRef.current = focused;
   useEffect(() => {
     if (!renderContent || !synced || !contentReady) return;
+    if (focusedRef.current || lifecycle?.pictureMount(paneId) === "background") {
+      const frame = requestAnimationFrame(() => setSettled(true));
+      return () => {
+        cancelAnimationFrame(frame);
+        setSettled(false);
+      };
+    }
     const idle = requestIdleCallback(() => setSettled(true));
     return () => {
       cancelIdleCallback(idle);
       setSettled(false);
     };
-  }, [contentReady, renderContent, synced]);
+  }, [contentReady, lifecycle, paneId, renderContent, synced]);
 
   return {
     mounted: renderContent,

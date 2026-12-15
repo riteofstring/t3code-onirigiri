@@ -37,24 +37,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("warms pictures serially and only offers a URL after decoding succeeds", async () => {
-  const first = new Blob(["first"]);
-  const second = new Blob(["second"]);
-  urls.retain(new Set([first, second]));
+it("warms pictures with bounded concurrency and only offers a URL after decoding succeeds", async () => {
+  const blobs = [1, 2, 3, 4, 5].map((n) => new Blob([`pic-${n}`]));
+  urls.retain(new Set(blobs));
   await vi.advanceTimersByTimeAsync(1);
-  expect(pending).toHaveLength(1);
-  expect(urls.preparedUrl(first)).toBeNull();
+  expect(pending).toHaveLength(4);
+  expect(urls.preparedUrl(blobs[0]!)).toBeNull();
   pending[0]!.resolve();
   await vi.advanceTimersByTimeAsync(1);
-  expect(urls.preparedUrl(first)).toBe("blob:1");
-  expect(pending).toHaveLength(2);
-  expect(urls.preparedUrl(second)).toBeNull();
-  pending[1]!.resolve();
+  expect(urls.preparedUrl(blobs[0]!)).toBe("blob:1");
+  expect(pending).toHaveLength(5);
+  expect(urls.preparedUrl(blobs[4]!)).toBeNull();
+  for (let i = 1; i < 5; i++) pending[i]!.resolve();
   await vi.advanceTimersByTimeAsync(1);
-  expect(urls.preparedUrl(second)).toBe("blob:2");
-  urls.retain(new Set([first, second]));
+  expect(urls.preparedUrl(blobs[4]!)).toBe("blob:5");
+  urls.retain(new Set(blobs));
   await vi.advanceTimersByTimeAsync(10);
-  expect(pending).toHaveLength(2);
+  expect(pending).toHaveLength(5);
 });
 
 it("forgets a removed picture even if its decode completes late", async () => {

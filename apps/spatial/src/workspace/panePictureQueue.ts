@@ -175,7 +175,10 @@ export function createSnapshotQueue() {
         const resumeAt = Math.max(lastInput + FIRST_PICTURE_INPUT_QUIET_MS, restedAt());
         if (
           continuation.background &&
-          [...pending].some((candidate) => !candidate[1].background && due(candidate) <= resumeAt)
+          [...pending].some(
+            (candidate) =>
+              !candidate[1].background && !shown(candidate[1].element) && due(candidate) <= resumeAt,
+          )
         ) {
           const yielding = continuation;
           continuation = null;
@@ -288,8 +291,7 @@ export function createSnapshotQueue() {
     if (mountOf(paneId) === null) return;
     pending.set(paneId, {
       element,
-      after:
-        performance.now() + (mountOf(paneId) === "background" ? FIRST_PICTURE_INPUT_QUIET_MS : 0),
+      after: performance.now(),
       retryAfter: SNAPSHOT_RETRY_MS,
       background: mountOf(paneId) === "background",
     });

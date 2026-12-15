@@ -21,6 +21,7 @@ export function pictureRecordKey(paneId: string, geometryRevision: string): stri
 }
 
 let database: Promise<IDBDatabase> | null = null;
+let storedIndex: Map<string, { savedAt: number; size: number }> | null = null;
 
 function openDatabase(): Promise<IDBDatabase> {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -67,6 +68,11 @@ export async function loadPanePictures(): Promise<Map<string, SavedPanePicture>>
   const request = transaction.objectStore(STORE).getAll();
   await completed(transaction);
   const pictures = request.result as SavedPanePicture[];
+  const nextIndex = new Map<string, { savedAt: number; size: number }>();
+  for (const picture of pictures) {
+    nextIndex.set(picture.recordKey, { savedAt: picture.savedAt, size: picture.image.size });
+  }
+  storedIndex = nextIndex;
   return new Map(
     pictures
       .filter(
@@ -90,17 +96,36 @@ export async function savePanePicture(
   const transaction = db.transaction(STORE, "readwrite");
   const store = transaction.objectStore(STORE);
   store.put(picture);
-  let count = 0;
-  let bytes = 0;
-  const cursor = store.index(BY_SAVED_AT).openCursor(null, "prev");
-  cursor.addEventListener("success", () => {
-    const current = cursor.result;
-    if (!current) return;
-    const saved = current.value as SavedPanePicture;
-    count += 1;
-    bytes += saved.image.size;
-    if (count > MAX_SAVED || bytes > MAX_SAVED_BYTES) current.delete();
-    current.continue();
-  });
+  if (storedIndex) {
+    storedIndex.set(picture.recordKey, { savedAt: picture.savedAt, size: picture.image.size });
+    let totalBytes = 0;
+    for (const entry of storedIndex.values()) totalBytes += entry.size;
+    if (storedIndex.size > MAX_SAVED || totalBytes > MAX_SAVED_BYTES) {
+      const ordered = [...storedIndex.entries()].sort(([, a], [, b]) => b.savedAt - a.savedAt);
+      let count = 0;
+      let bytes = 0;
+      for (const [key, entry] of ordered) {
+        count += 1;
+        bytes += entry.size;
+        if (count > MAX_SAVED || bytes > MAX_SAVED_BYTES) {
+          store.delete(key);
+          storedIndex.delete(key);
+        }
+      }
+    }
+  } else {
+    let count = 0;
+    let bytes = 0;
+    const cursor = store.index(BY_SAVED_AT).openCursor(null, "prev");
+    cursor.addEventListener("success", () => {
+      const current = cursor.result;
+      if (!current) return;
+      const saved = current.value as SavedPanePicture;
+      count += 1;
+      bytes += saved.image.size;
+      if (count > MAX_SAVED || bytes > MAX_SAVED_BYTES) current.delete();
+      current.continue();
+    });
+  }
   await completed(transaction);
 }
