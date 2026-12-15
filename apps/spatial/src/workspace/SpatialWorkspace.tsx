@@ -406,12 +406,20 @@ function SpatialWorkspaceView({
       navigate: (direction) => {
         const workspace = workspaceRef.current;
         if (!workspace) return;
-        const typingIn = document.activeElement?.closest<HTMLElement>(
+        const activeElement = document.activeElement;
+        const typingIn = activeElement?.closest<HTMLElement>(
           '[data-onirigiri-slot="pane"]',
         )?.dataset.onirigiriPaneId;
         if (typingIn && typingIn !== workspace.getSnapshot().focusedPaneId)
           workspace.focusPane(typingIn);
         workspace.focus(direction);
+        if (
+          activeElement instanceof HTMLElement &&
+          typingIn &&
+          workspace.getSnapshot().focusedPaneId !== typingIn
+        ) {
+          activeElement.blur();
+        }
       },
     });
   }, [active]);
