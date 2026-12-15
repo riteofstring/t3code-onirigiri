@@ -1,3 +1,4 @@
+import "@t3tools/web/src/i18n/initializeI18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { startAppServices } from "@t3tools/web/src/appInit";
