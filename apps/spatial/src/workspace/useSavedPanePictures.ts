@@ -291,17 +291,16 @@ export function useSavedPanePictures(
     const observer = new ResizeObserver(([entry]) => {
       if (observedStageRef.current !== stage) return;
       const size = entry?.contentRect;
-      if (!size || size.width <= 0 || size.height <= 0) return;
-      const viewport = {
-        width: Math.round(size.width),
-        height: Math.round(size.height),
-      };
+      const width = Math.round(engine.clientWidth || size?.width || 0);
+      const height = Math.round(stage.clientHeight || size?.height || 0);
+      if (width <= 0 || height <= 0) return;
+      const viewport = { width, height };
       setStageViewport((previous) =>
         previous.width === viewport.width && previous.height === viewport.height
           ? previous
           : { ...previous, ...viewport },
       );
-      const next = `${Math.round(size.width)}x${Math.round(size.height)}`;
+      const next = `${width}x${height}`;
       if (stageSizeRef.current === next) return;
       stageSizeRef.current = next;
       setGeometryVersion((version) => version + 1);
