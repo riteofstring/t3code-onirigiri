@@ -1,10 +1,9 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@t3tools/web/src/components/ui/button";
 import { Input } from "@t3tools/web/src/components/ui/input";
 import { Option, WorkspaceOptions } from "./WorkspaceOptions";
 import { isGroupGrid } from "./workspaceLayout";
 import { Toggle, ToggleGroup } from "@t3tools/web/src/components/ui/toggle-group";
-
 import {
   AUTO_CENTER_WIDTH,
   defaultFlyout,
@@ -27,6 +26,53 @@ export interface WorkspaceSettings extends ReturnType<typeof useLayoutModePrefer
   maxRowHeight: number | null;
   maxColumnWidth: number | null;
   onPreferencesChange: (change: Partial<WorkspacePreferences>) => void;
+}
+
+interface ToggleOption {
+  value: string;
+  label: ReactNode;
+  ariaLabel?: string;
+  ariaDescription?: string;
+  choice?: string;
+}
+
+function ToggleRow({
+  label,
+  ariaLabel = label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  ariaLabel?: string;
+  value: string;
+  options: readonly ToggleOption[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="spatial-settings-row">
+      <span>{label}</span>
+      <ToggleGroup
+        aria-label={ariaLabel}
+        value={[value]}
+        onValueChange={([next]) => {
+          if (next) onChange(next);
+        }}
+      >
+        {options.map((opt) => (
+          <Toggle
+            key={opt.value}
+            value={opt.value}
+            data-layout-choice={opt.choice}
+            aria-label={opt.ariaLabel}
+            aria-description={opt.ariaDescription}
+          >
+            {opt.label}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
 }
 
 function LayoutChoices({
@@ -82,24 +128,18 @@ function LayoutChoices({
           </Toggle>
         </ToggleGroup>
       </div>
-      <div className="spatial-settings-row">
-        <span>Organize by</span>
-        <ToggleGroup
-          aria-label="Organize by"
-          value={[grouped ? "groups" : "freeform"]}
-          onValueChange={([value]) => {
-            if (value === "groups") onGridModeChange(groupMode);
-            if (value === "freeform") onGridModeChange(value);
-          }}
-        >
-          <Toggle value="freeform" data-layout-choice="freeform">
-            Freeform
-          </Toggle>
-          <Toggle value="groups" data-layout-choice="groups" aria-label="Sidebar groups">
-            Groups
-          </Toggle>
-        </ToggleGroup>
-      </div>
+      <ToggleRow
+        label="Organize by"
+        value={grouped ? "groups" : "freeform"}
+        onChange={(value) => {
+          if (value === "groups") onGridModeChange(groupMode);
+          if (value === "freeform") onGridModeChange(value);
+        }}
+        options={[
+          { value: "freeform", label: "Freeform", choice: "freeform" },
+          { value: "groups", label: "Groups", choice: "groups", ariaLabel: "Sidebar groups" },
+        ]}
+      />
       <small role="status">
         {grouped
           ? strip
@@ -111,43 +151,42 @@ function LayoutChoices({
       </small>
       <small>Freeform and Groups each remember their layout.</small>
       {grouped && !strip && (
-        <div className="spatial-settings-row">
-          <span>Direction</span>
-          <ToggleGroup
-            aria-label="Group direction"
-            value={[gridMode]}
-            onValueChange={([value]) => {
-              if (value === "group-rows" || value === "group-columns") onGridModeChange(value);
-            }}
-          >
-            <Toggle value="group-rows" data-layout-choice="group-rows">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              >
-                <rect x="1.5" y="2" width="13" height="4.5" rx="1" />
-                <rect x="1.5" y="9.5" width="13" height="4.5" rx="1" />
-              </svg>
-              Rows
-            </Toggle>
-            <Toggle value="group-columns" data-layout-choice="group-columns">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              >
-                <rect x="2" y="1.5" width="4.5" height="13" rx="1" />
-                <rect x="9.5" y="1.5" width="4.5" height="13" rx="1" />
-              </svg>
-              Columns
-            </Toggle>
-          </ToggleGroup>
-        </div>
+        <ToggleRow
+          label="Direction"
+          ariaLabel="Group direction"
+          value={gridMode}
+          onChange={(value) => {
+            if (value === "group-rows" || value === "group-columns") onGridModeChange(value);
+          }}
+          options={[
+            {
+              value: "group-rows",
+              choice: "group-rows",
+              label: (
+                <>
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+                    <rect x="1.5" y="2" width="13" height="4.5" rx="1" />
+                    <rect x="1.5" y="9.5" width="13" height="4.5" rx="1" />
+                  </svg>
+                  Rows
+                </>
+              ),
+            },
+            {
+              value: "group-columns",
+              choice: "group-columns",
+              label: (
+                <>
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+                    <rect x="2" y="1.5" width="4.5" height="13" rx="1" />
+                    <rect x="9.5" y="1.5" width="4.5" height="13" rx="1" />
+                  </svg>
+                  Columns
+                </>
+              ),
+            },
+          ]}
+        />
       )}
     </>
   );
@@ -157,41 +196,40 @@ function FocusCamera({
   alignment,
   fitting,
 }: Pick<WorkspaceSettings, "alignment"> & { fitting: boolean }) {
-  const { focusCamera, focusPlacement, changeCamera, changePlacement } = alignment;
+  const { focusCamera, focusPlacement, changeCamera, changePlacement, automatic, focusAnchor, changeMode } =
+    alignment;
   const nearest = focusPlacement === "nearest";
+  const position = focusAnchor === "start" ? "Left" : "Center";
   return (
     <>
-      <div className="spatial-settings-row">
-        <span>Move camera</span>
-        <ToggleGroup
-          aria-label="Move camera"
-          value={[focusCamera]}
-          onValueChange={([value]) => {
-            if (value === "always" || value === "if-needed") changeCamera(value);
-          }}
-        >
-          <Toggle value="always">Always</Toggle>
-          <Toggle value="if-needed">If needed</Toggle>
-        </ToggleGroup>
-      </div>
+      <ToggleRow
+        label="Move camera"
+        value={focusCamera}
+        onChange={(v) => {
+          if (v === "always" || v === "if-needed") changeCamera(v);
+        }}
+        options={[
+          { value: "always", label: "Always" },
+          { value: "if-needed", label: "If needed" },
+        ]}
+      />
       <small>
         {focusCamera === "always"
           ? "Follow focus whenever you select another pane."
           : "Move only when a pane is clipped or off screen."}
       </small>
-      <div className="spatial-settings-row">
-        <span>Position</span>
-        <ToggleGroup
-          aria-label="Focus position"
-          value={[focusPlacement]}
-          onValueChange={([value]) => {
-            if (value === "nearest" || value === "anchor") changePlacement(value);
-          }}
-        >
-          <Toggle value="anchor">Aligned</Toggle>
-          <Toggle value="nearest">Nearest edge</Toggle>
-        </ToggleGroup>
-      </div>
+      <ToggleRow
+        label="Position"
+        ariaLabel="Focus position"
+        value={focusPlacement}
+        onChange={(v) => {
+          if (v === "nearest" || v === "anchor") changePlacement(v);
+        }}
+        options={[
+          { value: "anchor", label: "Aligned" },
+          { value: "nearest", label: "Nearest edge" },
+        ]}
+      />
       <small>
         {!nearest
           ? fitting
@@ -201,71 +239,34 @@ function FocusCamera({
             ? "Snap even fully visible panes to the nearest edge as focus moves."
             : "Move just far enough to reveal the focused pane."}
       </small>
-      {!nearest && !fitting && <PaneAlignment alignment={alignment} />}
+      {!nearest && !fitting && (
+        <div className="spatial-settings-row spatial-alignment">
+          <span>Alignment</span>
+          <small>
+            {automatic && <span className="spatial-alignment-result">Currently {position}. </span>}
+            Auto centers in workspaces {AUTO_CENTER_WIDTH} px or wider.
+          </small>
+          <ToggleGroup
+            aria-label="Pane alignment"
+            aria-description={`Auto aligns left below ${AUTO_CENTER_WIDTH} pixels of workspace width and centers on wider workspaces.`}
+            value={[automatic ? "auto" : focusAnchor]}
+            onValueChange={([value]) => {
+              if (value === "auto" || value === "start" || value === "center") changeMode(value);
+            }}
+          >
+            <Toggle
+              value="auto"
+              aria-label="Auto alignment"
+              aria-description={automatic ? `Currently ${position}` : undefined}
+            >
+              Auto
+            </Toggle>
+            <Toggle value="start">Left</Toggle>
+            <Toggle value="center">Center</Toggle>
+          </ToggleGroup>
+        </div>
+      )}
     </>
-  );
-}
-
-function PaneAlignment({ alignment }: Pick<WorkspaceSettings, "alignment">) {
-  const { automatic, focusAnchor, changeMode } = alignment;
-  const position = focusAnchor === "start" ? "Left" : "Center";
-  return (
-    <div className="spatial-settings-row spatial-alignment">
-      <span>Alignment</span>
-      <small>
-        {automatic && <span className="spatial-alignment-result">Currently {position}. </span>}Auto
-        centers in workspaces {AUTO_CENTER_WIDTH} px or wider.
-      </small>
-      <ToggleGroup
-        aria-label="Pane alignment"
-        aria-description={`Auto aligns left below ${AUTO_CENTER_WIDTH} pixels of workspace width and centers on wider workspaces.`}
-        value={[automatic ? "auto" : focusAnchor]}
-        onValueChange={([value]) => {
-          if (value === "auto" || value === "start" || value === "center") changeMode(value);
-        }}
-      >
-        <Toggle
-          value="auto"
-          aria-label="Auto alignment"
-          aria-description={automatic ? `Currently ${position}` : undefined}
-        >
-          Auto
-        </Toggle>
-        <Toggle value="start">Left</Toggle>
-        <Toggle value="center">Center</Toggle>
-      </ToggleGroup>
-    </div>
-  );
-}
-
-function Choice({
-  label,
-  choices,
-  second,
-  onChange,
-}: {
-  label: string;
-  choices: readonly [string, string];
-  second: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  return (
-    <div className="spatial-settings-row">
-      <span>{label}</span>
-      <ToggleGroup
-        aria-label={label}
-        value={[second ? choices[1] : choices[0]]}
-        onValueChange={([value]) => {
-          if (value) onChange(value === choices[1]);
-        }}
-      >
-        {choices.map((choice) => (
-          <Toggle key={choice} value={choice}>
-            {choice}
-          </Toggle>
-        ))}
-      </ToggleGroup>
-    </div>
   );
 }
 
@@ -320,9 +321,16 @@ export function WorkspaceSettingsPane({
   useLayoutEffect(() => {
     if (editingFlyout) editRef.current?.closest("section")?.scrollIntoView?.({ block: "nearest" });
   }, [editingFlyout]);
+
   const height = focusedRowHeight ?? preferences.rowHeight;
   const capped =
     !strip && preferences.maxRowHeight > 0 && maxRowHeight === preferences.maxRowHeight;
+  const rowMax = maxRowHeight ?? MIN_ROW_HEIGHT;
+  const rowMin = Math.min(MIN_ROW_HEIGHT, rowMax);
+  const rowValue = Math.max(rowMin, Math.min(rowMax, height === "viewport" ? rowMax : height));
+  const colMax = Math.max(MIN_COLUMN_WIDTH, maxColumnWidth ?? MIN_COLUMN_WIDTH);
+  const colValue = Math.max(MIN_COLUMN_WIDTH, Math.min(colMax, preferences.columnWidth));
+
   return (
     <aside
       id={id}
@@ -349,34 +357,14 @@ export function WorkspaceSettingsPane({
           aria-pressed={showHints}
           onClick={() => setShowHints(!showHints)}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          >
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
             <circle cx="8" cy="8" r="6.25" />
             <path d="M8 7.5v3.5M8 5h.01" />
           </svg>
           Hints
         </Button>
-        <Button
-          ref={closeRef}
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label="Close"
-          onClick={onClose}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
+        <Button ref={closeRef} size="icon-sm" variant="ghost-muted" aria-label="Close" onClick={onClose}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
             <path d="m3.5 3.5 9 9m0-9-9 9" />
           </svg>
         </Button>
@@ -398,9 +386,7 @@ export function WorkspaceSettingsPane({
               <h3>Pane size</h3>
               <ToggleGroup
                 aria-label="Pane size mode"
-                value={[
-                  preferences.maximizeAll ? "full" : preferences.fitWindow ? "fit" : "manual",
-                ]}
+                value={[preferences.maximizeAll ? "full" : preferences.fitWindow ? "fit" : "manual"]}
                 onValueChange={([value]) => {
                   if (value === "full") update({ maximizeAll: true });
                   else if (value) update({ fitWindow: value === "fit", maximizeAll: false });
@@ -416,26 +402,19 @@ export function WorkspaceSettingsPane({
             {!preferences.maximizeAll && preferences.fitWindow && (
               <>
                 {(["fitAcross", "fitDown"] as const).map((key) => {
-                  const label = key === "fitAcross" ? "Panes across" : "Rows down";
                   if (strip && key === "fitDown") return null;
+                  const label = key === "fitAcross" ? "Panes across" : "Rows down";
                   return (
-                    <div className="spatial-settings-row" key={key}>
-                      <span>{label}</span>
-                      <ToggleGroup
-                        aria-label={label}
-                        value={[String(preferences[key])]}
-                        onValueChange={([value]) => {
-                          const count = fitCounts.find((n) => String(n) === value);
-                          if (count) update({ [key]: count, maximizeAll: false });
-                        }}
-                      >
-                        {fitCounts.map((n) => (
-                          <Toggle key={n} value={String(n)}>
-                            {n}
-                          </Toggle>
-                        ))}
-                      </ToggleGroup>
-                    </div>
+                    <ToggleRow
+                      key={key}
+                      label={label}
+                      value={String(preferences[key])}
+                      onChange={(value) => {
+                        const count = fitCounts.find((n) => String(n) === value);
+                        if (count) update({ [key]: count, maximizeAll: false });
+                      }}
+                      options={fitCounts.map((n) => ({ value: String(n), label: n }))}
+                    />
                   );
                 })}
                 <small>
@@ -449,11 +428,19 @@ export function WorkspaceSettingsPane({
           {!preferences.maximizeAll && !preferences.fitWindow && (
             <>
               <div className="spatial-settings-row">
-                <RowHeightControl
-                  height={height}
-                  maximum={maxRowHeight}
-                  capped={capped}
-                  onChange={(rowHeight) => update({ rowHeight, maximizeAll: false })}
+                <SizeSlider
+                  label="Row height"
+                  title="Shows the focused row. Changing it sets every row. Double-click to reset."
+                  ariaLabel="Row height in pixels"
+                  ariaDescription="Applies to all rows and leaves full screen panes. The maximum follows the view height."
+                  ariaValueText={rowValue === rowMax && !capped ? "Full view height" : `${rowValue} pixels`}
+                  displayValue={rowValue === rowMax && !capped ? "Fit height" : `${rowValue} px`}
+                  min={rowMin}
+                  max={rowMax}
+                  value={rowValue}
+                  disabled={maxRowHeight === null || rowMin === rowMax}
+                  onChange={(next) => update({ rowHeight: next === rowMax ? "viewport" : next, maximizeAll: false })}
+                  onReset={() => update({ rowHeight: "viewport", maximizeAll: false })}
                 />
                 {strip ? (
                   <small className="text-right">No height limit</small>
@@ -467,10 +454,19 @@ export function WorkspaceSettingsPane({
                 )}
               </div>
               <div className="spatial-settings-row">
-                <ColumnWidthControl
-                  width={preferences.columnWidth}
-                  maximum={maxColumnWidth}
+                <SizeSlider
+                  label="Column width"
+                  title="Sets the width of every column. Double-click to reset."
+                  ariaLabel="Column width in pixels"
+                  ariaDescription="Applies to all columns and leaves full screen panes. The maximum is half the view width."
+                  ariaValueText={`${colValue} pixels`}
+                  displayValue={`${colValue} px`}
+                  min={MIN_COLUMN_WIDTH}
+                  max={colMax}
+                  value={colValue}
+                  disabled={maxColumnWidth === null || colMax === MIN_COLUMN_WIDTH}
                   onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
+                  onReset={() => update({ columnWidth: DEFAULT_COLUMN_WIDTH, maximizeAll: false })}
                 />
                 <MaxSizeControl
                   ariaLabel="Maximum column width in pixels"
@@ -495,23 +491,16 @@ export function WorkspaceSettingsPane({
         )}
         <section className="spatial-settings-layout">
           <h3>Overview</h3>
-          <div className="spatial-settings-row">
-            <span>Zoom</span>
-            <ToggleGroup
-              aria-label="Overview zoom"
-              value={[preferences.overviewZoom]}
-              onValueChange={([value]) => {
-                const choice = overviewZoomChoices.find((item) => item.value === value);
-                if (choice) update({ overviewZoom: choice.value });
-              }}
-            >
-              {overviewZoomChoices.map((choice) => (
-                <Toggle key={choice.value} value={choice.value}>
-                  {choice.label}
-                </Toggle>
-              ))}
-            </ToggleGroup>
-          </div>
+          <ToggleRow
+            label="Zoom"
+            ariaLabel="Overview zoom"
+            value={preferences.overviewZoom}
+            onChange={(value) => {
+              const choice = overviewZoomChoices.find((item) => item.value === value);
+              if (choice) update({ overviewZoom: choice.value });
+            }}
+            options={overviewZoomChoices.map((c) => ({ value: c.value, label: c.label }))}
+          />
           <div className="spatial-options" data-hints={showHints}>
             <Option
               label="Chat statuses"
@@ -537,24 +526,24 @@ export function WorkspaceSettingsPane({
         </section>
         <section className="spatial-settings-layout">
           <h3>Options</h3>
-          <Choice
-            label="Maximize button"
-            choices={["All panes", "One pane"]}
-            second={preferences.maximizeOnePane}
-            onChange={(maximizeOnePane) => update({ maximizeOnePane })}
-          />
-          <Choice
-            label="Terminal"
-            choices={["Beside", "Below"]}
-            second={preferences.terminalBelow}
-            onChange={(terminalBelow) => update({ terminalBelow })}
-          />
-          <Choice
-            label="Keep loaded"
-            choices={["Nearby", "8 recent"]}
-            second={preferences.keepRecentChats}
-            onChange={(keepRecentChats) => update({ keepRecentChats })}
-          />
+          {(
+            [
+              ["Maximize button", "All panes", "One pane", "maximizeOnePane"],
+              ["Terminal", "Beside", "Below", "terminalBelow"],
+              ["Keep loaded", "Nearby", "8 recent", "keepRecentChats"],
+            ] as const
+          ).map(([label, first, second, key]) => (
+            <ToggleRow
+              key={key}
+              label={label}
+              value={preferences[key] ? second : first}
+              onChange={(v) => update({ [key]: v === second })}
+              options={[
+                { value: first, label: first },
+                { value: second, label: second },
+              ]}
+            />
+          ))}
           <WorkspaceOptions
             preferences={preferences}
             onPreferencesChange={update}
@@ -608,37 +597,37 @@ export function WorkspaceSettingsPane({
   );
 }
 
-function rowHeightRange(height: WorkspacePreferences["rowHeight"], maximum: number | null) {
-  const max = maximum ?? MIN_ROW_HEIGHT;
-  const min = Math.min(MIN_ROW_HEIGHT, max);
-  const value = Math.max(min, Math.min(max, height === "viewport" ? max : height));
-  return { min, max, value };
-}
-
-function clampColumnWidth(width: number, maximum: number | null) {
-  const max = Math.max(MIN_COLUMN_WIDTH, maximum ?? MIN_COLUMN_WIDTH);
-  return Math.max(MIN_COLUMN_WIDTH, Math.min(max, width));
-}
-
-function RowHeightControl({
-  height,
-  maximum,
-  capped,
+function SizeSlider({
+  label,
+  title,
+  ariaLabel,
+  ariaDescription,
+  ariaValueText,
+  displayValue,
+  min,
+  max,
+  value,
+  disabled,
   onChange,
+  onReset,
 }: {
-  height: WorkspacePreferences["rowHeight"];
-  maximum: number | null;
-  capped: boolean;
-  onChange: (height: WorkspacePreferences["rowHeight"]) => void;
+  label: string;
+  title: string;
+  ariaLabel: string;
+  ariaDescription: string;
+  ariaValueText: string;
+  displayValue: string;
+  min: number;
+  max: number;
+  value: number;
+  disabled: boolean;
+  onChange: (next: number) => void;
+  onReset: () => void;
 }) {
-  const { min, max, value } = rowHeightRange(height, maximum);
   const progress = max === min ? 0 : ((value - min) / (max - min)) * 100;
   return (
-    <label
-      className="spatial-workspace-controls__field"
-      title="Shows the focused row. Changing it sets every row. Double-click to reset."
-    >
-      <span>Row height</span>
+    <label className="spatial-workspace-controls__field" title={title}>
+      <span>{label}</span>
       <span className="spatial-workspace-controls__height">
         <input
           className="settings-slider w-full"
@@ -646,10 +635,10 @@ function RowHeightControl({
           min={min}
           max={max}
           step={1}
-          disabled={maximum === null || min === max}
-          aria-label="Row height in pixels"
-          aria-description="Applies to all rows and leaves full screen panes. The maximum follows the view height."
-          aria-valuetext={value === max && !capped ? "Full view height" : `${value} pixels`}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          aria-description={ariaDescription}
+          aria-valuetext={ariaValueText}
           value={value}
           style={
             {
@@ -659,13 +648,13 @@ function RowHeightControl({
           }
           onChange={(event) => {
             const next = event.currentTarget.valueAsNumber;
-            if (next !== value) onChange(next === max ? "viewport" : next);
+            if (next !== value) onChange(next);
           }}
-          onDoubleClick={() => onChange("viewport")}
+          onDoubleClick={onReset}
         />
       </span>
       <span className="spatial-workspace-controls__height-value" aria-hidden="true">
-        {value === max && !capped ? "Fit height" : `${value} px`}
+        {displayValue}
       </span>
     </label>
   );
@@ -732,57 +721,6 @@ function MaxSizeControl({
         }}
       />
       <span aria-hidden="true">{Number(draft ?? size) === 0 ? "" : "px"}</span>
-    </label>
-  );
-}
-
-function ColumnWidthControl({
-  width,
-  maximum,
-  onChange,
-}: {
-  width: number;
-  maximum: number | null;
-  onChange: (width: number) => void;
-}) {
-  const max = Math.max(MIN_COLUMN_WIDTH, maximum ?? MIN_COLUMN_WIDTH);
-  const value = clampColumnWidth(width, maximum);
-  const progress =
-    max === MIN_COLUMN_WIDTH ? 0 : ((value - MIN_COLUMN_WIDTH) / (max - MIN_COLUMN_WIDTH)) * 100;
-  return (
-    <label
-      className="spatial-workspace-controls__field"
-      title="Sets the width of every column. Double-click to reset."
-    >
-      <span>Column width</span>
-      <span className="spatial-workspace-controls__height">
-        <input
-          className="settings-slider w-full"
-          type="range"
-          min={MIN_COLUMN_WIDTH}
-          max={max}
-          step={1}
-          disabled={maximum === null || max === MIN_COLUMN_WIDTH}
-          aria-label="Column width in pixels"
-          aria-description="Applies to all columns and leaves full screen panes. The maximum is half the view width."
-          aria-valuetext={`${value} pixels`}
-          value={value}
-          style={
-            {
-              "--settings-slider-progress": `${progress}%`,
-              "--settings-slider-fill-offset": `${0.5 - progress / 100}rem`,
-            } as CSSProperties
-          }
-          onChange={(event) => {
-            const next = event.currentTarget.valueAsNumber;
-            if (next !== value) onChange(next);
-          }}
-          onDoubleClick={() => onChange(DEFAULT_COLUMN_WIDTH)}
-        />
-      </span>
-      <span className="spatial-workspace-controls__height-value" aria-hidden="true">
-        {`${value} px`}
-      </span>
     </label>
   );
 }
