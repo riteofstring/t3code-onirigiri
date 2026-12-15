@@ -14,7 +14,7 @@ export interface StagePaneBox {
 
 export function parseTransform2D(transform: string): Transform2D | null {
   if (!transform) return null;
-  const match = /translate3d\(\s*([+-]?[\d.eE+-]+)px,\s*([+-]?[\d.eE+-]+)px/.exec(transform);
+  const match = /translate(?:3d)?\(\s*([+-]?[\d.eE+-]+)px,\s*([+-]?[\d.eE+-]+)px/.exec(transform);
   if (!match) return null;
   const x = Number.parseFloat(match[1]!);
   const y = Number.parseFloat(match[2]!);

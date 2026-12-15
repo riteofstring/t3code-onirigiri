@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { paneBoxInStage, parseTransform2D } from "./worldPaneGeometry";
 
 describe("worldPaneGeometry", () => {
-  it("parses translate3d transforms with and without scale", () => {
+  it("parses both translate and translate3d transforms with and without scale", () => {
     expect(parseTransform2D("translate3d(-120.5px, 42px, 0px)")).toEqual({
       x: -120.5,
       y: 42,
@@ -13,14 +13,23 @@ describe("worldPaneGeometry", () => {
       y: 20,
       scale: 0.5,
     });
-    expect(parseTransform2D("translate(10px, 20px)")).toBeNull();
+    expect(parseTransform2D("translate(10px, 20px) scale(0.75)")).toEqual({
+      x: 10,
+      y: 20,
+      scale: 0.75,
+    });
+    expect(parseTransform2D("translate(10px, 20px)")).toEqual({
+      x: 10,
+      y: 20,
+      scale: 1,
+    });
     expect(parseTransform2D("")).toBeNull();
   });
 
-  it("computes scaled pane bounds from inline transforms without calling getBoundingClientRect", () => {
+  it("computes scaled pane bounds from real translate() pane transforms without calling getBoundingClientRect", () => {
     const pane = {
       style: {
-        transform: "translate3d(100px, 40px, 0px) scale(0.5)",
+        transform: "translate(100px, 40px) scale(0.5)",
         width: "800px",
         height: "600px",
       },
