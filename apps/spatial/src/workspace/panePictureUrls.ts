@@ -10,6 +10,11 @@ export function createPanePictureUrls() {
   let idle: number | null = null;
   let decoding = false;
 
+  const revoke = (entry: PictureUrl) => {
+    if (entry.url !== null) URL.revokeObjectURL(entry.url);
+    entry.url = null;
+  };
+
   const entryFor = (image: Blob): PictureUrl => {
     const current = entries.get(image);
     if (current?.url) return current;
@@ -29,8 +34,7 @@ export function createPanePictureUrls() {
         if (entries.get(image) === entry) entry.state = "ready";
       },
       () => {
-        if (entry.url !== null) URL.revokeObjectURL(entry.url);
-        entry.url = null;
+        revoke(entry);
         entry.state = "failed";
       },
     );
@@ -69,8 +73,7 @@ export function createPanePictureUrls() {
     retain(images: ReadonlySet<Blob>) {
       for (const [image, entry] of entries) {
         if (images.has(image)) continue;
-        if (entry.url !== null) URL.revokeObjectURL(entry.url);
-        entry.url = null;
+        revoke(entry);
         entries.delete(image);
       }
       queue.clear();
@@ -84,10 +87,7 @@ export function createPanePictureUrls() {
       if (idle !== null) cancelIdleCallback(idle);
       idle = null;
       queue.clear();
-      for (const entry of entries.values()) {
-        if (entry.url !== null) URL.revokeObjectURL(entry.url);
-        entry.url = null;
-      }
+      for (const entry of entries.values()) revoke(entry);
       entries.clear();
     },
   };

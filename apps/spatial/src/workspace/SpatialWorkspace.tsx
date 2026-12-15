@@ -30,7 +30,11 @@ import {
 import { flushSync } from "react-dom";
 
 import { terminalEnvironment } from "@t3tools/web/src/state/terminal";
-import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  scopeProjectRef,
+  scopeThreadRef,
+  scopedThreadKey,
+} from "@t3tools/client-runtime/environment";
 import { useWorkspaceFocusedThreadStore } from "@t3tools/web/src/workspaceFocusedThreadStore";
 import { closeTerminalSurface } from "@t3tools/web/src/rightPanelStore";
 import { previewEnvironment } from "@t3tools/web/src/state/preview";
@@ -52,9 +56,11 @@ import { useAtomCommand } from "@t3tools/web/src/state/use-atom-command";
 import type { ThreadRouteTarget } from "@t3tools/web/src/threadRoutes";
 import { useComposerDraftStore, type DraftId } from "@t3tools/web/src/composerDraftStore";
 import { useNewThreadHandler } from "@t3tools/web/src/hooks/useHandleNewThread";
-import { readThreadShell, readThreadShells } from "@t3tools/web/src/state/entities";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { useThreadShells } from "@t3tools/web/src/state/entities";
+import {
+  readThreadShell,
+  readThreadShells,
+  useThreadShells,
+} from "@t3tools/web/src/state/entities";
 
 import { ToolPaneView } from "./ToolPaneView";
 import { SpatialSurfaceHost } from "./SpatialSurfaceHost";
@@ -208,6 +214,13 @@ const COMMANDS_WHILE_TYPING: ReadonlySet<WorkspaceCommand> = new Set([
   "previousTab",
 ]);
 
+function paneRowHeights(layout: OnirigiriLayout): Map<string, number | null> {
+  const map = new Map<string, number | null>();
+  for (const column of layout.columns)
+    for (const cell of column.cells) if (cell.paneId) map.set(cell.paneId, cell.heightPx ?? null);
+  return map;
+}
+
 function withoutPane(paneIds: ReadonlySet<string>, paneId: string) {
   if (!paneIds.has(paneId)) return paneIds;
   const next = new Set(paneIds);
@@ -336,14 +349,10 @@ function SpatialWorkspaceView({
     .map((draft) => draftPaneId(draft));
   if (!unsentDraftPaneIds.every((paneId) => heldDraftPaneIds.has(paneId)))
     setHeldDraftPaneIds(new Set([...heldDraftPaneIds, ...unsentDraftPaneIds]));
-  const releaseHeldDraft = useCallback((paneId: string) => {
-    setHeldDraftPaneIds((current) => {
-      if (!current.has(paneId)) return current;
-      const next = new Set(current);
-      next.delete(paneId);
-      return next;
-    });
-  }, []);
+  const releaseHeldDraft = useCallback(
+    (paneId: string) => setHeldDraftPaneIds((current) => withoutPane(current, paneId)),
+    [],
+  );
   const panes = useWorkspacePanes(layoutMode, toolPanes, dismissedPaneIds, drafts, chatTabs.groups);
   const { move, onDock, labels } = usePaneGroups(layoutMode, panes, drafts, chatTabs.groups);
   const shortcuts = useMemo(() => groupShortcuts(layoutMode, SHORTCUTS), [layoutMode]);
@@ -409,30 +418,28 @@ function SpatialWorkspaceView({
   const changePreferences = useCallback(
     (change: Partial<WorkspacePreferences>) => {
       const workspace = workspaceRef.current;
-      if (change.columnWidth !== undefined && workspace) {
+      if (workspace && (change.columnWidth !== undefined || change.rowHeight !== undefined)) {
         const layout = workspace.getLayout();
-        if (layout.columns.some((column) => column.widthOverride)) {
+        const clearWidths =
+          change.columnWidth !== undefined &&
+          layout.columns.some((column) => column.widthOverride);
+        const clearHeights =
+          change.rowHeight !== undefined &&
+          layout.columns.some((column) => column.cells.some((cell) => cell.heightPx !== undefined));
+        if (clearWidths || clearHeights) {
           workspace.restoreLayout(
             {
               ...layout,
-              columns: layout.columns.map(({ widthOverride: _widthOverride, ...column }) => column),
-            },
-            { keepPresentation: true },
-          );
-        }
-      }
-      if (change.rowHeight !== undefined && workspace) {
-        const layout = workspace.getLayout();
-        if (
-          layout.columns.some((column) => column.cells.some((cell) => cell.heightPx !== undefined))
-        ) {
-          workspace.restoreLayout(
-            {
-              ...layout,
-              columns: layout.columns.map((column) => ({
-                ...column,
-                cells: column.cells.map(({ heightPx: _heightPx, ...cell }) => cell),
-              })),
+              columns: layout.columns.map((column) => {
+                const { widthOverride: _w, ...rest } = column;
+                const base = clearWidths ? rest : column;
+                return clearHeights
+                  ? {
+                      ...base,
+                      cells: base.cells.map(({ heightPx: _h, ...cell }) => cell),
+                    }
+                  : base;
+              }),
             },
             { keepPresentation: true },
           );
@@ -677,25 +684,14 @@ function SpatialWorkspaceView({
       setFocusedRowHeight(null);
       return;
     }
-    const map = new Map<string, number | null>();
-    for (const column of layout.columns) {
-      for (const cell of column.cells) {
-        if (cell.paneId) map.set(cell.paneId, cell.heightPx ?? null);
-      }
-    }
+    const map = paneRowHeights(layout);
     paneRowHeightsRef.current = map;
     setFocusedRowHeight(map.get(focusedId) ?? null);
   }, []);
   const onLayoutChange = useCallback<NonNullable<OnirigiriWorkspaceProps["onLayoutChange"]>>(
     (layout, metadata) => {
       layoutPersistence.save(layout);
-      const heights = new Map<string, number | null>();
-      for (const column of layout.columns) {
-        for (const cell of column.cells) {
-          if (cell.paneId) heights.set(cell.paneId, cell.heightPx ?? null);
-        }
-      }
-      paneRowHeightsRef.current = heights;
+      paneRowHeightsRef.current = paneRowHeights(layout);
       if (lastLayoutRevisionRef.current === metadata.layoutRevision) return;
       lastLayoutRevisionRef.current = metadata.layoutRevision;
       if (layoutSettleRef.current !== null) clearTimeout(layoutSettleRef.current);

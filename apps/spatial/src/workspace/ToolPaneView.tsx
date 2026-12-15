@@ -239,12 +239,31 @@ export function ToolPaneView({
     ]);
   }, [navigation, previewState, surface, threadRef]);
 
-  const browser = async (profileId?: string) => {
+  const runPending = async (task: (source: HTMLDivElement) => Promise<void>) => {
     const source = rootRef.current;
     if (pending || !source || !isPresent()) return;
     setPending(true);
     setError(null);
     try {
+      await task(source);
+    } finally {
+      if (rootRef.current === source) setPending(false);
+    }
+  };
+  const reportCloseFailure = (
+    title: string,
+    cause: Parameters<typeof formatEnvironmentQueryError>[0],
+    reopen: () => void,
+  ) => {
+    reopen();
+    toastManager.add({
+      type: "error",
+      title,
+      description: formatEnvironmentQueryError(cause, mSource),
+    });
+  };
+  const browser = (profileId?: string) =>
+    runPending(async (source) => {
       const result = await openPreviewSession({
         threadRef,
         openPreview,
@@ -261,41 +280,28 @@ export function ToolPaneView({
           tabId: result.value.tabId,
           snapshot: result.value,
         });
-        if (closed._tag === "Failure") {
-          navigation.openBrowser(threadRef, result.value.tabId);
-          toastManager.add({
-            type: "error",
-            title: "Unable to close browser",
-            description: formatEnvironmentQueryError(closed.cause, mSource),
-          });
-        }
+        if (closed._tag === "Failure")
+          reportCloseFailure("Unable to close browser", closed.cause, () =>
+            navigation.openBrowser(threadRef, result.value.tabId),
+          );
       }
-    } finally {
-      if (rootRef.current === source) setPending(false);
-    }
-  };
-  const terminal = async (split?: "horizontal" | "vertical") => {
-    const source = rootRef.current;
+    });
+  const terminal = (split?: "horizontal" | "vertical") => {
     if (
-      pending ||
-      !source ||
-      !isPresent() ||
       !data.cwd ||
       (split &&
         surface?.kind === "terminal" &&
         surface.terminalIds.length >= MAX_TERMINALS_PER_GROUP)
     )
       return;
-    setPending(true);
-    setError(null);
-    try {
+    return runPending(async (source) => {
       const terminalId = newToolResourceId(PANE_TERMINAL_ID_PREFIX);
       const result = await openTerminal({
         environmentId: threadRef.environmentId,
         input: {
           threadId: threadRef.threadId,
           terminalId,
-          cwd: data.cwd,
+          cwd: data.cwd!,
           env: data.runtimeEnv,
           ...(data.worktreePath ? { worktreePath: data.worktreePath } : {}),
         },
@@ -311,20 +317,14 @@ export function ToolPaneView({
           environmentId: threadRef.environmentId,
           input: { threadId: threadRef.threadId, terminalId, deleteHistory: true },
         });
-        if (closed._tag === "Failure") {
-          navigation.openTerminal(threadRef, terminalId);
-          toastManager.add({
-            type: "error",
-            title: "Unable to close terminal",
-            description: formatEnvironmentQueryError(closed.cause, mSource),
-          });
-        }
+        if (closed._tag === "Failure")
+          reportCloseFailure("Unable to close terminal", closed.cause, () =>
+            navigation.openTerminal(threadRef, terminalId),
+          );
       } else if (split && surface?.kind === "terminal") {
         navigation.splitTerminal(threadRef, surface.id, terminalId, split);
       } else navigation.openTerminal(threadRef, terminalId);
-    } finally {
-      if (rootRef.current === source) setPending(false);
-    }
+    });
   };
   const removeTerminal = async (terminalId: string) => {
     if (surface?.kind !== "terminal") return;
