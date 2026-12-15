@@ -134,7 +134,7 @@ import { DraftPane } from "./DraftPane";
 import { GroupLabels } from "./GroupLabels";
 import { watchMinimapComposer } from "./minimapComposer";
 import { PaneStatuses } from "./MinimapStatuses";
-import { EmptySpotGrid, useEmptySpots, type EmptySpot } from "./EmptySpotPanes";
+import { EmptySpotGrid, type EmptySpot } from "./EmptySpotPanes";
 
 import { installComposerNavigation } from "./composerNavigation";
 
@@ -2252,22 +2252,7 @@ function SpatialWorkspaceView({
     return lifecycle?.subscribeMotion(sync);
   }, [lifecycle, stageElement]);
   const getFocusedPaneId = useCallback(() => focusedPaneIdRef.current, []);
-  const emptySpots = useEmptySpots(
-    stageElement,
-    active &&
-      maximizedPaneId === null &&
-      initialPanes !== null &&
-      (alwaysLive || lifecycle !== null),
-    lifecycle?.subscribeMotion,
-    lifecycle?.isCameraMoving,
-    getLayout,
-    getFocusedPaneId,
-    typeof rowHeight === "number"
-      ? Math.min(rowHeight, rowHeightLimit ?? rowHeight)
-      : rowHeightLimit,
-    `${layoutRevision}|${panes?.length ?? 0}|${overview}|${preferences.showGrid}`,
-    layoutMode,
-  );
+  const emptySpotCellsRef = useRef<readonly EmptySpot[]>([]);
 
   useEffect(() => {
     if (!active) return;
@@ -2302,7 +2287,7 @@ function SpatialWorkspaceView({
       if (occupied) return;
       event.preventDefault();
       addPaneAt(
-        emptySpots.cells.find((cell) => cell.key === `${cursor.row}|${cursor.column}`) ?? {
+        emptySpotCellsRef.current.find((cell) => cell.key === `${cursor.row}|${cursor.column}`) ?? {
           key: `${cursor.row}|${cursor.column}`,
           ownerPaneId: null,
           placement: { plane: cursor.row, slot: cursor.column, heightPx: null },
@@ -2315,7 +2300,7 @@ function SpatialWorkspaceView({
     };
     window.addEventListener("keydown", confirmCell);
     return () => window.removeEventListener("keydown", confirmCell);
-  }, [active, addPaneAt, emptySpots.cells]);
+  }, [active, addPaneAt]);
 
   return (
     <WorkspaceTooltips>
@@ -2420,9 +2405,26 @@ function SpatialWorkspaceView({
           />
         )}
         <EmptySpotGrid
-          cells={emptySpots.cells}
-          container={emptySpots.container}
+          stage={stageElement}
+          enabled={
+            active &&
+            maximizedPaneId === null &&
+            initialPanes !== null &&
+            (alwaysLive || lifecycle !== null)
+          }
+          subscribeMotion={lifecycle?.subscribeMotion}
+          isCameraMoving={lifecycle?.isCameraMoving}
+          getLayout={getLayout}
+          getFocusedPaneId={getFocusedPaneId}
+          defaultRowHeight={
+            typeof rowHeight === "number"
+              ? Math.min(rowHeight, rowHeightLimit ?? rowHeight)
+              : rowHeightLimit
+          }
+          revision={`${layoutRevision}|${panes?.length ?? 0}|${overview}|${preferences.showGrid}`}
+          mode={layoutMode}
           showGrid={preferences.showGrid}
+          cellsRef={emptySpotCellsRef}
           onAdd={addPaneAt}
         />
         <FullScreenBorder ref={fullScreenBorderRef} />

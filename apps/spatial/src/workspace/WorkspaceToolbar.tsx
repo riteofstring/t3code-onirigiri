@@ -5,6 +5,24 @@ import { WorkspaceSettingsPane, type WorkspaceSettings } from "./WorkspaceSettin
 import { WorkspaceTooltipButton as Button } from "./WorkspaceTooltips";
 import { WorkspaceShortcutsDialog, workspaceShortcutList } from "./WorkspaceShortcutsDialog";
 
+function Icon({
+  children,
+  ...props
+}: React.SVGProps<SVGSVGElement> & { children: React.ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
 export function WorkspaceToolbar({
   overview,
   controlsRef,
@@ -143,16 +161,10 @@ export function WorkspaceToolbar({
         onAdvancedOpenChange(true);
       }}
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
+      <Icon>
         <path d="M2 4h12M2 8h12M2 12h12" />
         <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
-      </svg>
+      </Icon>
     </Button>
   );
   return (
@@ -183,16 +195,10 @@ export function WorkspaceToolbar({
                         onPreferencesChange({ [minimapKey]: !preferences[minimapKey] })
                       }
                     >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                      >
+                      <Icon>
                         <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
                         <rect x="8" y="8" width="4.5" height="3.5" rx="0.5" />
-                      </svg>
+                      </Icon>
                     </Button>
                   )}
                   {flyout.includes("grid") && (
@@ -206,19 +212,12 @@ export function WorkspaceToolbar({
                       }
                       onClick={() => onPreferencesChange({ showGrid: !preferences.showGrid })}
                     >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeDasharray="2 1.5"
-                      >
+                      <Icon strokeDasharray="2 1.5">
                         <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" />
                         <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" />
                         <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" />
                         <rect x="9" y="9" width="5.5" height="5.5" rx="1" />
-                      </svg>
+                      </Icon>
                     </Button>
                   )}
                   {flyout.includes("layout") && (
@@ -231,13 +230,7 @@ export function WorkspaceToolbar({
                       }
                       onClick={onToggleStrip}
                     >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                      >
+                      <Icon>
                         {strip ? (
                           <>
                             <rect x="1.5" y="2" width="7" height="4.5" rx="1" />
@@ -252,7 +245,7 @@ export function WorkspaceToolbar({
                             <rect x="12" y="4.5" width="3" height="7" rx="1" />
                           </>
                         )}
-                      </svg>
+                      </Icon>
                     </Button>
                   )}
                   {flyout.includes("shortcuts") && (
@@ -266,17 +259,10 @@ export function WorkspaceToolbar({
                         setShortcutsOpen(true);
                       }}
                     >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinecap="round"
-                      >
+                      <Icon strokeWidth="1.4" strokeLinecap="round">
                         <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
                         <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" />
-                      </svg>
+                      </Icon>
                     </Button>
                   )}
                   <div
@@ -306,7 +292,16 @@ export function WorkspaceToolbar({
                   }
                 }}
               >
-                <OnirigiriMark />
+                <Icon
+                  className="size-4"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M9.4 4.5a3 3 0 0 1 5.2 0l6 10.5a3 3 0 0 1-2.6 4.5H6A3 3 0 0 1 3.4 15Z" />
+                  <path d="M9 19.5v-5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5" />
+                </Icon>
               </Button>
             </>
           ) : (
@@ -331,23 +326,5 @@ export function WorkspaceToolbar({
         shortcuts={shortcutList}
       />
     </>
-  );
-}
-
-function OnirigiriMark() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9.4 4.5a3 3 0 0 1 5.2 0l6 10.5a3 3 0 0 1-2.6 4.5H6A3 3 0 0 1 3.4 15Z" />
-      <path d="M9 19.5v-5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5" />
-    </svg>
   );
 }

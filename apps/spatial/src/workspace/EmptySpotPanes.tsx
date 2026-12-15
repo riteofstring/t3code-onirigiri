@@ -1,5 +1,12 @@
 import type { OnirigiriLayout } from "@riteofstring/onirigiri";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
@@ -208,22 +215,42 @@ function measureGrid(
   return cells;
 }
 
-export function useEmptySpots(
-  stage: HTMLElement | null,
-  enabled: boolean,
-  subscribeMotion: ((listener: () => void) => () => void) | undefined,
-  isCameraMoving: (() => boolean) | undefined,
-  getLayout: () => OnirigiriLayout | null,
-  getFocusedPaneId: () => string | null,
-  defaultRowHeight: number | null,
-  revision: unknown,
-  mode: WorkspaceLayoutMode,
-) {
+export const EmptySpotGrid = memo(function EmptySpotGrid({
+  stage,
+  enabled,
+  subscribeMotion,
+  isCameraMoving,
+  getLayout,
+  getFocusedPaneId,
+  defaultRowHeight,
+  revision,
+  mode,
+  showGrid,
+  cellsRef,
+  onAdd,
+}: {
+  stage: HTMLElement | null;
+  enabled: boolean;
+  subscribeMotion: ((listener: () => void) => () => void) | undefined;
+  isCameraMoving: (() => boolean) | undefined;
+  getLayout: () => OnirigiriLayout | null;
+  getFocusedPaneId: () => string | null;
+  defaultRowHeight: number | null;
+  revision: unknown;
+  mode: WorkspaceLayoutMode;
+  showGrid: boolean;
+  cellsRef: RefObject<readonly EmptySpot[]>;
+  onAdd: (spot: EmptySpot) => void;
+}) {
   const [grid, setGrid] = useState(empty);
   const [container, setContainer] = useState<HTMLElement | null>(null);
+  const press = useRef<{ x: number; y: number } | null>(null);
   const latest = useRef({ getLayout, getFocusedPaneId, isCameraMoving });
   // oxlint-disable-next-line react/refs -- The settle timer reads the latest layout getters without restarting when they change.
   latest.current = { getLayout, getFocusedPaneId, isCameraMoving };
+  const cells = enabled ? grid : empty;
+  // oxlint-disable-next-line react/refs -- Keeps the Enter-key handler in sync without re-rendering the workspace.
+  cellsRef.current = cells;
   useEffect(() => {
     if (!stage || !enabled) {
       // oxlint-disable-next-line react/set-state-in-effect -- Drops the layer when the stage is gone or empty spots are turned off.
@@ -306,21 +333,6 @@ export function useEmptySpots(
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new layout revision measures the empty cells again.
   }, [container, defaultRowHeight, enabled, mode, revision, stage, subscribeMotion]);
-  return { cells: enabled ? grid : empty, container };
-}
-
-export function EmptySpotGrid({
-  cells,
-  container,
-  showGrid,
-  onAdd,
-}: {
-  cells: readonly EmptySpot[];
-  container: HTMLElement | null;
-  showGrid: boolean;
-  onAdd: (spot: EmptySpot) => void;
-}) {
-  const press = useRef<{ x: number; y: number } | null>(null);
   if (!container) return null;
   const centre = (event: ReactPointerEvent<HTMLDivElement>) => {
     const cell = event.currentTarget;
@@ -386,4 +398,4 @@ export function EmptySpotGrid({
     )),
     container,
   );
-}
+});
