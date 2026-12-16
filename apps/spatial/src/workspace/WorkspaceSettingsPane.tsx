@@ -547,6 +547,23 @@ export function WorkspaceSettingsPane({
           <section className="spatial-settings-layout">
             <h3>Focus</h3>
             <FocusCamera alignment={alignment} />
+            <ToggleRow
+              label="Border"
+              ariaLabel="Focus border"
+              tooltip={
+                preferences.focusHighlightStyle === "fade"
+                  ? "Quickly fade the focus border out and back in at the next pane."
+                  : "Slide the focus border smoothly to the next pane."
+              }
+              value={preferences.focusHighlightStyle}
+              onChange={(v) => {
+                if (v === "glide" || v === "fade") update({ focusHighlightStyle: v });
+              }}
+              options={[
+                { value: "glide", label: "Slide" },
+                { value: "fade", label: "Fade" },
+              ]}
+            />
           </section>
         )}
         <section className="spatial-settings-layout">

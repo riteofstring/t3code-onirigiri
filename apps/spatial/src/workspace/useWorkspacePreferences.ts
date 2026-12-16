@@ -86,12 +86,16 @@ export const pictureDelayChoices = [
 export const neighbourLoadModes = ["after-chat", "after-composer"] as const;
 export type NeighbourLoadMode = (typeof neighbourLoadModes)[number];
 
+export const focusHighlightStyles = ["glide", "fade"] as const;
+export type FocusHighlightStyle = (typeof focusHighlightStyles)[number];
+
 export interface WorkspacePreferences {
   flyout?: readonly FlyoutItem[];
   fitWindow: boolean;
   fitBreakpoint: number;
   fitAcross: FitCount;
   fitDown: FitCount;
+  focusHighlightStyle: FocusHighlightStyle;
   overviewZoom: (typeof overviewZoomChoices)[number]["value"];
   rowHeight: number | "viewport";
   maxRowHeight: number;
@@ -117,6 +121,7 @@ const defaults: WorkspacePreferences = {
   fitBreakpoint: 0,
   fitAcross: 3,
   fitDown: 2,
+  focusHighlightStyle: "glide",
   overviewZoom: "auto",
   rowHeight: "viewport",
   maxRowHeight: DEFAULT_MAX_ROW_HEIGHT,
@@ -162,6 +167,9 @@ export function parseWorkspacePreferences(raw: string): WorkspacePreferences | n
       fitBreakpoint: limit(record.fitBreakpoint, MIN_FIT_BREAKPOINT) ?? defaults.fitBreakpoint,
       fitAcross: fitCounts.find((count) => count === record.fitAcross) ?? defaults.fitAcross,
       fitDown: fitCounts.find((count) => count === record.fitDown) ?? defaults.fitDown,
+      focusHighlightStyle:
+        focusHighlightStyles.find((style) => style === record.focusHighlightStyle) ??
+        defaults.focusHighlightStyle,
       overviewZoom:
         overviewZoomChoices.find((choice) => choice.value === record.overviewZoom)?.value ??
         defaults.overviewZoom,

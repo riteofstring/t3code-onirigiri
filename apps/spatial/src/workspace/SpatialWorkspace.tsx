@@ -151,6 +151,7 @@ const COMPACT_STAGE_WIDTH = 640;
 const LAYOUT_SETTLE_MS = 150;
 const GROUP_DOCK_TIMEOUT_MS = 15_000;
 const SNAP_CAMERA = { navigation: { durationMs: 0 } };
+const FADE_FOCUS_HIGHLIGHT = { style: "fade" } as const;
 
 function stripGroups(mode: string, panes: readonly WorkspacePaneDefinition[]) {
   return mode === "group-strip"
@@ -2373,7 +2374,13 @@ function SpatialWorkspaceView({
                     }
                     focusCamera={frameMaximizedPane ? "always" : alignment.focusCamera}
                     focusPlacement={frameMaximizedPane ? "anchor" : alignment.focusPlacement}
-                    {...(stageViewport.compact && !overview ? { focusHighlight: false } : {})}
+                    focusHighlight={
+                      stageViewport.compact && !overview
+                        ? false
+                        : preferences.focusHighlightStyle === "fade"
+                          ? FADE_FOCUS_HIGHLIGHT
+                          : true
+                    }
                     getPanePresentation={getPanePresentation}
                     gridAxes={gridAxes}
                     initialPanes={initialPanes}
