@@ -59,7 +59,9 @@ function ToggleRow({
 }) {
   return (
     <div className="spatial-settings-row">
-      <span>{tooltip ? <WorkspaceTooltipText tooltip={tooltip}>{label}</WorkspaceTooltipText> : label}</span>
+      <span>
+        {tooltip ? <WorkspaceTooltipText tooltip={tooltip}>{label}</WorkspaceTooltipText> : label}
+      </span>
       <ToggleGroup
         aria-label={ariaLabel}
         value={[value]}
@@ -172,7 +174,13 @@ function LayoutChoices({
               choice: "group-rows",
               label: (
                 <>
-                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  >
                     <rect x="1.5" y="2" width="13" height="4.5" rx="1" />
                     <rect x="1.5" y="9.5" width="13" height="4.5" rx="1" />
                   </svg>
@@ -185,7 +193,13 @@ function LayoutChoices({
               choice: "group-columns",
               label: (
                 <>
-                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  >
                     <rect x="2" y="1.5" width="4.5" height="13" rx="1" />
                     <rect x="9.5" y="1.5" width="4.5" height="13" rx="1" />
                   </svg>
@@ -204,8 +218,15 @@ function FocusCamera({
   alignment,
   fitting,
 }: Pick<WorkspaceSettings, "alignment"> & { fitting: boolean }) {
-  const { focusCamera, focusPlacement, changeCamera, changePlacement, automatic, focusAnchor, changeMode } =
-    alignment;
+  const {
+    focusCamera,
+    focusPlacement,
+    changeCamera,
+    changePlacement,
+    automatic,
+    focusAnchor,
+    changeMode,
+  } = alignment;
   const nearest = focusPlacement === "nearest";
   const position = focusAnchor === "start" ? "Left" : "Center";
   return (
@@ -215,7 +236,7 @@ function FocusCamera({
         tooltip={
           focusCamera === "always"
             ? "Follow focus whenever you select another pane."
-            : "Move only when a pane is clipped or off screen."
+            : "Move just far enough to reveal a clipped or off-screen pane."
         }
         value={focusCamera}
         onChange={(v) => {
@@ -226,27 +247,27 @@ function FocusCamera({
           { value: "if-needed", label: "If needed" },
         ]}
       />
-      <ToggleRow
-        label="Position"
-        ariaLabel="Focus position"
-        tooltip={
-          !nearest
-            ? fitting
-              ? "Fit to window aligns panes at the top left."
-              : "Use the chosen alignment when the camera moves."
-            : focusCamera === "always"
+      {focusCamera === "always" && (
+        <ToggleRow
+          label="Position"
+          ariaLabel="Focus position"
+          tooltip={
+            nearest
               ? "Snap even fully visible panes to the nearest edge as focus moves."
-              : "Move just far enough to reveal the focused pane."
-        }
-        value={focusPlacement}
-        onChange={(v) => {
-          if (v === "nearest" || v === "anchor") changePlacement(v);
-        }}
-        options={[
-          { value: "anchor", label: "Aligned" },
-          { value: "nearest", label: "Nearest edge" },
-        ]}
-      />
+              : fitting
+                ? "Fit to window aligns panes at the top left."
+                : "Use the chosen alignment when the camera moves."
+          }
+          value={focusPlacement}
+          onChange={(v) => {
+            if (v === "nearest" || v === "anchor") changePlacement(v);
+          }}
+          options={[
+            { value: "anchor", label: "Aligned" },
+            { value: "nearest", label: "Nearest edge" },
+          ]}
+        />
+      )}
       {!nearest && !fitting && (
         <div className="spatial-settings-row spatial-alignment">
           <span>Alignment</span>
@@ -359,8 +380,21 @@ export function WorkspaceSettingsPane({
     >
       <header className="spatial-settings-header">
         <h2>Workspace settings</h2>
-        <Button ref={closeRef} size="icon-sm" variant="ghost-muted" aria-label="Close" onClick={onClose}>
-          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+        <Button
+          ref={closeRef}
+          size="icon-sm"
+          variant="ghost-muted"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          >
             <path d="m3.5 3.5 9 9m0-9-9 9" />
           </svg>
         </Button>
@@ -382,7 +416,9 @@ export function WorkspaceSettingsPane({
               <h3>Pane size</h3>
               <ToggleGroup
                 aria-label="Pane size mode"
-                value={[preferences.maximizeAll ? "full" : preferences.fitWindow ? "fit" : "manual"]}
+                value={[
+                  preferences.maximizeAll ? "full" : preferences.fitWindow ? "fit" : "manual",
+                ]}
                 onValueChange={([value]) => {
                   if (value === "full") update({ maximizeAll: true });
                   else if (value) update({ fitWindow: value === "fit", maximizeAll: false });
@@ -452,58 +488,65 @@ export function WorkspaceSettingsPane({
               </>
             )}
           </div>
-          {!preferences.maximizeAll && (!preferences.fitWindow || preferences.fitBreakpoint > 0) && (
-            <>
-              <div className="spatial-settings-row">
-                <SizeSlider
-                  label="Row height"
-                  title="Shows the focused row. Changing it sets every row. Double-click to reset."
-                  ariaLabel="Row height in pixels"
-                  ariaDescription="Applies to all rows and leaves full screen panes. The maximum follows the view height."
-                  ariaValueText={rowValue === rowMax && !capped ? "Full view height" : `${rowValue} pixels`}
-                  displayValue={rowValue === rowMax && !capped ? "Fit height" : `${rowValue} px`}
-                  min={rowMin}
-                  max={rowMax}
-                  value={rowValue}
-                  disabled={maxRowHeight === null || rowMin === rowMax}
-                  onChange={(next) => update({ rowHeight: next === rowMax ? "viewport" : next, maximizeAll: false })}
-                  onReset={() => update({ rowHeight: "viewport", maximizeAll: false })}
-                />
-                {strip ? (
-                  <small className="text-right">No height limit</small>
-                ) : (
-                  <MaxSizeControl
-                    ariaLabel="Maximum row height in pixels"
-                    minimum={MIN_ROW_HEIGHT}
-                    size={preferences.maxRowHeight}
-                    onChange={(maxRowHeight) => update({ maxRowHeight })}
+          {!preferences.maximizeAll &&
+            (!preferences.fitWindow || preferences.fitBreakpoint > 0) && (
+              <>
+                <div className="spatial-settings-row">
+                  <SizeSlider
+                    label="Row height"
+                    title="Shows the focused row. Changing it sets every row. Double-click to reset."
+                    ariaLabel="Row height in pixels"
+                    ariaDescription="Applies to all rows and leaves full screen panes. The maximum follows the view height."
+                    ariaValueText={
+                      rowValue === rowMax && !capped ? "Full view height" : `${rowValue} pixels`
+                    }
+                    displayValue={rowValue === rowMax && !capped ? "Fit height" : `${rowValue} px`}
+                    min={rowMin}
+                    max={rowMax}
+                    value={rowValue}
+                    disabled={maxRowHeight === null || rowMin === rowMax}
+                    onChange={(next) =>
+                      update({ rowHeight: next === rowMax ? "viewport" : next, maximizeAll: false })
+                    }
+                    onReset={() => update({ rowHeight: "viewport", maximizeAll: false })}
                   />
-                )}
-              </div>
-              <div className="spatial-settings-row">
-                <SizeSlider
-                  label="Column width"
-                  title="Sets the width of every column. Double-click to reset."
-                  ariaLabel="Column width in pixels"
-                  ariaDescription="Applies to all columns and leaves full screen panes. The maximum is half the view width."
-                  ariaValueText={`${colValue} pixels`}
-                  displayValue={`${colValue} px`}
-                  min={MIN_COLUMN_WIDTH}
-                  max={colMax}
-                  value={colValue}
-                  disabled={maxColumnWidth === null || colMax === MIN_COLUMN_WIDTH}
-                  onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
-                  onReset={() => update({ columnWidth: DEFAULT_COLUMN_WIDTH, maximizeAll: false })}
-                />
-                <MaxSizeControl
-                  ariaLabel="Maximum column width in pixels"
-                  minimum={MIN_COLUMN_WIDTH}
-                  size={preferences.maxColumnWidth}
-                  onChange={(maxColumnWidth) => update({ maxColumnWidth })}
-                />
-              </div>
-            </>
-          )}
+                  {strip ? (
+                    <small className="text-right">No height limit</small>
+                  ) : (
+                    <MaxSizeControl
+                      ariaLabel="Maximum row height in pixels"
+                      minimum={MIN_ROW_HEIGHT}
+                      size={preferences.maxRowHeight}
+                      onChange={(maxRowHeight) => update({ maxRowHeight })}
+                    />
+                  )}
+                </div>
+                <div className="spatial-settings-row">
+                  <SizeSlider
+                    label="Column width"
+                    title="Sets the width of every column. Double-click to reset."
+                    ariaLabel="Column width in pixels"
+                    ariaDescription="Applies to all columns and leaves full screen panes. The maximum is half the view width."
+                    ariaValueText={`${colValue} pixels`}
+                    displayValue={`${colValue} px`}
+                    min={MIN_COLUMN_WIDTH}
+                    max={colMax}
+                    value={colValue}
+                    disabled={maxColumnWidth === null || colMax === MIN_COLUMN_WIDTH}
+                    onChange={(columnWidth) => update({ columnWidth, maximizeAll: false })}
+                    onReset={() =>
+                      update({ columnWidth: DEFAULT_COLUMN_WIDTH, maximizeAll: false })
+                    }
+                  />
+                  <MaxSizeControl
+                    ariaLabel="Maximum column width in pixels"
+                    minimum={MIN_COLUMN_WIDTH}
+                    size={preferences.maxColumnWidth}
+                    onChange={(maxColumnWidth) => update({ maxColumnWidth })}
+                  />
+                </div>
+              </>
+            )}
         </section>
         {!preferences.maximizeAll && (
           <section className="spatial-settings-layout">

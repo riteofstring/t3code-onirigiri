@@ -1005,12 +1005,11 @@ it("frames a maximized pane and restores nearest-edge preferences on exit", asyn
   await toggle();
   expect(workspace().dataset.focusAnchor).toBe("start");
   await openRows();
-  for (const label of ["If needed", "Nearest edge"]) {
-    const choice = Array.from(host.querySelectorAll("button")).find(
-      (item) => item.textContent === label,
-    );
-    expect(choice?.getAttribute("aria-pressed")).toBe("true");
-  }
+  const choice = Array.from(host.querySelectorAll("button")).find(
+    (item) => item.textContent === "If needed",
+  );
+  expect(choice?.getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector('[aria-label="Focus position"]')).toBeNull();
 });
 
 it("switches a maximized pane to full screen instead of cancelling both", async () => {

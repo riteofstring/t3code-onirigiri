@@ -216,11 +216,7 @@ export function useFocusAnchorPreference(stageWidth: number) {
   );
   const [placement, setPlacement] = useState(() => readItem(FOCUS_PLACEMENT_KEY));
   const focusPlacement =
-    placement === "anchor" || placement === "nearest"
-      ? placement
-      : focusCamera === "if-needed"
-        ? "nearest"
-        : "anchor";
+    focusCamera === "if-needed" || placement === "nearest" ? "nearest" : "anchor";
   const changeCamera = (next: typeof focusCamera) => {
     writeItem(FOCUS_CAMERA_KEY, next);
     setCamera(next);
