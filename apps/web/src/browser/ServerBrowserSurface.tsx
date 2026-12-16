@@ -202,6 +202,7 @@ export function ServerBrowserSurface(props: {
   readonly tabId: string;
   readonly visible: boolean;
   readonly followSize?: boolean;
+  readonly fixedViewport?: boolean;
   readonly controlPosition?: "top" | "bottom";
   readonly onFirstFrame?: () => void;
   readonly onNoFrames?: () => void;
@@ -218,6 +219,7 @@ export function ServerBrowserSurface(props: {
     tabId,
     visible,
     followSize = true,
+    fixedViewport = false,
     controlPosition = "top",
     onFirstFrame,
     onNoFrames,
@@ -299,6 +301,11 @@ export function ServerBrowserSurface(props: {
   const lastProbeRef = useRef<{ x: number; y: number; editable: boolean; at: number } | null>(null);
   const downloadReady = useEffectEvent((download: PreviewStreamDownload) =>
     offerDownload(download, resolve),
+  );
+  const initialViewport = useEffectEvent(() =>
+    followSize && !fixedViewport && controlRef.current?.controller === "you"
+      ? sizeRef.current
+      : null,
   );
   const firstFrame = useEffectEvent(() => onFirstFrame?.());
   const [framesStalled, setFramesStalled] = useState(false);
@@ -539,13 +546,17 @@ export function ServerBrowserSurface(props: {
     )
       return;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-    const painter = createPreviewFramePainter(canvas, () => {
-      if (hasFrameRef.current) return;
-      hasFrameRef.current = true;
-      syncNoFrameTimer(true);
-      setFramesStalled(false);
-      firstFrame();
-    });
+    const painter = createPreviewFramePainter(
+      canvas,
+      () => {
+        if (hasFrameRef.current) return;
+        hasFrameRef.current = true;
+        syncNoFrameTimer(true);
+        setFramesStalled(false);
+        firstFrame();
+      },
+      initialViewport,
+    );
     const client = createPreviewStreamClient(
       {
         access,
@@ -1021,7 +1032,10 @@ export function ServerBrowserSurface(props: {
           controlPosition === "bottom" ? "order-last border-t" : "border-b",
         )}
       >
-        <span role="status" className="text-xs text-muted-foreground">
+        <span
+          role="status"
+          className="flex min-h-7 items-center text-xs text-muted-foreground sm:min-h-6"
+        >
           {previewStreamControlLabel(control, resolve)}
         </span>
         {control?.canOperate ? (

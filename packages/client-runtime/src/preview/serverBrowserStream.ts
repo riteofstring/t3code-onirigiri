@@ -538,13 +538,22 @@ export interface PreviewFramePainter {
 export function createPreviewFramePainter(
   canvas: HTMLCanvasElement,
   onPainted?: () => void,
+  initialViewport?: () => PreviewStreamViewport | null,
 ): PreviewFramePainter {
   const context = canvas.getContext("2d");
   let stopped = false;
   let decoding = false;
   let waiting: ArrayBuffer | null = null;
   let lastFrame: ArrayBuffer | null = null;
-  const draw = (jpeg: ArrayBuffer) => {
+  let deferred: ArrayBuffer | null = null;
+  let fallback: ReturnType<typeof setTimeout> | undefined;
+  let scheduled: number | undefined;
+  const cancelFallback = () => {
+    if (scheduled !== undefined) cancelAnimationFrame(scheduled);
+    clearTimeout(fallback);
+    deferred = null;
+  };
+  const draw = (jpeg: ArrayBuffer, recovery = false) => {
     decoding = true;
     void createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }))
       .then((bitmap) => {
@@ -552,6 +561,34 @@ export function createPreviewFramePainter(
           bitmap.close();
           return;
         }
+        // A new controller can receive stills from the previous viewport before its
+        // resize reaches Chromium. Allow for rounding at reduced screencast resolutions.
+        if (recovery && waiting) {
+          bitmap.close();
+          return;
+        }
+        const target = lastFrame === null && !recovery ? initialViewport?.() : null;
+        if (
+          target &&
+          Math.abs(bitmap.width * target.height - bitmap.height * target.width) >
+            target.width + target.height
+        ) {
+          bitmap.close();
+          // Start the grace period after a paint opportunity. A busy main thread
+          // can otherwise expire it before queued stream messages are processed.
+          if (!deferred) {
+            scheduled = requestAnimationFrame(() => {
+              scheduled = undefined;
+              fallback = setTimeout(() => {
+                if (deferred && !decoding) draw(deferred, true);
+                deferred = null;
+              }, 300);
+            });
+          }
+          deferred = jpeg;
+          return;
+        }
+        if (deferred) cancelFallback();
         if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
           canvas.width = bitmap.width;
           canvas.height = bitmap.height;
@@ -583,6 +620,7 @@ export function createPreviewFramePainter(
     stop: () => {
       canvas.removeEventListener("contextrestored", restore);
       stopped = true;
+      cancelFallback();
       lastFrame = null;
       waiting = null;
     },
