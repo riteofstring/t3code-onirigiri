@@ -510,8 +510,6 @@ function SpatialWorkspaceView({
     displayedPictureFor,
     preparedPictureUrl,
     pictureUrl,
-    preparedOverviewPictureUrl,
-    overviewPictureUrl,
     hasFreshPicture,
     canBackgroundPicture,
     picturesLoaded,
@@ -2231,12 +2229,8 @@ function SpatialWorkspaceView({
           key={picture.geometryRevision.endsWith("|compact") ? "compact" : "tiled"}
           image={picture.image}
           cssSize={picture.cssSize}
-          preparedUrl={
-            inOverview
-              ? preparedOverviewPictureUrl(picture.image)
-              : preparedPictureUrl(picture.image)
-          }
-          pictureUrl={inOverview ? overviewPictureUrl : pictureUrl}
+          preparedUrl={preparedPictureUrl(picture.image)}
+          pictureUrl={pictureUrl}
           summary={card}
           fadeIn={fadeIn}
           mayFade={lifecycle?.isRested}
@@ -2244,14 +2238,7 @@ function SpatialWorkspaceView({
         />
       );
     },
-    [
-      displayedPictureFor,
-      lifecycle,
-      overviewPictureUrl,
-      pictureUrl,
-      preparedOverviewPictureUrl,
-      preparedPictureUrl,
-    ],
+    [displayedPictureFor, lifecycle, pictureUrl, preparedPictureUrl],
   );
 
   const [stageElement, setStageElement] = useState<HTMLElement | null>(null);
