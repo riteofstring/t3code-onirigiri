@@ -782,8 +782,13 @@ it("remembers when to move the camera separately from where it lands", async () 
   await open();
   expect(button("Always").getAttribute("aria-pressed")).toBe("true");
   expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
+  await click("If needed");
+  expect(button("Nearest edge").getAttribute("aria-pressed")).toBe("true");
+  await click("Always");
+  expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
   await click("Center");
   await click("If needed");
+  expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
   await click("Nearest edge");
   expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
   await click("Strip");
