@@ -851,7 +851,7 @@ it("fits a chosen grid, keeps Strip one row, and remembers manual sizes", async 
   await click("Workspace controls");
   await click("Advanced workspace controls");
   await click("Fit to window");
-  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
+  expect(document.querySelector('[aria-label="Pane alignment"]')).not.toBeNull();
   expect(settings()).toMatchObject({ fitWindow: true, fitAcross: 3, fitDown: 2 });
   await setSegment("Panes across", "2");
   await setSegment("Rows down", "3");

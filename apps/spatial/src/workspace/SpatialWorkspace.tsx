@@ -2364,7 +2364,13 @@ function SpatialWorkspaceView({
                       : {})}
                     chromeComponents={WORKSPACE_CHROME}
                     desktopControlsContainer={preferences.navigationBar ? null : controlsContainer}
-                    focusAnchor={frameMaximizedPane ? "center" : fitting ? "top-left" : focusAnchor}
+                    focusAnchor={
+                      frameMaximizedPane
+                        ? "center"
+                        : fitting && focusAnchor === "start"
+                          ? "top-left"
+                          : focusAnchor
+                    }
                     focusCamera={frameMaximizedPane ? "always" : alignment.focusCamera}
                     focusPlacement={frameMaximizedPane ? "anchor" : alignment.focusPlacement}
                     {...(stageViewport.compact && !overview ? { focusHighlight: false } : {})}

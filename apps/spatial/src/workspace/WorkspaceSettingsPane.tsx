@@ -214,10 +214,7 @@ function LayoutChoices({
   );
 }
 
-function FocusCamera({
-  alignment,
-  fitting,
-}: Pick<WorkspaceSettings, "alignment"> & { fitting: boolean }) {
+function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
   const {
     focusCamera,
     focusPlacement,
@@ -254,9 +251,7 @@ function FocusCamera({
           tooltip={
             nearest
               ? "Snap even fully visible panes to the nearest edge as focus moves."
-              : fitting
-                ? "Fit to window aligns panes at the top left."
-                : "Use the chosen alignment when the camera moves."
+              : "Use the chosen alignment when the camera moves."
           }
           value={focusPlacement}
           onChange={(v) => {
@@ -268,7 +263,7 @@ function FocusCamera({
           ]}
         />
       )}
-      {!nearest && !fitting && (
+      {!nearest && (
         <div className="spatial-settings-row spatial-alignment">
           <span>Alignment</span>
           <small>
@@ -551,7 +546,7 @@ export function WorkspaceSettingsPane({
         {!preferences.maximizeAll && (
           <section className="spatial-settings-layout">
             <h3>Focus</h3>
-            <FocusCamera alignment={alignment} fitting={preferences.fitWindow} />
+            <FocusCamera alignment={alignment} />
           </section>
         )}
         <section className="spatial-settings-layout">
