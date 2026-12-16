@@ -814,6 +814,21 @@ const PaneBody = memo(function PaneBody({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Visibility retries a previously unmeasurable pane.
   }, [active, paneId, picturable, snapshots, visible]);
 
+  const capturing = mounted && lifecycle?.pictureMount(paneId) === "background";
+  const keepCaptureLaidOut = preparing || capturing;
+  useLayoutEffect(() => {
+    const element = contentRef.current;
+    if (!keepCaptureLaidOut || !element) return;
+    const liveHost = element.closest<HTMLElement>(".onirigiri-pane__live-content");
+    const paneHost = element.closest<HTMLElement>('[data-onirigiri-slot="pane"]');
+    if (liveHost) liveHost.dataset.spatialCaptureLive = "";
+    if (paneHost) paneHost.dataset.spatialCaptureLive = "";
+    return () => {
+      if (liveHost) delete liveHost.dataset.spatialCaptureLive;
+      if (paneHost) delete paneHost.dataset.spatialCaptureLive;
+    };
+  }, [keepCaptureLaidOut]);
+
   return (
     <ChatPaneControlsContext value={controls}>
       <ChatViewActivityContext value={activity}>
@@ -824,9 +839,7 @@ const PaneBody = memo(function PaneBody({
             onKeyDownCapture={leaveComposerOnEscape}
             className="spatial-thread-pane h-full w-full"
             data-spatial-preparing={preparing ? "" : undefined}
-            data-spatial-capturing={
-              mounted && lifecycle?.pictureMount(paneId) === "background" ? "" : undefined
-            }
+            data-spatial-capturing={capturing ? "" : undefined}
           >
             {storedPicture ? (
               <TimelinePicture

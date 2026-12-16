@@ -35,9 +35,12 @@ export async function snapshotPanePicture(
     return null;
   if (!(await waitToDraw()) || signal.aborted || !canSnapshot()) return null;
   const host = element.closest<HTMLElement>(".onirigiri-pane__live-content");
+  const pane = element.closest<HTMLElement>('[data-onirigiri-slot="pane"]');
   if (host) host.dataset.spatialSnapshot = "";
+  if (pane) pane.dataset.spatialSnapshotPane = "";
   const recorded = () => {
     if (host) delete host.dataset.spatialSnapshot;
+    if (pane) delete pane.dataset.spatialSnapshotPane;
   };
   try {
     const picture = await captureOnirigiriPanePicture(element, signal, recorded);

@@ -97,7 +97,12 @@ function measureGrid(
   if (!viewElement || !layout || world.offsetWidth === 0) return empty;
   const origin = world.getBoundingClientRect();
   const scale = origin.width / world.offsetWidth || 1;
-  if (scale < 0.99) stage.style.setProperty("--spatial-overview-scale", String(scale));
+  if (scale < 0.99 && stage.querySelector('[data-onirigiri-surface-kind="empty-frame"]')) {
+    const rounded = scale.toFixed(3);
+    if (stage.style.getPropertyValue("--spatial-overview-scale") !== rounded) {
+      stage.style.setProperty("--spatial-overview-scale", rounded);
+    }
+  }
   const toWorld = (x: number, y: number) => ({
     x: (x - origin.left) / scale,
     y: (y - origin.top) / scale,

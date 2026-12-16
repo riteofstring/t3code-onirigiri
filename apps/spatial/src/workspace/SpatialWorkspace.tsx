@@ -510,6 +510,8 @@ function SpatialWorkspaceView({
     displayedPictureFor,
     preparedPictureUrl,
     pictureUrl,
+    preparedOverviewPictureUrl,
+    overviewPictureUrl,
     hasFreshPicture,
     canBackgroundPicture,
     picturesLoaded,
@@ -2204,13 +2206,14 @@ function SpatialWorkspaceView({
     if (!overview) cardsAwaitingPicture.current.clear();
   }, [overview]);
   const renderPanePlaceholder = useCallback(
-    (pane: WorkspacePane) => {
+    (pane: WorkspacePane, presentation?: { readonly variant?: string }) => {
       if (pane.surfaceKind !== "thread") return null;
       const data = pane.data as ThreadPaneData;
       const picture = displayedPictureFor(pane.paneId);
-      // The engine draws cards as soon as it enters overview, a render before the state here follows.
       const inOverview =
-        overview || workspaceRef.current?.getSnapshot().presentationMode === "overview";
+        presentation?.variant === "overview" ||
+        (presentation === undefined &&
+          workspaceRef.current?.getSnapshot().presentationMode === "overview");
       const card = (
         <ThreadCard
           variant={inOverview ? "title" : "summary"}
@@ -2222,14 +2225,18 @@ function SpatialWorkspaceView({
         if (inOverview) cardsAwaitingPicture.current.add(pane.paneId);
         return card;
       }
-      const fadeIn = overview && cardsAwaitingPicture.current.has(pane.paneId);
+      const fadeIn = inOverview && cardsAwaitingPicture.current.has(pane.paneId);
       return (
         <SavedPanePicture
           key={picture.geometryRevision.endsWith("|compact") ? "compact" : "tiled"}
           image={picture.image}
           cssSize={picture.cssSize}
-          preparedUrl={preparedPictureUrl(picture.image)}
-          pictureUrl={pictureUrl}
+          preparedUrl={
+            inOverview
+              ? preparedOverviewPictureUrl(picture.image)
+              : preparedPictureUrl(picture.image)
+          }
+          pictureUrl={inOverview ? overviewPictureUrl : pictureUrl}
           summary={card}
           fadeIn={fadeIn}
           mayFade={lifecycle?.isRested}
@@ -2237,7 +2244,14 @@ function SpatialWorkspaceView({
         />
       );
     },
-    [displayedPictureFor, lifecycle, overview, pictureUrl, preparedPictureUrl],
+    [
+      displayedPictureFor,
+      lifecycle,
+      overviewPictureUrl,
+      pictureUrl,
+      preparedOverviewPictureUrl,
+      preparedPictureUrl,
+    ],
   );
 
   const [stageElement, setStageElement] = useState<HTMLElement | null>(null);

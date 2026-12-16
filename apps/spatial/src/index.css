@@ -68,11 +68,15 @@
     visibility: hidden;
   }
   &[data-spatial-full-screen-transition] [data-onirigiri-slot="pane"][data-visible="false"] .onirigiri-pane__content,
-  [data-onirigiri-slot="pane"][data-spatial-deferred]:not([data-focused="true"]) .onirigiri-pane__live-surface {
+  [data-onirigiri-slot="pane"][data-spatial-deferred]:not([data-focused="true"]) .onirigiri-pane__live-surface,
+  [data-onirigiri-slot="pane"][data-onirigiri-surface-kind="thread"]
+    > .onirigiri-pane__content[data-onirigiri-continuous="true"][data-onirigiri-content-ready="false"][data-runtime-state="frozen"]:not([data-onirigiri-overview-capture="true"]):not([data-onirigiri-preloading="true"])
+    .onirigiri-pane__live-content {
     content-visibility: hidden;
   }
   [data-onirigiri-slot="pane"][data-visible="true"] .onirigiri-pane__live-content[data-spatial-snapshot],
-  .onirigiri-pane__live-content:has(> .onirigiri-pane__content-frame > .spatial-thread-pane:is([data-spatial-preparing], [data-spatial-capturing])) {
+  .onirigiri-pane__live-content[data-spatial-capture-live],
+  canvas[data-onirigiri-recording="staged"] > .onirigiri-pane__live-content {
     content-visibility: visible;
   }
 
@@ -126,7 +130,7 @@
   [data-onirigiri-slot="pane"]:not([data-onirigiri-surface-kind="empty-frame"]) > .onirigiri-pane__titlebar {
     display: none;
   }
-  [data-onirigiri-slot="pane"][data-presentation-mode="overview"] > .onirigiri-pane__titlebar {
+  [data-onirigiri-slot="pane"][data-onirigiri-surface-kind="empty-frame"][data-presentation-mode="overview"] > .onirigiri-pane__titlebar {
     zoom: calc(1 / var(--spatial-overview-scale, 1));
     flex-wrap: nowrap;
     > .onirigiri-pane__tone { flex: none; }
@@ -163,9 +167,7 @@
     > :not(:last-child) { font-size: max(12px, calc(var(--status-gap, 0px) * 0.39)); }
   }
 
-  [data-onirigiri-slot="pane"][data-visible="false"]:not([data-focused="true"]):not(
-    :has([data-spatial-preparing], [data-spatial-capturing], [data-spatial-snapshot], [data-onirigiri-recording])
-  ) {
+  [data-onirigiri-slot="pane"][data-visible="false"]:not([data-focused="true"]):not([data-spatial-capture-live]):not([data-spatial-snapshot-pane]) {
     content-visibility: hidden;
   }
 }
@@ -675,6 +677,8 @@
   user-select: none;
   > span:not([hidden]) {
     position: absolute;
+    left: 0;
+    top: 0;
     transform: translate(-50%, -50%);
     display: flex;
     width: max-content;

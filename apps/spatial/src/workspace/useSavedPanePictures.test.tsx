@@ -1840,7 +1840,11 @@ it.each([false, true])(
     expect(hook.hasFreshPicture(paneId)).toBe(true);
     expect(presentationAt("rest")).toBe("dom");
     for (const phase of ["motion", "overview", "overview-motion"] as const) {
-      expect(presentationAt(phase)).toEqual({ kind: "placeholder" });
+      expect(presentationAt(phase)).toEqual(
+        phase === "motion"
+          ? { kind: "placeholder" }
+          : { kind: "placeholder", variant: "overview" },
+      );
       expect(pictureImageFor(paneId)).toBe(picture.image);
     }
     expect(presentationAt("resize")).toBe("dom");
@@ -2287,7 +2291,7 @@ it.each(["overview", "overview-motion"] as const)(
   async (phase) => {
     await mount();
     expect(presentationAt("motion")).toBe("dom");
-    expect(presentationAt(phase)).toEqual({ kind: "placeholder" });
+    expect(presentationAt(phase)).toEqual({ kind: "placeholder", variant: "overview" });
     holdsLive = true;
     expect(presentationAt(phase)).toBe("dom");
     expect(presentationAt("rest")).toBe("dom");
@@ -2472,6 +2476,10 @@ it.each(["motion", "resize", "overview", "overview-motion", "rest"] as const)(
     ready.resolve();
     await advance(5);
     expect(hook.paneSnapshots.timelinePicture(paneId, "decoded")?.url).toBeTruthy();
-    expect(presentationAt(phase)).toEqual({ kind: "placeholder" });
+    expect(presentationAt(phase)).toEqual(
+      phase === "overview" || phase === "overview-motion"
+        ? { kind: "placeholder", variant: "overview" }
+        : { kind: "placeholder" },
+    );
   },
 );

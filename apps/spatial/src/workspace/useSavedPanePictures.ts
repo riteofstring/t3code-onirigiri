@@ -169,6 +169,8 @@ export function useSavedPanePictures(
   displayedPictureFor: (paneId: string) => SavedPanePicture | null;
   preparedPictureUrl: (image: Blob) => string | null;
   pictureUrl: (image: Blob) => string;
+  preparedOverviewPictureUrl: (image: Blob) => string | null;
+  overviewPictureUrl: (image: Blob) => string;
   hasFreshPicture: (paneId: string) => boolean;
   canBackgroundPicture: (paneId: string, visited?: boolean) => boolean;
   picturesLoaded: boolean;
@@ -529,12 +531,16 @@ export function useSavedPanePictures(
           : "dom";
       }
       if (phase === "overview" || phase === "overview-motion") {
+        const overviewReady = (picture: SavedPanePicture | null) =>
+          picture &&
+          (pictureUrls.preparedOverviewUrl(picture.image) ?? pictureUrls.preparedUrl(picture.image));
         if (
           pictureMount(id) !== "background" &&
           isPresented?.(id) &&
-          !ready(displayedPictureFor(id))
+          !overviewReady(displayedPictureFor(id))
         )
           return "dom";
+        return { kind: "placeholder", variant: "overview" };
       } else if (phase === "motion" || phase === "resize") {
         const holds = holdsLiveInMotion?.(id);
         if (holds || (phase === "resize" && visible && holds === undefined)) return "dom";
@@ -756,6 +762,14 @@ export function useSavedPanePictures(
     };
   }, [enabled, hasFreshPicture]);
 
+  const setPicturesCovered = useCallback(
+    (covered: boolean) => {
+      snapshots.setCovered(covered);
+      pictureUrls.setOverviewMode(covered);
+    },
+    [pictureUrls, snapshots],
+  );
+
   return {
     pictureStatus,
     getPanePresentation,
@@ -764,13 +778,15 @@ export function useSavedPanePictures(
     displayedPictureFor,
     preparedPictureUrl: pictureUrls.preparedUrl,
     pictureUrl: pictureUrls.urlFor,
+    preparedOverviewPictureUrl: pictureUrls.preparedOverviewUrl,
+    overviewPictureUrl: pictureUrls.overviewUrlFor,
     hasFreshPicture,
     canBackgroundPicture,
     picturesLoaded: !enabled || saved !== null,
     paneSnapshots,
     setCaptureActivity: snapshots.setActivity,
     setCaptureRestMs: snapshots.setRestMs,
-    setPicturesCovered: snapshots.setCovered,
+    setPicturesCovered,
     stageRef,
     stageViewport,
   };

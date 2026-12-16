@@ -221,34 +221,49 @@ function OverviewStatuses({
     const layer = overlay.current;
     if (!world || !layer) return;
     const pairs = new Map<HTMLElement, HTMLElement>();
+    const titles = new Set<HTMLElement>();
     const clear = () => {
-      for (const pane of pairs.keys()) {
-        pane.removeAttribute("data-spatial-status");
-        pane.style.removeProperty("--status-gap");
-      }
+      for (const pane of pairs.keys()) pane.removeAttribute("data-spatial-status");
+      for (const title of titles) title.style.removeProperty("--status-gap");
+      titles.clear();
       pairs.clear();
     };
     const position = () => {
       const wt = parseTransform2D(world.style.transform);
       let view: DOMRect | null = null;
       const stageRect = () => (view ??= stage.getBoundingClientRect());
+      const measured: Array<{
+        pane: HTMLElement;
+        label: HTMLElement;
+        box: ReturnType<typeof paneBoxInStage>;
+        title: HTMLElement | null;
+      }> = [];
       for (const [pane, label] of pairs) {
         const box = paneBoxInStage(pane, wt, stageRect);
+        const title = pane.querySelector<HTMLElement>("[data-overview-title]");
+        measured.push({
+          pane,
+          label,
+          box,
+          title: title && !title.closest(".sr-only") ? title : null,
+        });
+      }
+      for (const { label, box, title } of measured) {
         const width = box?.width ?? 0;
         const height = box?.height ?? 0;
         const hidden = width < 48 || height < 36;
         if (label.hidden !== hidden) label.hidden = hidden;
-        if (box && box.unscaledWidth && width) {
+        if (title && box && box.unscaledWidth && width) {
           const gap = Math.ceil((26 * box.unscaledWidth) / width) + "px";
-          if (pane.style.getPropertyValue("--status-gap") !== gap)
-            pane.style.setProperty("--status-gap", gap);
+          if (title.style.getPropertyValue("--status-gap") !== gap) {
+            title.style.setProperty("--status-gap", gap);
+            titles.add(title);
+          }
         }
         if (hidden || !box) continue;
-        const leftPx = box.left + width / 2 + "px";
-        const topPx = box.top + height / 2 + "px";
+        const transform = `translate3d(${box.left + width / 2}px, ${box.top + height / 2}px, 0) translate(-50%, -50%)`;
         const maxWidthPx = Math.max(24, width - 12) + "px";
-        if (label.style.left !== leftPx) label.style.left = leftPx;
-        if (label.style.top !== topPx) label.style.top = topPx;
+        if (label.style.transform !== transform) label.style.transform = transform;
         if (label.style.maxWidth !== maxWidthPx) label.style.maxWidth = maxWidthPx;
       }
     };

@@ -79,8 +79,7 @@ it("tracks a tab stack's highest alert, clears read completions and follows the 
     map.viewBox.baseVal.width = 1000;
     expect(pane.hasAttribute("data-spatial-status")).toBe(true);
     expect(overlay()?.textContent).toBe("Approval");
-    expect(overlay()?.style.left).toBe("170px");
-    expect(overlay()?.style.top).toBe("140px");
+    expect(overlay()?.style.transform).toBe("translate3d(170px, 140px, 0) translate(-50%, -50%)");
     overview = false;
     expect(await render(working)).toBe("working");
     expect(overlay()).toBeNull();
