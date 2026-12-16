@@ -1318,8 +1318,8 @@ importers:
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(react@19.3.0)(scheduler@0.28.0)
       '@riteofstring/onirigiri':
-        specifier: file:./vendor/onirigiri-0.4.0-beta.2-fc80b42.tgz
-        version: file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-fc80b42.tgz(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
+        specifier: file:./vendor/onirigiri-0.4.0-beta.2-99f6ba1.tgz
+        version: file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-99f6ba1.tgz(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
       '@riteofstring/onirigiri-t3':
         specifier: file:./vendor/onirigiri-t3-0.1.0-61a9d90.tgz
         version: file:apps/spatial/vendor/onirigiri-t3-0.1.0-61a9d90.tgz
@@ -7355,8 +7355,8 @@ packages:
     resolution: {integrity: sha512-ptMdJqLpZh1bJrqZTqtcaJFNoRUFvrVMPbKvhbxkvbwVZIYfbyiqm60H27O+i7TArlcvfuwGDUMJftjkvc37yQ==, tarball: file:apps/spatial/vendor/onirigiri-t3-0.1.0-61a9d90.tgz}
     version: 0.1.0
 
-  '@riteofstring/onirigiri@file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-fc80b42.tgz':
-    resolution: {integrity: sha512-bXrS6n+4LpdWXv8G1uaaN26k5OpIJCeMEC6mSdgmKlbpZB2RFzubVdGsi9m0zYfEPTbwe63fjm6L9zDelU2dRw==, tarball: file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-fc80b42.tgz}
+  '@riteofstring/onirigiri@file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-99f6ba1.tgz':
+    resolution: {integrity: sha512-pSUsn9mOvESlwTpaSFkRQjqtQFXnicGe3PQOTCq1TX4T9pWMxkR40jVJH3nIuUtiAzWrUubJlaRnze/QEJ80FQ==, tarball: file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-99f6ba1.tgz}
     version: 0.4.0-beta.2
     peerDependencies:
       react: '>=18.2.0 <20'
@@ -19222,7 +19222,7 @@ snapshots:
 
   '@riteofstring/onirigiri-t3@file:apps/spatial/vendor/onirigiri-t3-0.1.0-61a9d90.tgz': {}
 
-  '@riteofstring/onirigiri@file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-fc80b42.tgz(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))':
+  '@riteofstring/onirigiri@file:apps/spatial/vendor/onirigiri-0.4.0-beta.2-99f6ba1.tgz(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))':
     dependencies:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
