@@ -363,10 +363,10 @@ export function WorkspaceSettingsPane({
       aria-label="Workspace settings"
       onKeyDown={(event) => {
         if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
-        event.stopPropagation();
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing)
           return;
         event.preventDefault();
+        event.stopPropagation();
         if (editingFlyout) {
           setEditingFlyout(false);
           editRef.current?.focus();

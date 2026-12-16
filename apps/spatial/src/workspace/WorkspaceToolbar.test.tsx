@@ -303,6 +303,19 @@ it("opens a non-modal settings pane and keeps applied values on Escape", async (
   await click("Outside");
   expect(document.activeElement).toBe(button("Outside"));
   await typeHeight("420");
+  const bubbled: string[] = [];
+  const onBubble = (event: KeyboardEvent) => bubbled.push(event.key);
+  window.addEventListener("keydown", onBubble);
+  try {
+    await act(async () => {
+      button("Fade").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true }),
+      );
+    });
+    expect(bubbled).toEqual(["ArrowRight"]);
+  } finally {
+    window.removeEventListener("keydown", onBubble);
+  }
   await key(rowHeight(), "Escape");
   expect(document.activeElement).toBe(button("Workspace controls"));
   expect(button("Advanced workspace controls").getAttribute("aria-expanded")).toBe("false");
