@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE } from "@t3tools/contracts";
 
-import { createPreviewStreamClient, type PreviewStreamControl } from "./serverBrowserStream.ts";
+import {
+  createPreviewFramePainter,
+  createPreviewStreamClient,
+  type PreviewStreamControl,
+} from "./serverBrowserStream.ts";
 
 class FakeSocket extends EventTarget {
   static readonly OPEN = 1;
@@ -263,4 +267,33 @@ describe("preview stream downloads", () => {
       url: "http://preview.test/api/preview-stream/download?threadId=thread&tabId=tab&id=d1&wsTicket=ticket",
     });
   });
+});
+
+it("repaints an idle preview after context restoration until the painter stops", async () => {
+  const drawImage = vi.fn();
+  const canvas = Object.assign(new EventTarget(), {
+    width: 640,
+    height: 480,
+    getContext: () => ({ drawImage }),
+  });
+  const decode = vi.fn(async (_jpeg: Blob) => ({ width: 640, height: 480, close: vi.fn() }));
+  vi.stubGlobal("createImageBitmap", decode);
+  const painter = createPreviewFramePainter(canvas as unknown as HTMLCanvasElement);
+  try {
+    canvas.dispatchEvent(new Event("contextrestored"));
+    expect(decode).not.toHaveBeenCalled();
+    painter.paint(new Uint8Array([1]).buffer);
+    painter.paint(new Uint8Array([2]).buffer);
+    await vi.waitFor(() => expect(drawImage).toHaveBeenCalledTimes(2));
+    canvas.dispatchEvent(new Event("contextrestored"));
+    await vi.waitFor(() => expect(drawImage).toHaveBeenCalledTimes(3));
+    const blob = decode.mock.calls[2]![0];
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([2]));
+    painter.stop();
+    canvas.dispatchEvent(new Event("contextrestored"));
+    expect(decode).toHaveBeenCalledTimes(3);
+  } finally {
+    painter.stop();
+    vi.unstubAllGlobals();
+  }
 });

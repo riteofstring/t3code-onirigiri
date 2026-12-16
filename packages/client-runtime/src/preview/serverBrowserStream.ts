@@ -543,6 +543,7 @@ export function createPreviewFramePainter(
   let stopped = false;
   let decoding = false;
   let waiting: ArrayBuffer | null = null;
+  let lastFrame: ArrayBuffer | null = null;
   const draw = (jpeg: ArrayBuffer) => {
     decoding = true;
     void createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }))
@@ -556,6 +557,7 @@ export function createPreviewFramePainter(
           canvas.height = bitmap.height;
         }
         context.drawImage(bitmap, 0, 0);
+        lastFrame = jpeg;
         bitmap.close();
         onPainted?.();
       })
@@ -567,6 +569,11 @@ export function createPreviewFramePainter(
         if (next && !stopped) draw(next);
       });
   };
+  // A static page may never send another frame after the canvas loses its backing store.
+  const restore = () => {
+    if (!decoding && lastFrame) draw(lastFrame);
+  };
+  canvas.addEventListener("contextrestored", restore);
   return {
     paint: (jpeg) => {
       if (stopped) return;
@@ -574,7 +581,9 @@ export function createPreviewFramePainter(
       else draw(jpeg);
     },
     stop: () => {
+      canvas.removeEventListener("contextrestored", restore);
       stopped = true;
+      lastFrame = null;
       waiting = null;
     },
   };

@@ -28,16 +28,15 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
   measureStage();
 
   const position = () => {
-    const worldTransform = stage.clientWidth > 0 ? parseTransform2D(world.style.transform) : null;
-    const view = worldTransform && stageRect.width > 0 ? stageRect : stage.getBoundingClientRect();
+    const worldTransform = stageRect.width > 0 ? parseTransform2D(world.style.transform) : null;
+    const view = worldTransform ? stageRect : stage.getBoundingClientRect();
     const narrow =
       !columns &&
       (worldTransform && parentWidth > 0
         ? parentWidth
         : (stage.parentElement?.getBoundingClientRect().width ?? view.width)) < 600;
     if (!columns) {
-      const topPx =
-        (worldTransform && stageRect.width > 0 ? stageOffsetTop : stage.offsetTop) + "px";
+      const topPx = (worldTransform ? stageOffsetTop : stage.offsetTop) + "px";
       const heightPx = narrow ? "50px" : view.height + "px";
       if (overlay.style.top !== topPx) overlay.style.top = topPx;
       if (overlay.style.height !== heightPx) overlay.style.height = heightPx;

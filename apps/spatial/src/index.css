@@ -163,8 +163,10 @@
     > :not(:last-child) { font-size: max(12px, calc(var(--status-gap, 0px) * 0.39)); }
   }
 
-  .onirigiri-workspace__stage:has(~ .spatial-group-labels[data-narrow="false"]) {
-    /* Keep stage full-width so entering/exiting overview never snaps 116px horizontally or triggers stage ResizeObserver mid-zoom. */
+  [data-onirigiri-slot="pane"][data-visible="false"]:not([data-focused="true"]):not(
+    :has([data-spatial-preparing], [data-spatial-capturing], [data-spatial-snapshot], [data-onirigiri-recording])
+  ) {
+    content-visibility: hidden;
   }
 }
 
