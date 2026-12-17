@@ -150,7 +150,13 @@ const WORKSPACE_ID = "onirigiri-t3";
 const COMPACT_STAGE_WIDTH = 640;
 const LAYOUT_SETTLE_MS = 150;
 const GROUP_DOCK_TIMEOUT_MS = 15_000;
-const SNAP_CAMERA = { navigation: { durationMs: 0 } };
+const OVERVIEW_CAMERA_MOTION = {
+  overview: {
+    durationMs: 210,
+    easing: (progress: number) => 1 - (1 - progress) ** 3,
+  },
+} as const;
+const SNAP_CAMERA = { ...OVERVIEW_CAMERA_MOTION, navigation: { durationMs: 0 } } as const;
 const FADE_FOCUS_HIGHLIGHT = { style: "fade" } as const;
 
 function stripGroups(mode: string, panes: readonly WorkspacePaneDefinition[]) {
@@ -511,6 +517,8 @@ function SpatialWorkspaceView({
     displayedPictureFor,
     preparedPictureUrl,
     pictureUrl,
+    overviewPreparedPictureUrl,
+    overviewPictureUrl,
     hasFreshPicture,
     canBackgroundPicture,
     picturesLoaded,
@@ -526,6 +534,8 @@ function SpatialWorkspaceView({
     coveredAtRest,
     revealStep,
     focusedAt,
+    useOverviewThumbnails: overview && preferences.overviewZoom !== "auto",
+    focusedPaneId: workspaceRef.current?.getSnapshot().focusedPaneId ?? null,
   });
   const alignment = useFocusAnchorPreference(stageViewport.width);
   const { focusAnchor, changeMode: changeFocusMode } = alignment;
@@ -2225,13 +2235,21 @@ function SpatialWorkspaceView({
         return card;
       }
       const fadeIn = inOverview && cardsAwaitingPicture.current.has(pane.paneId);
+      const useOverviewThumb =
+        inOverview &&
+        preferences.overviewZoom !== "auto" &&
+        pane.paneId !== focusedPaneIdRef.current;
       return (
         <SavedPanePicture
           key={picture.geometryRevision.endsWith("|compact") ? "compact" : "tiled"}
           image={picture.image}
           cssSize={picture.cssSize}
-          preparedUrl={preparedPictureUrl(picture.image)}
-          pictureUrl={pictureUrl}
+          preparedUrl={
+            useOverviewThumb
+              ? overviewPreparedPictureUrl(picture.image)
+              : preparedPictureUrl(picture.image)
+          }
+          pictureUrl={useOverviewThumb ? overviewPictureUrl : pictureUrl}
           summary={card}
           fadeIn={fadeIn}
           mayFade={lifecycle?.isRested}
@@ -2239,7 +2257,15 @@ function SpatialWorkspaceView({
         />
       );
     },
-    [displayedPictureFor, lifecycle, pictureUrl, preparedPictureUrl],
+    [
+      displayedPictureFor,
+      lifecycle,
+      overviewPictureUrl,
+      overviewPreparedPictureUrl,
+      pictureUrl,
+      preferences.overviewZoom,
+      preparedPictureUrl,
+    ],
   );
 
   const [stageElement, setStageElement] = useState<HTMLElement | null>(null);
@@ -2363,9 +2389,11 @@ function SpatialWorkspaceView({
                     ariaLabel="Onirigiri for T3 Code"
                     className="min-h-0 flex-1"
                     compactBreakpoint={fullScreen ? Number.POSITIVE_INFINITY : COMPACT_STAGE_WIDTH}
-                    {...(fullScreenPhase === "swap" || fullScreenPhase === "enter" || snapMaximize
-                      ? { cameraMotion: SNAP_CAMERA }
-                      : {})}
+                    cameraMotion={
+                      fullScreenPhase === "swap" || fullScreenPhase === "enter" || snapMaximize
+                        ? SNAP_CAMERA
+                        : OVERVIEW_CAMERA_MOTION
+                    }
                     chromeComponents={WORKSPACE_CHROME}
                     desktopControlsContainer={preferences.navigationBar ? null : controlsContainer}
                     focusAnchor={

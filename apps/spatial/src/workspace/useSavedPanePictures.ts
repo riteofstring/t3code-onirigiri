@@ -79,6 +79,8 @@ export interface PictureMotion {
   readonly revealStep?: number;
   readonly focusedAt?: (paneId: string) => number;
   readonly moving?: boolean;
+  readonly useOverviewThumbnails?: boolean;
+  readonly focusedPaneId?: string | null;
 }
 
 export type RequestPaneSnapshot = (paneId: string, element: HTMLElement) => number;
@@ -169,6 +171,8 @@ export function useSavedPanePictures(
   displayedPictureFor: (paneId: string) => SavedPanePicture | null;
   preparedPictureUrl: (image: Blob) => string | null;
   pictureUrl: (image: Blob) => string;
+  overviewPreparedPictureUrl: (image: Blob) => string | null;
+  overviewPictureUrl: (image: Blob) => string;
   hasFreshPicture: (paneId: string) => boolean;
   canBackgroundPicture: (paneId: string, visited?: boolean) => boolean;
   picturesLoaded: boolean;
@@ -486,25 +490,30 @@ export function useSavedPanePictures(
     },
     [displayedPictureFor, isCurrentPicture],
   );
+  const useOverviewThumbnails = motion?.useOverviewThumbnails ?? false;
+  const focusedPaneId = motion?.focusedPaneId ?? null;
   useLayoutEffect(() => {
     if (!enabled) return;
-    pictureUrls.retain(
-      new Set(
-        [...contentRevisions.keys()].flatMap((paneId) => {
-          const picture = displayedPictureFor(paneId);
-          return picture ? [picture.image] : [];
-        }),
-      ),
-    );
+    const retained = new Set<Blob>();
+    const overviewOnly = useOverviewThumbnails ? new Set<Blob>() : undefined;
+    for (const paneId of contentRevisions.keys()) {
+      const picture = displayedPictureFor(paneId);
+      if (!picture) continue;
+      retained.add(picture.image);
+      if (overviewOnly && paneId !== focusedPaneId) overviewOnly.add(picture.image);
+    }
+    pictureUrls.retain(retained, overviewOnly);
   }, [
     contentRevisions,
     enabled,
     displayedPictureFor,
+    focusedPaneId,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Geometry, live producers and saved pictures change which picture URLs are displayed.
     geometryVersion,
     pictureUrls,
     liveProducers,
     saved,
+    useOverviewThumbnails,
   ]);
   useEffect(() => () => pictureUrls.dispose(), [pictureUrls]);
   const hasFreshPicture = useCallback(
@@ -765,6 +774,8 @@ export function useSavedPanePictures(
     displayedPictureFor,
     preparedPictureUrl: pictureUrls.preparedUrl,
     pictureUrl: pictureUrls.urlFor,
+    overviewPreparedPictureUrl: pictureUrls.overviewPreparedUrl,
+    overviewPictureUrl: pictureUrls.overviewUrlFor,
     hasFreshPicture,
     canBackgroundPicture,
     picturesLoaded: !enabled || saved !== null,

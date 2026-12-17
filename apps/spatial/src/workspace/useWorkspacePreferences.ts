@@ -51,9 +51,9 @@ export function setPanePicturesEnabled(enabled: boolean) {
 
 export const overviewZoomChoices = [
   { value: "auto", label: "Auto", width: undefined },
-  { value: "far", label: "Far", width: 160 },
-  { value: "medium", label: "Medium", width: 240 },
-  { value: "near", label: "Near", width: 320 },
+  { value: "far", label: "Far", width: 240 },
+  { value: "medium", label: "Medium", width: 380 },
+  { value: "near", label: "Near", width: 560 },
 ] as const;
 
 export const fitCounts = [1, 2, 3, 4] as const;

@@ -13,6 +13,8 @@ const pictures = {
   displayedPictureFor: () => null,
   preparedPictureUrl: () => null,
   pictureUrl: () => "",
+  overviewPreparedPictureUrl: () => null,
+  overviewPictureUrl: () => "",
   hasFreshPicture: () => false,
   canBackgroundPicture: () => false,
   picturesLoaded: true,
