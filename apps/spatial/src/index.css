@@ -395,15 +395,20 @@
       }
     }
   }
-  &[data-axis="columns"] .spatial-group-label:not([hidden]) {
-    top: 0;
-    transform: translateX(-50%);
-    text-align: center;
-    container-type: inline-size;
-    border-bottom: 1px solid var(--guide);
-    height: 41px;
-    display: grid;
-    place-items: center;
+  &[data-axis="columns"] {
+    bottom: auto;
+    height: 44px;
+    background: var(--spatial-group-rail);
+    border-bottom: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
+    .spatial-group-label:not([hidden]) {
+      top: 0;
+      height: 100%;
+      transform: translateX(-50%);
+      text-align: center;
+      container-type: inline-size;
+      display: grid;
+      place-items: center;
+    }
   }
 }
 .spatial-group-label {

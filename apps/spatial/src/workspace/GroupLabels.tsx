@@ -35,21 +35,19 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
       (worldTransform && parentWidth > 0
         ? parentWidth
         : (stage.parentElement?.getBoundingClientRect().width ?? view.width)) < 600;
+    const topPx = (worldTransform ? stageOffsetTop : stage.offsetTop) + "px";
+    if (overlay.style.top !== topPx) overlay.style.top = topPx;
     if (!columns) {
-      const topPx = (worldTransform ? stageOffsetTop : stage.offsetTop) + "px";
       const heightPx = narrow ? "50px" : view.height + "px";
-      if (overlay.style.top !== topPx) overlay.style.top = topPx;
       if (overlay.style.height !== heightPx) overlay.style.height = heightPx;
     }
     let focused: string | null | undefined;
-    let firstTop = Infinity;
     const length = columns ? view.width : view.height;
     const bounds = new Map<string | null, { start: number; end: number }>();
     for (const [pane, id] of panes) {
       const box = paneBoxInStage(pane, worldTransform, () => view);
       if (!box) continue;
       if (pane.dataset.focused === "true") focused = id;
-      firstTop = Math.min(firstTop, box.top);
       const start = columns ? box.left : box.top;
       const end = start + (columns ? box.width : box.height);
       const band = bounds.get(id);
@@ -69,10 +67,6 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
           focused = id;
         }
       }
-    }
-    if (columns && Number.isFinite(firstTop)) {
-      const colTop = Math.max(8, firstTop - 61) + "px";
-      if (overlay.style.top !== colTop) overlay.style.top = colTop;
     }
     for (const [id, label] of names) {
       const band = bounds.get(id);
