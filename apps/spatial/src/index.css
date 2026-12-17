@@ -149,6 +149,7 @@
   }
 
   [data-presentation-mode="overview"] {
+    [data-onirigiri-world-surface] { will-change: transform; }
     [data-onirigiri-slot="minimap"] { display: block; }
     .onirigiri-workspace__grid-cursor { border: 3px solid color-mix(in oklch, var(--foreground) 76%, var(--background)); }
     [data-onirigiri-slot="pane"]:not([data-focused="true"]) {

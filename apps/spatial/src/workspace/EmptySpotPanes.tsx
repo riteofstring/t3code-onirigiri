@@ -108,7 +108,7 @@ function measureGrid(
     y: (y - origin.top) / scale,
   });
   const screen = viewElement.getBoundingClientRect();
-  const overscan = scale < 0.99 ? 0.35 : 1;
+  const overscan = scale < 0.99 ? 0.75 : 1;
   const topLeft = toWorld(
     screen.left - screen.width * overscan,
     screen.top - screen.height * overscan,
@@ -317,9 +317,40 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let covered: { left: number; top: number; right: number; bottom: number; scale: number } | null =
+      null;
     const measure = () => {
       if (latest.current.isCameraMoving?.()) return;
       if (container) delete container.dataset.resizing;
+      const viewElement = stage.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
+      if (viewElement && world.offsetWidth > 0) {
+        const origin = world.getBoundingClientRect();
+        const scale = origin.width / world.offsetWidth || 1;
+        const screen = viewElement.getBoundingClientRect();
+        const viewLeft = (screen.left - origin.left) / scale;
+        const viewTop = (screen.top - origin.top) / scale;
+        const viewRight = (screen.right - origin.left) / scale;
+        const viewBottom = (screen.bottom - origin.top) / scale;
+        if (
+          covered &&
+          Math.abs(covered.scale - scale) < 0.005 &&
+          viewLeft >= covered.left &&
+          viewTop >= covered.top &&
+          viewRight <= covered.right &&
+          viewBottom <= covered.bottom
+        )
+          return;
+        const overscan = scale < 0.99 ? 0.75 : 1;
+        covered = {
+          left: (screen.left - screen.width * overscan - origin.left) / scale,
+          top: (screen.top - screen.height * overscan - origin.top) / scale,
+          right: (screen.right + screen.width * overscan - origin.left) / scale,
+          bottom: (screen.bottom + screen.height * overscan - origin.top) / scale,
+          scale,
+        };
+      } else {
+        covered = null;
+      }
       setGrid(
         measureGrid(
           stage,
