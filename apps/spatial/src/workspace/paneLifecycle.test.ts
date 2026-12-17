@@ -667,6 +667,25 @@ it("pictures unpictured chats behind their overview cards, on-screen and nearest
   expect(store.isMounted("p19")).toBe(false);
 });
 
+it("pictures the visible overview focus before an offscreen previously focused pane", () => {
+  const store = createPaneLifecycleStore(panes, "p0", 1);
+  stores.push(store);
+  store.setPictures((id) => id === "p1" || id === "p0");
+  store.setFocus("p1");
+  store.setFocus("p0");
+  vi.advanceTimersByTime(501);
+  expect(store.isMounted("p1")).toBe(false);
+  store.setPictures((id) => id === "p0");
+  store.setBackgroundPictures(true);
+  store.setOverviewFocus("p20");
+  store.setOverview(true, null);
+  store.setVisible("p20", true);
+  store.setVisible("p21", true);
+  vi.advanceTimersByTime(2001);
+  expect(store.pictureMount("p20")).toBe("background");
+  expect(store.isMounted("p1")).toBe(false);
+});
+
 it("still pictures no chat that is on screen outside overview", () => {
   const store = make();
   store.setPictures(() => false);

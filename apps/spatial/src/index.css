@@ -71,7 +71,8 @@
   [data-onirigiri-slot="pane"][data-spatial-deferred]:not([data-focused="true"]) .onirigiri-pane__live-surface,
   [data-onirigiri-slot="pane"][data-onirigiri-surface-kind="thread"]
     > .onirigiri-pane__content[data-onirigiri-continuous="true"][data-onirigiri-content-ready="false"][data-runtime-state="frozen"]:not([data-onirigiri-overview-capture="true"]):not([data-onirigiri-preloading="true"])
-    .onirigiri-pane__live-content {
+    .onirigiri-pane__live-surface:not([data-onirigiri-recording="staged"])
+    > .onirigiri-pane__live-content:not([data-spatial-capture-live]):not([data-spatial-snapshot]) {
     content-visibility: hidden;
   }
   [data-onirigiri-slot="pane"][data-visible="true"] .onirigiri-pane__live-content[data-spatial-snapshot],

@@ -251,10 +251,13 @@ export function createPaneLifecycleStore(
       )
       .sort(
         (a, b) =>
-          (focusedAt.get(b) ?? 0) - (focusedAt.get(a) ?? 0) ||
-          Number(visible.has(b)) - Number(visible.has(a)) ||
-          distance(a) - distance(b) ||
-          Number(hasCover(a)) - Number(hasCover(b)),
+          (overview
+            ? Number(visible.has(b)) - Number(visible.has(a)) ||
+              distance(a) - distance(b) ||
+              (focusedAt.get(b) ?? 0) - (focusedAt.get(a) ?? 0)
+            : (focusedAt.get(b) ?? 0) - (focusedAt.get(a) ?? 0) ||
+              Number(visible.has(b)) - Number(visible.has(a)) ||
+              distance(a) - distance(b)) || Number(hasCover(a)) - Number(hasCover(b)),
       )[0];
   const nextNeighbour = () =>
     overview
@@ -276,9 +279,9 @@ export function createPaneLifecycleStore(
           )
           .sort(
             (a, b) =>
-              (focusedAt.get(b) ?? 0) - (focusedAt.get(a) ?? 0) ||
               Number(visible.has(b)) - Number(visible.has(a)) ||
-              distance(a) - distance(b),
+              distance(a) - distance(b) ||
+              (focusedAt.get(b) ?? 0) - (focusedAt.get(a) ?? 0),
           )
           .slice(0, DATA_READY)
       : [...panes.keys()]
