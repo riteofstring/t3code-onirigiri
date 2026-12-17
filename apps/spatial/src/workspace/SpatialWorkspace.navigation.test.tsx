@@ -1497,50 +1497,87 @@ it.each(["group-rows", "group-columns"])(
     Object.defineProperty(world, "offsetWidth", { value: 2400 });
     let width = 1200;
     let offset = 0;
-    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const pane = fixture.panes.find((p) => p.paneId === this.dataset.onirigiriPaneId);
-      if (!pane) return new DOMRect(0, 0, width, 900);
-      const x = (pane.slotIndex ?? 0) * 210 + 150;
-      const y = (pane.planeIndex ?? 0) * 310 + 50;
-      return new DOMRect(x + offset, y + offset, 200, 300);
-    });
-    await key("o");
-    await act(() => vi.advanceTimersByTime(1500));
-    const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-label")];
-    expect(labels.map((l) => l.textContent).sort()).toEqual(["Playback", "Playlists"]);
-    await key(columns ? "ArrowRight" : "ArrowDown");
-    await act(() => vi.advanceTimersByTime(500));
-    expect(
-      labels.filter((label) => label.dataset.active === "true").map((label) => label.textContent),
-    ).toEqual(["Playback"]);
-    expect(world.contains(labels[0]!)).toBe(false);
-    const positions = labels.map((label) => (columns ? label.style.left : label.style.top));
-    expect(positions.sort()).toEqual(columns ? ["250px", "460px"] : ["200px", "510px"]);
-    await act(() => {
-      offset = 25;
-      world.style.transform = "translate(25px, 25px)";
-    });
-    expect(labels.map((label) => (columns ? label.style.left : label.style.top)).sort()).toEqual(
-      columns ? ["275px", "485px"] : ["225px", "535px"],
+    const resizeCallbacks = new Set<ResizeObserverCallback>();
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+          resizeCallbacks.add(callback);
+        }
+        observe() {}
+        disconnect() {
+          resizeCallbacks.delete(this.callback);
+        }
+        unobserve() {}
+      },
     );
-    expect(labels.every((label) => label.isConnected && !label.hidden)).toBe(true);
-    await act(() => {
-      width = 390;
-      world.style.transform = "translate(0px, 0px)";
-    });
-    const visibleNames = () =>
-      labels.filter((label) => !label.hidden).map((label) => label.textContent);
-    expect(visibleNames().sort()).toEqual(columns ? ["Playback", "Playlists"] : ["Playback"]);
-    if (!columns) {
-      await key("ArrowUp");
+    try {
+      vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const pane = fixture.panes.find((p) => p.paneId === this.dataset.onirigiriPaneId);
+        if (!pane) return new DOMRect(0, 0, width, 900);
+        const x = (pane.slotIndex ?? 0) * 210 + 150;
+        const y = (pane.planeIndex ?? 0) * 310 + 50;
+        return new DOMRect(x + offset, y + offset, 200, 300);
+      });
+      await key("o");
+      await act(() => vi.advanceTimersByTime(1500));
+      const syncInlineGeometry = () => {
+        for (const el of world.querySelectorAll<HTMLElement>(':scope > [data-onirigiri-slot="pane"]')) {
+          const pane = fixture.panes.find((p) => p.paneId === el.dataset.onirigiriPaneId);
+          if (!pane) continue;
+          const x = (pane.slotIndex ?? 0) * 210 + 150;
+          const y = (pane.planeIndex ?? 0) * 310 + 50;
+          el.style.transform = `translate3d(${x}px, ${y}px, 0px) scale(1)`;
+          el.style.width = "200px";
+          el.style.height = "300px";
+        }
+        world.style.transform = `translate3d(${offset}px, ${offset}px, 0px) scale(1)`;
+      };
+      await act(() => syncInlineGeometry());
+      const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-label")];
+      expect(labels.map((l) => l.textContent).sort()).toEqual(["Playback", "Playlists"]);
+      await key(columns ? "ArrowRight" : "ArrowDown");
       await act(() => vi.advanceTimersByTime(500));
-      expect(visibleNames()).toEqual(["Playlists"]);
+      await act(() => syncInlineGeometry());
+      expect(
+        labels.filter((label) => label.dataset.active === "true").map((label) => label.textContent),
+      ).toEqual(["Playback"]);
+      expect(world.contains(labels[0]!)).toBe(false);
+      const positions = labels.map((label) => (columns ? label.style.left : label.style.top));
+      expect(positions.sort()).toEqual(columns ? ["250px", "460px"] : ["200px", "510px"]);
+      await act(() => {
+        offset = 25;
+        world.style.transform = "translate(25px, 25px)";
+      });
+      expect(labels.map((label) => (columns ? label.style.left : label.style.top)).sort()).toEqual(
+        columns ? ["275px", "485px"] : ["225px", "535px"],
+      );
+      expect(labels.every((label) => label.isConnected && !label.hidden)).toBe(true);
+      await act(() => {
+        width = 390;
+        offset = 0;
+        for (const cb of resizeCallbacks) cb([], {} as ResizeObserver);
+        world.style.transform = "translate(0px, 0px)";
+      });
+      const visibleNames = () =>
+        labels.filter((label) => !label.hidden).map((label) => label.textContent);
+      expect(visibleNames().sort()).toEqual(columns ? ["Playback", "Playlists"] : ["Playback"]);
+      if (!columns) {
+        await key("ArrowUp");
+        await act(() => vi.advanceTimersByTime(500));
+        expect(visibleNames()).toEqual(["Playlists"]);
+      }
+      await key("o");
+      await act(() => vi.advanceTimersByTime(1500));
+      expect(host.querySelector(".spatial-group-labels")).toBeNull();
+    } finally {
+      vi.stubGlobal("ResizeObserver", OriginalResizeObserver);
     }
-    await key("o");
-    await act(() => vi.advanceTimersByTime(1500));
-    expect(host.querySelector(".spatial-group-labels")).toBeNull();
   },
 );
 
@@ -2008,6 +2045,16 @@ it("shows one label per visible group in Strip and keeps distinct IDs with ident
   expect(host.querySelector(".spatial-group-labels")).toBeNull();
   await key("o");
   await act(() => vi.advanceTimersByTime(1500));
+  await act(() => {
+    for (const el of world.querySelectorAll<HTMLElement>(':scope > [data-onirigiri-slot="pane"]')) {
+      const item = fixture.panes.find((p) => p.paneId === el.dataset.onirigiriPaneId);
+      if (!item) continue;
+      el.style.transform = `translate3d(${(item.slotIndex ?? 0) * 210}px, 5px, 0px) scale(1)`;
+      el.style.width = "200px";
+      el.style.height = "300px";
+    }
+    world.style.transform = "translate3d(0px, 0px, 0px) scale(1)";
+  });
   const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-label")];
   expect(labels.map((label) => label.textContent)).toEqual(["Design", "Design"]);
   expect(labels.map((label) => label.style.left)).toEqual(["205px", "520px"]);
