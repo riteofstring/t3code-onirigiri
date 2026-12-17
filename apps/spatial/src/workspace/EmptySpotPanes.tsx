@@ -108,8 +108,15 @@ function measureGrid(
     y: (y - origin.top) / scale,
   });
   const screen = viewElement.getBoundingClientRect();
-  const topLeft = toWorld(screen.left - screen.width, screen.top - screen.height);
-  const bottomRight = toWorld(screen.right + screen.width, screen.bottom + screen.height);
+  const overscan = scale < 0.99 ? 0.35 : 1;
+  const topLeft = toWorld(
+    screen.left - screen.width * overscan,
+    screen.top - screen.height * overscan,
+  );
+  const bottomRight = toWorld(
+    screen.right + screen.width * overscan,
+    screen.bottom + screen.height * overscan,
+  );
   const located = new Map(
     layout.columns.flatMap((column) =>
       column.cells.flatMap((cell) =>
@@ -248,6 +255,7 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
   onAdd: (spot: EmptySpot) => void;
 }) {
   const [grid, setGrid] = useState(empty);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const press = useRef<{ x: number; y: number } | null>(null);
   const latest = useRef({ getLayout, getFocusedPaneId, isCameraMoving });
@@ -362,43 +370,51 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
           width: cell.width,
           height: cell.height,
         }}
-        onPointerEnter={centre}
+        onPointerEnter={(event) => {
+          setHoveredKey(cell.key);
+          centre(event);
+        }}
+        onPointerLeave={() => {
+          setHoveredKey((current) => (current === cell.key ? null : current));
+        }}
       >
-        <button
-          type="button"
-          tabIndex={-1}
-          className="spatial-empty-cell__label"
-          onPointerDown={(event) => {
-            press.current = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
-          }}
-          onClick={(event) => {
-            const start = press.current;
-            press.current = null;
-            if (
-              !start ||
-              event.button !== 0 ||
-              event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey ||
-              Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_TOLERANCE_PX
-            )
-              return;
-            onAdd(cell);
-          }}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
+        {hoveredKey === cell.key ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="spatial-empty-cell__label"
+            onPointerDown={(event) => {
+              press.current = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+            }}
+            onClick={(event) => {
+              const start = press.current;
+              press.current = null;
+              if (
+                !start ||
+                event.button !== 0 ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_TOLERANCE_PX
+              )
+                return;
+              onAdd(cell);
+            }}
           >
-            <path d="M8 3.5v9M3.5 8h9" />
-          </svg>
-          New pane
-        </button>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            >
+              <path d="M8 3.5v9M3.5 8h9" />
+            </svg>
+            New pane
+          </button>
+        ) : null}
       </div>
     )),
     container,

@@ -190,7 +190,7 @@
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 @layer onirigiri {
-  .spatial-workspace .onirigiri-pane[data-onirigiri-presentation-live="true"][data-onirigiri-renderer="dom"][data-visible="true"]
+  .spatial-workspace .onirigiri-pane[data-onirigiri-presentation-live="true"][data-onirigiri-renderer="dom"][data-visible="true"]:not([data-presentation-mode="overview"])
     > .onirigiri-pane__content > .onirigiri-pane__content-surface > .onirigiri-pane__native-surface:not([hidden]) {
     will-change: transform;
   }
@@ -317,6 +317,7 @@
   pointer-events: auto;
   transition: background-color 200ms ease-out;
   animation: spatial-empty-cell-in 320ms ease-out both;
+  [data-presentation-mode="overview"] & { animation: none; }
   &[data-show-grid="true"] { background: var(--spatial-cell); }
   &:hover {
     background: var(--spatial-cell-hover);
