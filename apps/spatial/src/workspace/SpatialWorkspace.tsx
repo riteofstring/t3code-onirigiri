@@ -2329,6 +2329,9 @@ function SpatialWorkspaceView({
         inert={!active}
         className="spatial-workspace relative flex h-full w-full flex-col"
         data-spatial-navigation-bar={String(preferences.navigationBar)}
+        data-spatial-narrow={String(
+          stageViewport.width > 0 && stageViewport.width <= COMPACT_STAGE_WIDTH,
+        )}
         data-spatial-maximized={String(maximizedPaneId !== null)}
         data-spatial-full-screen-transition={fullScreenPhase ?? undefined}
       >

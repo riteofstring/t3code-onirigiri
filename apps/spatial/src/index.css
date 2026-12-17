@@ -116,7 +116,7 @@
   &[data-spatial-navigation-bar="true"]:not([data-spatial-compact="true"]) .spatial-workspace-controls__surface[data-expanded="true"] {
     background: var(--spatial-navigation-bar);
   }
-  &[data-spatial-compact="true"] {
+  &[data-spatial-narrow="true"] {
     .spatial-workspace-controls__reveal {
       position: absolute;
       bottom: 100%;
