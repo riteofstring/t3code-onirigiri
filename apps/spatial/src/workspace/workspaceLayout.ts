@@ -73,17 +73,121 @@ function uniqueColumnId(ids: Set<string>, paneId: string): string {
   return id;
 }
 
-function isHorizontalSplit(column: Pick<WorkspaceColumn, "splitAxis" | "cells">): boolean {
-  return column.splitAxis === "horizontal" && column.cells.length > 1;
+type SplitNode = NonNullable<WorkspaceColumn["splitTree"]>;
+
+function isTreeColumn(column: Pick<WorkspaceColumn, "splitAxis" | "splitTree" | "cells">): boolean {
+  return Boolean(column.splitTree) || (column.splitAxis === "horizontal" && column.cells.length > 1);
+}
+
+function splitTreeForColumn(column: WorkspaceColumn): SplitNode | null {
+  if (column.splitTree) return column.splitTree;
+  const leaves: SplitNode[] = [];
+  for (const cell of column.cells) {
+    if (cell.paneId !== null) leaves.push({ kind: "pane", paneId: cell.paneId, weight: cell.weight });
+  }
+  if (leaves.length === 0) return null;
+  if (leaves.length === 1) return leaves[0]!;
+  return {
+    kind: "split",
+    axis: column.splitAxis === "horizontal" ? "horizontal" : "vertical",
+    weight: 1,
+    children: leaves,
+  };
+}
+
+function insertIntoSplitTree(
+  node: SplitNode,
+  anchorPaneId: string,
+  paneId: string,
+  position: "above" | "below" | "left" | "right",
+): SplitNode {
+  const axis = position === "left" || position === "right" ? "horizontal" : "vertical";
+  const after = position === "below" || position === "right";
+  if (node.kind === "pane") {
+    if (node.paneId !== anchorPaneId) return node;
+    const inserted: SplitNode = { kind: "pane", paneId, weight: 1 };
+    const anchorLeaf: SplitNode = { ...node, weight: 1 };
+    return {
+      kind: "split",
+      axis,
+      weight: node.weight,
+      children: after ? [anchorLeaf, inserted] : [inserted, anchorLeaf],
+    };
+  }
+  if (node.axis === axis) {
+    const directIndex = node.children.findIndex(
+      (child) => child.kind === "pane" && child.paneId === anchorPaneId,
+    );
+    if (directIndex !== -1) {
+      const target = node.children[directIndex]!;
+      const children = [...node.children];
+      children.splice(after ? directIndex + 1 : directIndex, 0, {
+        kind: "pane",
+        paneId,
+        weight: target.weight,
+      });
+      return { ...node, children };
+    }
+  }
+  let changed = false;
+  const children = node.children.map((child) => {
+    const next = insertIntoSplitTree(child, anchorPaneId, paneId, position);
+    if (next !== child) changed = true;
+    return next;
+  });
+  return changed ? { ...node, children } : node;
+}
+
+function pruneSplitTree(node: SplitNode, livePaneIds: ReadonlySet<string>): SplitNode | null {
+  if (node.kind === "pane") return livePaneIds.has(node.paneId) ? node : null;
+  const children: SplitNode[] = [];
+  for (const child of node.children) {
+    const pruned = pruneSplitTree(child, livePaneIds);
+    if (pruned) children.push(pruned);
+  }
+  if (children.length === 0) return null;
+  if (children.length === 1) return { ...children[0]!, weight: node.weight };
+  return { ...node, children };
+}
+
+function replaceInSplitTree(node: SplitNode, fromPaneId: string, toPaneId: string): SplitNode {
+  if (node.kind === "pane") {
+    return node.paneId === fromPaneId ? { ...node, paneId: toPaneId } : node;
+  }
+  let changed = false;
+  const children = node.children.map((child) => {
+    const next = replaceInSplitTree(child, fromPaneId, toPaneId);
+    if (next !== child) changed = true;
+    return next;
+  });
+  return changed ? { ...node, children } : node;
+}
+
+function splitTreeMetadata(
+  tree: SplitNode | null,
+): Pick<WorkspaceColumn, "splitAxis" | "splitTree"> {
+  if (!tree || tree.kind === "pane") return {};
+  if (tree.axis === "vertical" && tree.children.every((child) => child.kind === "pane")) {
+    return {};
+  }
+  if (tree.axis === "horizontal" && tree.children.every((child) => child.kind === "pane")) {
+    return { splitAxis: "horizontal", splitTree: tree };
+  }
+  return { splitTree: tree };
+}
+
+function stripSplitMeta(column: WorkspaceColumn): WorkspaceColumn {
+  const { splitAxis: _axis, splitTree: _tree, ...rest } = column;
+  return rest;
 }
 
 function columnHeight(
   cells: readonly Cell[],
   rowGap: number,
-  horizontal = false,
+  treeSized = false,
 ): number | undefined {
   if (cells.some((cell) => cell.heightPx === undefined)) return undefined;
-  if (horizontal) return Math.max(...cells.map((cell) => cell.heightPx!));
+  if (treeSized) return Math.max(...cells.map((cell) => cell.heightPx!));
   return cells.reduce((sum, cell) => sum + cell.heightPx!, 0) + rowGap * (cells.length - 1);
 }
 
@@ -98,11 +202,11 @@ function fillHeight(
   cells: readonly Cell[],
   height: number | undefined,
   rowGap: number,
-  horizontal = false,
+  treeSized = false,
 ): Cell[] {
   const open = cells.map(({ heightPx: _, ...cell }) => cell);
   if (height === undefined) return open;
-  if (horizontal) return open.map((cell) => ({ ...cell, heightPx: height }));
+  if (treeSized) return open.map((cell) => ({ ...cell, heightPx: height }));
   const available = Math.max(0, height - rowGap * (cells.length - 1));
   const heights = distributeHeights(
     open.map((cell) => cell.weight ?? 1),
@@ -112,18 +216,17 @@ function fillHeight(
 }
 
 function withCells(column: WorkspaceColumn, cells: readonly Cell[], rowGap: number): WorkspaceColumn {
-  const horizontal = isHorizontalSplit(column);
-  const nextHorizontal = column.splitAxis === "horizontal" && cells.length > 1;
-  const base = nextHorizontal
-    ? column
-    : (() => {
-        const { splitAxis: _, ...rest } = column;
-        return rest;
-      })();
+  const wasTree = isTreeColumn(column);
+  const liveIds = new Set(cells.map((cell) => cell.paneId).filter((id): id is string => id !== null));
+  const existingTree = splitTreeForColumn(column);
+  const prunedTree = existingTree ? pruneSplitTree(existingTree, liveIds) : null;
+  const meta = splitTreeMetadata(prunedTree);
+  const nextTree = Boolean(meta.splitTree) || (meta.splitAxis === "horizontal" && cells.length > 1);
+  const base = { ...stripSplitMeta(column), ...meta };
   if (cells.length === column.cells.length) return { ...base, cells: [...cells] };
   return {
     ...base,
-    cells: fillHeight(cells, columnHeight(column.cells, rowGap, horizontal), rowGap, nextHorizontal),
+    cells: fillHeight(cells, columnHeight(column.cells, rowGap, wasTree), rowGap, nextTree),
   };
 }
 
@@ -438,7 +541,7 @@ export interface SplitPlacement {
 export function splitPlacementOf(layout: OnirigiriLayout, paneId: string): SplitPlacement | null {
   const column = findColumn(layout.columns, paneId);
   if (!column || column.cells.length < 2) return null;
-  const horizontal = isHorizontalSplit(column);
+  const horizontal = column.splitAxis === "horizontal";
   const at = column.cells.findIndex((c) => c.paneId === paneId);
   const before = column.cells[at - 1]?.paneId;
   if (before) return { anchorPaneId: before, position: horizontal ? "right" : "below" };
@@ -458,7 +561,6 @@ export function placePaneInSplit(
   );
   if (!moving || !target) return layout;
   const anchor = target.cells.findIndex((c) => c.paneId === anchorPaneId);
-  const horizontal = position === "left" || position === "right";
   const at = position === "below" || position === "right" ? anchor + 1 : anchor;
   const columns = layout.columns
     .filter((c) => c !== moving)
@@ -467,12 +569,15 @@ export function placePaneInSplit(
       if (c !== target) return shifted;
       const cells: Cell[] = [...c.cells];
       cells.splice(at, 0, { paneId, reserved: false, weight: cells[anchor]!.weight });
-      const prevHeight = columnHeight(c.cells, rowGap, isHorizontalSplit(c));
-      const { splitAxis: _, ...base } = shifted;
+      const prevTree = splitTreeForColumn(c);
+      const nextTreeNode = prevTree ? insertIntoSplitTree(prevTree, anchorPaneId, paneId, position) : null;
+      const meta = splitTreeMetadata(nextTreeNode);
+      const prevHeight = columnHeight(c.cells, rowGap, isTreeColumn(c));
+      const treeSized = Boolean(meta.splitTree) || meta.splitAxis === "horizontal";
       return {
-        ...base,
-        ...(horizontal ? { splitAxis: "horizontal" as const } : {}),
-        cells: fillHeight(cells, prevHeight, rowGap, horizontal),
+        ...stripSplitMeta(shifted),
+        ...meta,
+        cells: fillHeight(cells, prevHeight, rowGap, treeSized),
       };
     });
   return withColumns(layout, columns, paneId);
@@ -490,7 +595,7 @@ function expelPane(
   const at = side === "left" ? slot(source) : slot(source) + 1;
   const ids = new Set(layout.columns.map((c) => c.columnId));
   const { heightPx: _, ...expelled } = cell;
-  const height = columnHeight(source.cells, rowGap, isHorizontalSplit(source));
+  const height = columnHeight(source.cells, rowGap, isTreeColumn(source));
   const columns = layout.columns.map((c) => {
     const shifted = shiftSlot(c, source.planeIndex, at, 1);
     return c === source
@@ -501,9 +606,8 @@ function expelPane(
         )
       : shifted;
   });
-  const { splitAxis: _splitAxis, ...sourceBase } = source;
   columns.push({
-    ...sourceBase,
+    ...stripSplitMeta(source),
     columnId: uniqueColumnId(ids, paneId),
     cells: [height === undefined ? { ...expelled, weight: 1 } : { ...expelled, weight: 1, heightPx: height }],
     slotIndex: at,
@@ -593,19 +697,26 @@ export function replacePane(
   const shift = (c: WorkspaceColumn) =>
     emptied ? shiftSlot(c, source.planeIndex, slot(source) + 1, -1) : c;
   const columns = layout.columns.flatMap((c) => {
-    if (c === target)
+    if (c === target) {
+      const nextCells = c.cells.flatMap((cell) =>
+        cell.paneId === fromPaneId
+          ? [{ ...cell, paneId: toPaneId }]
+          : cell.paneId === toPaneId
+            ? []
+            : [cell],
+      );
+      const replacedTree = c.splitTree ? replaceInSplitTree(c.splitTree, fromPaneId, toPaneId) : null;
+      const liveIds = new Set(
+        nextCells.map((cell) => cell.paneId).filter((id): id is string => id !== null),
+      );
+      const meta = replacedTree ? splitTreeMetadata(pruneSplitTree(replacedTree, liveIds)) : {};
       return [
         {
-          ...shift(c),
-          cells: c.cells.flatMap((cell) =>
-            cell.paneId === fromPaneId
-              ? [{ ...cell, paneId: toPaneId }]
-              : cell.paneId === toPaneId
-                ? []
-                : [cell],
-          ),
+          ...(c.splitTree ? { ...stripSplitMeta(shift(c)), ...meta } : shift(c)),
+          cells: nextCells,
         },
       ];
+    }
     if (c === source)
       return emptied
         ? []
@@ -662,31 +773,31 @@ export function fitRows(
   const split = new Map<number, number>();
   if (!uniform) {
     for (const column of layout.columns) {
-      const horizontal = isHorizontalSplit(column);
-      const heights = column.cells.length === 1 || horizontal ? lone : split;
+      const treeSized = isTreeColumn(column);
+      const heights = column.cells.length === 1 || treeSized ? lone : split;
       heights.set(
         column.planeIndex,
         Math.max(
           heights.get(column.planeIndex) ?? 0,
-          columnHeight(column.cells, rowGap, horizontal) ?? rowHeight,
+          columnHeight(column.cells, rowGap, treeSized) ?? rowHeight,
         ),
       );
     }
   }
   let changed = false;
   const columns = layout.columns.map((c) => {
-    const horizontal = isHorizontalSplit(c);
+    const treeSized = isTreeColumn(c);
     const height = uniform
       ? rowHeight
       : Math.min(maxRowHeight, lone.get(c.planeIndex) ?? split.get(c.planeIndex)!);
     if (
-      (c.cells.length === 1 || horizontal) &&
+      (c.cells.length === 1 || treeSized) &&
       c.cells.every((cell) => cell.heightPx === (height === rowHeight ? undefined : height))
     )
       return c;
     const cells =
-      c.cells.length === 1 || horizontal
-        ? fillHeight(c.cells, height === rowHeight ? undefined : height, rowGap, horizontal)
+      c.cells.length === 1 || treeSized
+        ? fillHeight(c.cells, height === rowHeight ? undefined : height, rowGap, treeSized)
         : splitHeights(c.cells, height, rowGap);
     if (c.cells.every((cell, i) => cell.heightPx === cells[i]!.heightPx)) return c;
     changed = true;

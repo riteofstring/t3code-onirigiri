@@ -639,6 +639,41 @@ it("splits a pane left or right inside the same cell with horizontal splitAxis",
   expect(capped.columns[1]!.cells.map((cell) => cell.heightPx)).toEqual([900, 900]);
 });
 
+it("nests a top/bottom split inside one side of a left/right split without flattening the cell", () => {
+  const layout = stripLayout(["left", "rightTop", "rightBottom"]);
+  const sideBySide = dockPane(layout, "rightTop", "left", "right");
+  const nested = dockPane(sideBySide, "rightBottom", "rightTop", "below");
+  assertOnirigiriLayout(nested);
+  expect(columnsOf(nested)).toEqual([["left", "rightTop", "rightBottom"]]);
+  expect(nested.columns[0]!.splitTree).toEqual({
+    kind: "split",
+    axis: "horizontal",
+    weight: 1,
+    children: [
+      { kind: "pane", paneId: "left", weight: 1 },
+      {
+        kind: "split",
+        axis: "vertical",
+        weight: 1,
+        children: [
+          { kind: "pane", paneId: "rightTop", weight: 1 },
+          { kind: "pane", paneId: "rightBottom", weight: 1 },
+        ],
+      },
+    ],
+  });
+  const pruned = dockPane(nested, "rightBottom", "left", "new-column");
+  expect(pruned.columns[0]!.splitTree).toEqual({
+    kind: "split",
+    axis: "horizontal",
+    weight: 1,
+    children: [
+      { kind: "pane", paneId: "left", weight: 1 },
+      { kind: "pane", paneId: "rightTop", weight: 1 },
+    ],
+  });
+});
+
 const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({
   ...layout,
   columns: layout.columns.map((column) => ({

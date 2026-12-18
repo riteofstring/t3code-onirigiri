@@ -47,6 +47,7 @@
     --onirigiri-muted: var(--muted-foreground);
     --onirigiri-edge: var(--border);
     --onirigiri-divider: var(--border);
+    --onirigiri-radius: calc(var(--radius) * 1.5);
     --onirigiri-focus: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
     --onirigiri-focus-ring-size: 0px;
     --onirigiri-control: transparent;
