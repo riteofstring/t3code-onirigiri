@@ -4,13 +4,16 @@
 
 .spatial-workspace {
   isolation: isolate;
-  background: var(--spatial-stage);
+  background-color: var(--spatial-stage);
+  background-image: var(--theme-background-image, none);
+  background-size: cover;
+  background-position: center;
   --spatial-compact-toolbar-height: 52px;
   --spatial-stage: color-mix(in oklch, var(--background) 94%, var(--foreground));
   --spatial-group-rail: color-mix(in oklch, var(--background) 97%, var(--foreground));
   --spatial-navigation-bar: var(--card);
-  --spatial-cell: color-mix(in oklch, var(--color-neutral-950) 93.5%, var(--foreground));
-  --spatial-cell-hover: color-mix(in oklch, var(--color-neutral-950) 89.5%, var(--foreground));
+  --spatial-cell: color-mix(in oklch, var(--background) 93.5%, var(--foreground));
+  --spatial-cell-hover: color-mix(in oklch, var(--background) 89.5%, var(--foreground));
 
   &:not(.dark *) {
     --spatial-cell: color-mix(in oklch, var(--background) 91.5%, var(--foreground));
@@ -176,9 +179,9 @@
 
 .dark .spatial-workspace {
   --alert-fill: 24%;
-  --spatial-stage: color-mix(in oklch, var(--color-neutral-950) 95.75%, var(--foreground));
+  --spatial-stage: color-mix(in oklch, var(--background) 95.75%, var(--foreground));
   --spatial-group-rail: color-mix(in oklch, var(--background) 97%, var(--foreground));
-  --spatial-navigation-bar: color-mix(in oklch, var(--color-neutral-950) 98%, var(--foreground));
+  --spatial-navigation-bar: color-mix(in oklch, var(--background) 98%, var(--foreground));
 }
 
 @media (pointer: fine) {
@@ -187,10 +190,10 @@
 
 :is(.spatial-thread-pane, .spatial-draft-pane) [data-slot="sidebar-inset"] { height: 100%; }
 
-*, *::before, *::after { --tw-drop-shadow: initial; box-shadow: none; text-shadow: none; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 @layer onirigiri {
+  .spatial-workspace .onirigiri-pane { box-shadow: none; }
   .spatial-workspace .onirigiri-pane[data-onirigiri-presentation-live="true"][data-onirigiri-renderer="dom"][data-visible="true"]:not([data-presentation-mode="overview"])
     > .onirigiri-pane__content > .onirigiri-pane__content-surface > .onirigiri-pane__native-surface:not([hidden]) {
     will-change: transform;

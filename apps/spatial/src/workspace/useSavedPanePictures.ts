@@ -11,10 +11,12 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { useTheme } from "@t3tools/web/src/hooks/useTheme";
 import { useClientSettings } from "@t3tools/web/src/hooks/useSettings";
+import { readAppliedThemeCss, subscribeThemeCss } from "@t3tools/web/src/themeCss";
 import { useVisibleThreadShells } from "@t3tools/web/src/state/entities";
 
 import {
@@ -39,7 +41,10 @@ interface PaneContentRevision {
 
 const themeKey = () => {
   const root = document.documentElement;
-  return `${root.classList.contains("dark") ? "dark" : "light"}:${root.dataset.themeId ?? ""}`;
+  const base = `${root.classList.contains("dark") ? "dark" : "light"}:${root.dataset.themeId ?? ""}`;
+  const style = root.getAttribute("style") ?? "";
+  const css = readAppliedThemeCss();
+  return style || css ? `${base}:${style}:${css}` : base;
 };
 const syncedPanes = new Map<string, PaneContentRevision & { visualRevision: number }>();
 
@@ -108,6 +113,7 @@ const otherPanePictures = (() => {
 })();
 export function usePanePictureTheme(): string {
   const { theme, resolvedTheme, themeHalves } = useTheme();
+  const customCss = useSyncExternalStore(subscribeThemeCss, readAppliedThemeCss, () => "");
   const fonts = useClientSettings((settings) =>
     JSON.stringify([
       settings.fontFamilySans,
@@ -119,7 +125,7 @@ export function usePanePictureTheme(): string {
       settings.fontSmoothing,
     ]),
   );
-  return `${themeHalves?.[resolvedTheme] ?? theme}|${resolvedTheme}|${fonts}`;
+  return `${themeHalves?.[resolvedTheme] ?? theme}|${resolvedTheme}|${fonts}${customCss ? `|${customCss}` : ""}`;
 }
 
 export function markPaneSynced(
@@ -320,16 +326,19 @@ export function useSavedPanePictures(
     };
     resolution.addEventListener("change", pixelRatioChanged);
     let theme = themeKey();
-    const themeObserver = new MutationObserver(() => {
+    const syncTheme = () => {
       if (observedStageRef.current !== stage || themeKey() === theme) return;
       theme = themeKey();
       setGeometryVersion((version) => version + 1);
-    });
+    };
+    const themeObserver = new MutationObserver(syncTheme);
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "data-theme-id"],
+      attributeFilter: ["class", "data-theme-id", "style"],
     });
+    const unsubscribeThemeCss = subscribeThemeCss(syncTheme);
     stopObservingStageRef.current = () => {
+      unsubscribeThemeCss();
       themeObserver.disconnect();
       compactObserver.disconnect();
       delete workspace.dataset.spatialCompact;
