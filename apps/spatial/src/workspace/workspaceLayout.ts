@@ -253,11 +253,17 @@ function columnsByRow(columns: WorkspaceColumn[]) {
 function orderSidebarColumns(
   columns: WorkspaceColumn[],
   desiredSlots: ReadonlyMap<string | null, number>,
+  draftIds?: ReadonlySet<string>,
 ) {
   for (const row of columnsByRow(columns).values()) {
     const slots = row.map(slot).sort((a, b) => a - b);
-    const rank = (c: WorkspaceColumn) =>
-      Math.min(...c.cells.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
+    const rank = (c: WorkspaceColumn) => {
+      const anchored = draftIds
+        ? c.cells.filter((cell) => cell.paneId !== null && !draftIds.has(cell.paneId))
+        : c.cells;
+      const source = anchored.length > 0 ? anchored : c.cells;
+      return Math.min(...source.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
+    };
     row.sort((a, b) => rank(a) - rank(b));
     row.forEach((c, i) => {
       c.slotIndex = slots[i]!;
@@ -273,6 +279,9 @@ function alignGroupRows(
 ) {
   const destinations = new Map<string | null, number>();
   const desiredSlots = new Map<string | null, number>();
+  const draftIds = new Set(
+    fresh.panes.filter((pane) => pane.surfaceKind === "draft").map((pane) => pane.paneId),
+  );
   for (const column of fresh.columns) {
     for (const { paneId } of column.cells) {
       destinations.set(paneId, column.planeIndex);
@@ -298,7 +307,7 @@ function alignGroupRows(
     );
     aligned.push({ ...withCells(column, cells, rowGap), planeIndex, slotIndex });
   }
-  orderSidebarColumns(aligned, desiredSlots);
+  orderSidebarColumns(aligned, desiredSlots, draftIds);
   return aligned;
 }
 

@@ -674,6 +674,23 @@ it("nests a top/bottom split inside one side of a left/right split without flatt
   });
 });
 
+it("keeps a thread column in its sidebar slot when a draft tab splits into it", () => {
+  const base = stripLayout(["thread:e:draft", "thread:e:first", "thread:e:target", "thread:e:last"]);
+  const fresh = {
+    ...base,
+    panes: base.panes.map((pane) =>
+      pane.paneId === "thread:e:draft" ? { ...pane, surfaceKind: "draft" } : pane,
+    ),
+  };
+  const split = dockPane(fresh, "thread:e:draft", "thread:e:target", "left");
+  const reconciled = reconcilePaneLayout(fresh, split, "thread:e:draft", 0, "group-rows");
+  expect(columnsOf(reconciled)).toEqual([
+    ["thread:e:first"],
+    ["thread:e:draft", "thread:e:target"],
+    ["thread:e:last"],
+  ]);
+});
+
 const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({
   ...layout,
   columns: layout.columns.map((column) => ({
