@@ -261,8 +261,13 @@ function orderSidebarColumns(
       const anchored = draftIds
         ? c.cells.filter((cell) => cell.paneId !== null && !draftIds.has(cell.paneId))
         : c.cells;
-      const source = anchored.length > 0 ? anchored : c.cells;
-      return Math.min(...source.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
+      if (anchored.length > 0) {
+        return Math.min(...anchored.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
+      }
+      const ranks = c.cells
+        .map((cell) => desiredSlots.get(cell.paneId))
+        .filter((value): value is number => value !== undefined);
+      return ranks.length > 0 ? Math.max(...ranks) : Infinity;
     };
     row.sort((a, b) => rank(a) - rank(b));
     row.forEach((c, i) => {

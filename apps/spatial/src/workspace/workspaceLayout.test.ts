@@ -691,6 +691,30 @@ it("keeps a thread column in its sidebar slot when a draft tab splits into it", 
   ]);
 });
 
+it("keeps a draft-hosted tab group in its sidebar slot when a sibling draft tab splits out of it", () => {
+  const base = stripLayout([
+    "thread:e:detached-draft",
+    "thread:e:first",
+    "thread:e:host-draft",
+    "thread:e:last",
+  ]);
+  const fresh = {
+    ...base,
+    panes: base.panes.map((pane) =>
+      pane.paneId === "thread:e:detached-draft" || pane.paneId === "thread:e:host-draft"
+        ? { ...pane, surfaceKind: "draft" }
+        : pane,
+    ),
+  };
+  const split = dockPane(fresh, "thread:e:detached-draft", "thread:e:host-draft", "left");
+  const reconciled = reconcilePaneLayout(fresh, split, "thread:e:detached-draft", 0, "group-rows");
+  expect(columnsOf(reconciled)).toEqual([
+    ["thread:e:first"],
+    ["thread:e:detached-draft", "thread:e:host-draft"],
+    ["thread:e:last"],
+  ]);
+});
+
 const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({
   ...layout,
   columns: layout.columns.map((column) => ({
