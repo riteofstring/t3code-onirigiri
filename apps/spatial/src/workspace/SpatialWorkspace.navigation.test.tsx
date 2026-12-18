@@ -134,7 +134,7 @@ vi.mock("@t3tools/web/src/state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@t3tools/web/src/state/entities")>()),
   readEnvironmentThreadGroupsEnabled: () => true,
   readThreadShells: () => fixture.shells,
-  useThreadShells: () => fixture.shells,
+  useVisibleThreadShells: () => fixture.shells,
   readThreadShell: (ref: { environmentId: string; threadId: string }) =>
     fixture.shells.find(
       (thread) => thread.id === ref.threadId && thread.environmentId === ref.environmentId,

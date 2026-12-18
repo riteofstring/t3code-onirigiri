@@ -15,7 +15,7 @@ import {
 
 import { useTheme } from "@t3tools/web/src/hooks/useTheme";
 import { useClientSettings } from "@t3tools/web/src/hooks/useSettings";
-import { useThreadShells } from "@t3tools/web/src/state/entities";
+import { useVisibleThreadShells } from "@t3tools/web/src/state/entities";
 
 import {
   MAX_SAVED,
@@ -189,7 +189,7 @@ export function useSavedPanePictures(
   const isPresented = motion?.isPresented;
   const coveredAtRest = motion?.coveredAtRest;
   const revealStep = motion?.revealStep ?? 0;
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const pictureTheme = usePanePictureTheme();
   const [saved, setSaved] = useState<ReadonlyMap<string, SavedPanePicture> | null>(null);
   const savedRef = useRef(saved);

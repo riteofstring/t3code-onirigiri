@@ -79,7 +79,7 @@ vi.mock("@t3tools/web/src/hooks/useSettings", () => ({
 }));
 let shells: { key: string; value: unknown[] } | null = null;
 vi.mock("@t3tools/web/src/state/entities", () => ({
-  useThreadShells: () => {
+  useVisibleThreadShells: () => {
     const key = JSON.stringify([store.threadIds, store.updatedAt, store.runtimeStatus]);
     if (shells?.key !== key)
       shells = {

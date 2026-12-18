@@ -59,7 +59,7 @@ import { useNewThreadHandler } from "@t3tools/web/src/hooks/useHandleNewThread";
 import {
   readThreadShell,
   readThreadShells,
-  useThreadShells,
+  useVisibleThreadShells,
 } from "@t3tools/web/src/state/entities";
 
 import { ToolPaneView } from "./ToolPaneView";
@@ -326,7 +326,7 @@ function SpatialWorkspaceView({
       }),
     ),
   );
-  const threadShells = useThreadShells();
+  const threadShells = useVisibleThreadShells();
   const [heldDraftPaneIds, setHeldDraftPaneIds] = useState<ReadonlySet<string>>(() => new Set());
   const shownThreadKey = threadShells
     .map((thread) => threadPaneId(thread.environmentId, thread.id))

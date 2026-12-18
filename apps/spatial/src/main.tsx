@@ -6,7 +6,7 @@ import { AppRoot } from "@t3tools/web/src/AppRoot";
 import { ChatSurfaceContext } from "@t3tools/web/src/components/chatSurface";
 import { SidebarPresentationContext } from "@t3tools/web/src/components/sidebar/sidebarPresentation";
 import { whenLocaleReady } from "@t3tools/web/src/i18n/runtime";
-import { trackKeyboardLayout } from "@t3tools/web/src/keyboardLayout";
+import { trackKeyboardLayout } from "@t3tools/shared/keyboardLayout";
 import { chunkLoadState } from "@t3tools/web/src/lib/chunkReloadGuard";
 
 import "./index.css";

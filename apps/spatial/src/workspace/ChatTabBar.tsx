@@ -1,4 +1,4 @@
-import { useThreadShells } from "@t3tools/web/src/state/entities";
+import { useVisibleThreadShells } from "@t3tools/web/src/state/entities";
 import { memo, useMemo } from "react";
 
 import { isElectron } from "@t3tools/web/src/env";
@@ -26,7 +26,7 @@ export const ChatTabBar = memo(function ChatTabBar({
   onMenu: (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => void;
   focused: boolean;
 }) {
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const tabs = useMemo(() => {
     const byPane = new Map<string, (typeof threads)[number]>(
       threads.map((thread) => [threadPaneId(thread.environmentId, thread.id), thread]),

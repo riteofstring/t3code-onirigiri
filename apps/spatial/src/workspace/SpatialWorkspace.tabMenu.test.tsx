@@ -32,7 +32,7 @@ vi.mock("@t3tools/web/src/state/entities", async (importOriginal) => {
   const shells = ["owner", "a", "b", "c"].map((id) => ({ environmentId: "e", id, title: id }));
   return {
     ...(await importOriginal<typeof import("@t3tools/web/src/state/entities")>()),
-    useThreadShells: () => shells,
+    useVisibleThreadShells: () => shells,
   };
 });
 vi.mock("@tanstack/react-router", () => {

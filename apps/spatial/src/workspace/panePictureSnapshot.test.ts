@@ -8,7 +8,7 @@ import { PICTURE_REST_MS } from "./panePictureIdle";
 vi.mock("@riteofstring/onirigiri", () => ({ captureOnirigiriPanePicture: vi.fn() }));
 vi.mock("@t3tools/web/src/hooks/useTheme", () => ({ useTheme: vi.fn() }));
 vi.mock("@t3tools/web/src/hooks/useSettings", () => ({ useClientSettings: vi.fn() }));
-vi.mock("@t3tools/web/src/state/entities", () => ({ useThreadShells: vi.fn() }));
+vi.mock("@t3tools/web/src/state/entities", () => ({ useVisibleThreadShells: vi.fn() }));
 vi.mock("./useWorkspacePanes", () => ({ threadPaneId: vi.fn() }));
 const native = vi.mocked(captureOnirigiriPanePicture);
 const picture = { image: new Blob(["native pixels"]), cssSize: { width: 400, height: 600 } };

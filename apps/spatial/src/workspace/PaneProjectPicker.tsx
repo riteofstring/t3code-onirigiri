@@ -13,7 +13,7 @@ import { ProjectFavicon } from "@t3tools/web/src/components/ProjectFavicon";
 import { CommandDialog, CommandDialogPopup } from "@t3tools/web/src/components/ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@t3tools/web/src/components/ui/tooltip";
 import { primaryServerKeybindingsAtom } from "@t3tools/web/src/state/server";
-import { useProjects, useThreadShells } from "@t3tools/web/src/state/entities";
+import { useProjects, useVisibleThreadShells } from "@t3tools/web/src/state/entities";
 
 type PickedProject = ReturnType<typeof useProjects>[number];
 
@@ -98,7 +98,7 @@ export function PaneProjectPicker({
 
 function ProjectResults({ onSelect }: { onSelect: (project: PickedProject) => void }) {
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [query, setQuery] = useState("");
   const [highlighted, setHighlighted] = useState<string | null>(null);

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ChatTabBar } from "./ChatTabBar";
 
 vi.mock("@t3tools/web/src/state/entities", () => ({
-  useThreadShells: () => [{ environmentId: "env 1", id: "t/1", title: "First" }],
+  useVisibleThreadShells: () => [{ environmentId: "env 1", id: "t/1", title: "First" }],
 }));
 
 let host: HTMLDivElement;

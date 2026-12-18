@@ -4,7 +4,7 @@ import type { ChatSurfaceProps } from "@t3tools/web/src/components/chatSurface";
 import { SidebarInset } from "@t3tools/web/src/components/ui/sidebar";
 import {
   useAllEnvironmentShellsBootstrapped,
-  useThreadShells,
+  useVisibleThreadShells,
 } from "@t3tools/web/src/state/entities";
 
 import { SpatialWorkspace } from "./SpatialWorkspace";
@@ -14,7 +14,7 @@ function SpatialChatSurface({ target, background, children }: ChatSurfaceProps) 
     select: (location) => location.pathname.startsWith("/pull-requests"),
   });
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
-  const hasThreads = useThreadShells().some((thread) => thread.archivedAt === null);
+  const hasThreads = useVisibleThreadShells().some((thread) => thread.archivedAt === null);
   const workspaceShown = !onOtherPage && (target !== null || !bootstrapped || hasThreads);
   return (
     <>
