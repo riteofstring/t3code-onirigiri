@@ -12,6 +12,7 @@ function trackGroups(
   bands: HTMLElement | null,
   labels: Groups,
   columns: boolean,
+  showColors: boolean,
 ) {
   const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
   if (!world) return;
@@ -146,7 +147,7 @@ function trackGroups(
       const group = labels.get(pane.dataset.onirigiriPaneId ?? "");
       if (group === undefined) continue;
       panes.set(pane, group?.id ?? null);
-      const color = groupIconColor(group?.icon);
+      const color = showColors ? groupIconColor(group?.icon) : undefined;
       if (color) pane.dataset.groupColor = color;
       else delete pane.dataset.groupColor;
       motion.observe(pane, { attributeFilter: ["style", "data-focused"] });
@@ -174,11 +175,13 @@ export function GroupLabels({
   labels,
   columns,
   overview = true,
+  showColors = true,
 }: {
   workspace: HTMLElement;
   labels: Groups;
   columns: boolean;
   overview?: boolean;
+  showColors?: boolean;
 }) {
   const overlay = useRef<HTMLDivElement>(null);
   const bands = useRef<HTMLDivElement>(null);
@@ -189,7 +192,7 @@ export function GroupLabels({
     if (!groups.has(id)) {
       groups.set(id, {
         name: group?.name ?? "Ungrouped",
-        color: groupIconColor(group?.icon),
+        color: showColors ? groupIconColor(group?.icon) : undefined,
       });
     }
   }
@@ -204,8 +207,8 @@ export function GroupLabels({
   useLayoutEffect(() => {
     if (!stage || !active) return;
     if (!overlay.current && !bands.current) return;
-    return trackGroups(stage, overlay.current, bands.current, labels, columns);
-  }, [stage, labels, columns, overview, active]);
+    return trackGroups(stage, overlay.current, bands.current, labels, columns, showColors);
+  }, [stage, labels, columns, overview, active, showColors]);
   if (!stage || !active) return null;
   const axis = columns ? "columns" : "rows";
   return (

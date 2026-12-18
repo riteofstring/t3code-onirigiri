@@ -2480,6 +2480,7 @@ function SpatialWorkspaceView({
             labels={labels}
             columns={layoutMode !== "group-rows"}
             overview={overview}
+            showColors={preferences.groupColors}
           />
         )}
         <EmptySpotGrid

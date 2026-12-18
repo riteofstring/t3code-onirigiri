@@ -108,6 +108,7 @@ export interface WorkspacePreferences {
   focusOnClick: boolean;
   overviewMinimap: boolean;
   overviewStatuses: boolean;
+  groupColors: boolean;
   showMinimap: boolean;
   toolTabs: boolean;
   terminalBelow: boolean;
@@ -134,6 +135,7 @@ const defaults: WorkspacePreferences = {
   focusOnClick: false,
   overviewMinimap: false,
   overviewStatuses: false,
+  groupColors: true,
   showMinimap: true,
   toolTabs: true,
   terminalBelow: false,
