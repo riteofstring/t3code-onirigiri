@@ -1,4 +1,8 @@
-import type { OnirigiriWorkspaceHandle, OnirigiriShortcutBindings } from "@riteofstring/onirigiri";
+import type {
+  OnirigiriWorkspaceHandle,
+  OnirigiriShortcutBindings,
+  WorkspaceSplitNode,
+} from "@riteofstring/onirigiri";
 import type { ThreadGroup } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useComposerDraftStore } from "@t3tools/web/src/composerDraftStore";
@@ -66,12 +70,45 @@ function isChat(pane: WorkspacePaneDefinition) {
   return pane.surfaceKind === "thread" || pane.surfaceKind === "draft";
 }
 
-function withinSplit(workspace: OnirigiriWorkspaceHandle, delta: number) {
-  const { row, column, split } = workspace.getSnapshot().cursor;
+function splitTreeContains(node: WorkspaceSplitNode, paneId: string): boolean {
+  return node.kind === "pane"
+    ? node.paneId === paneId
+    : node.children.some((child) => splitTreeContains(child, paneId));
+}
+
+function hasSplitTreeNeighbor(
+  node: WorkspaceSplitNode,
+  paneId: string,
+  direction: "left" | "right" | "up" | "down",
+): boolean {
+  if (node.kind === "pane") return false;
+  const index = node.children.findIndex((child) => splitTreeContains(child, paneId));
+  if (index === -1) return false;
+  if (hasSplitTreeNeighbor(node.children[index]!, paneId, direction)) return true;
+  const axis = direction === "left" || direction === "right" ? "horizontal" : "vertical";
+  if (node.axis !== axis) return false;
+  const delta = directionDelta[direction];
+  return index + delta >= 0 && index + delta < node.children.length;
+}
+
+function withinSplit(
+  workspace: OnirigiriWorkspaceHandle,
+  direction: "left" | "right" | "up" | "down",
+) {
+  const { focusedPaneId, cursor } = workspace.getSnapshot();
+  const { row, column, split } = cursor;
   const owner = workspace
     .getLayout()
     .columns.find((c) => c.planeIndex === row && (c.slotIndex ?? c.index) === column);
-  return !!owner?.cells[split + delta];
+  if (!owner || owner.cells.length < 2) return false;
+  if (owner.splitTree && focusedPaneId) {
+    return hasSplitTreeNeighbor(owner.splitTree, focusedPaneId, direction);
+  }
+  const delta = directionDelta[direction];
+  if (owner.splitAxis === "horizontal") {
+    return (direction === "left" || direction === "right") && !!owner.cells[split + delta];
+  }
+  return (direction === "up" || direction === "down") && !!owner.cells[split + delta];
 }
 
 function moveDraft(draft: WorkspaceDraft, group: Destination) {
@@ -156,7 +193,7 @@ export function usePaneGroups(
     if (!pane) return false;
     const delta = directionDelta[direction];
     const columns = mode === "group-columns";
-    if (!columns && withinSplit(workspace, delta)) return workspace.movePane(direction);
+    if (withinSplit(workspace, direction)) return workspace.movePane(direction);
     if (!isChat(pane)) {
       toastManager.add({ type: "info", title: "Only chats can move between sidebar groups." });
       return true;
