@@ -10,6 +10,12 @@ conversation, terminal, browser, file view and diff is a pane on a niri-style ca
 in rows and columns, pan across them and zoom out to an overview. T3 Code's sidebar, settings and
 providers are unchanged.
 
+<p align="center">
+  <a href="https://onirigiri.dev/t3"><img src="docs/onirigiri/images/workspace.gif" alt="Option and the arrow keys move focus between chat panes beside T3 Code's thread sidebar, then the workspace zooms out to an overview of every chat, terminal and file pane" width="880"></a>
+</p>
+
+<p align="center"><em>Switch between panes with Option + arrows, then zoom out to see them all. <a href="https://onirigiri.dev/t3">Watch the full video</a>.</em></p>
+
 This is an alpha. It is not made, endorsed or supported by the T3 Code team.
 
 ## Install
