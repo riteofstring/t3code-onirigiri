@@ -404,6 +404,19 @@ export function WorkspaceSettingsPane({
             groupMode={groupMode}
             onGridModeChange={onGridModeChange}
           />
+          {gridMode !== "freeform" && (
+            <ToggleRow
+              label="Group colors"
+              ariaLabel="Group colors"
+              tooltip="Tint group rows and columns using their sidebar group colors."
+              value={preferences.groupColors ? "on" : "off"}
+              onChange={(value) => update({ groupColors: value === "on" })}
+              options={[
+                { value: "on", label: "On" },
+                { value: "off", label: "Off" },
+              ]}
+            />
+          )}
         </section>
         <section className="spatial-settings-sizes" aria-label="Pane size">
           <div className="spatial-settings-layout">
@@ -594,15 +607,6 @@ export function WorkspaceSettingsPane({
             >
               <rect x="2" y="2" width="12" height="12" rx="2" />
               <rect x="7" y="7" width="5" height="5" rx="1" />
-            </Option>
-            <Option
-              label="Group colors"
-              detail="Tint group rows and columns using their sidebar group colors."
-              active={preferences.groupColors}
-              onChange={(groupColors) => update({ groupColors })}
-            >
-              <rect x="2" y="3" width="12" height="4" rx="1.5" />
-              <rect x="2" y="9" width="12" height="4" rx="1.5" />
             </Option>
           </div>
         </section>
