@@ -48,9 +48,16 @@ layout or **Sidebar groups** to follow the sidebar. Moving chats between groups 
 the sidebar and keeps their working folders. Each combination remembers its own layout.
 Changes appear immediately while the settings pane is open. Use Option on macOS and Alt elsewhere.
 
-In **Sidebar groups**, overview labels each row or column. Press **Option + Control + ↑/↓** to move
-a chat pane and its tabs into the adjacent group. In Columns mode use **←/→** instead. Moving
-to **Ungrouped** removes group membership. Each conversation keeps its project.
+In **Sidebar groups**, overview labels each row or column and draws a colored edge line for groups
+that have a sidebar icon color (toggleable under **Layout → Group colors**). Press
+**Option + Control + ↑/↓** to move a chat pane and its tabs into the adjacent group. In Columns mode
+use **←/→** instead. Moving to **Ungrouped** removes group membership. Each conversation keeps its
+project.
+
+You can split tabs **left, right, above, or below** inside the same cell — including nested 2D
+splits — via drag-and-drop or the tab context menu. Internal split dividers stay draggable and
+rearrangeable in both normal and Full screen views. The spatial workspace also follows T3 Code's
+custom themes, background images, and pane border radius.
 
 The minimap shows a blue ring while a chat works and a green check when a completed reply
 is unread. A red exclamation marks a failure, an amber one a usage limit, and a shield an
@@ -87,7 +94,7 @@ The [Onirigiri guide](docs/onirigiri/README.md#using-the-workspace) covers the r
 - The Windows build leaves out the runtime T3 Code installs into a WSL distro, so running agents
   in WSL is untested and may not work.
 - The app does not update itself. Download newer builds from Releases.
-- This branch includes T3 Code nightly `0.1.17-nightly.20261212.6133`.
+- This branch includes T3 Code nightly `0.1.17-nightly.20261218.6431`.
 
 ## Reporting problems
 

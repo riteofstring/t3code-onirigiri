@@ -86,8 +86,14 @@ organization choice. Each combination has its own saved layout.
   In Strip, panes follow sidebar order. Choose Freeform to reorder them independently.
 
 Every chat keeps its working folder. In 2D, **Sidebar groups** starts with one row per group. Choose **Columns** to move left and right between groups
-and up and down within a group. Ungrouped chats come last. If you only see one group, check
-**Settings → Labs → Thread groups** and assign chats to groups in the sidebar.
+and up and down within a group. Ungrouped chats come last. Groups with a sidebar icon color show a
+colored edge line along their row or column; toggle this under **Layout → Group colors**. If you
+only see one group, check **Settings → Labs → Thread groups** and assign chats to groups in the
+sidebar.
+Drag a tab to any edge of a pane (or right-click a tab) to split it left, right, above, or below
+inside the same cell, including nested 2D splits. Internal split dividers remain resizable and
+rearrangeable even in **Full screen** mode. The workspace follows T3 Code's custom themes,
+background images, and border radius.
 The settings pane overlays the right side of the workspace. Try layouts and sizes while you work.
 Changes apply immediately. Close the pane with **×** or press **Escape** inside it to keep working
 with the full workspace visible. The browser remembers each layout separately.
