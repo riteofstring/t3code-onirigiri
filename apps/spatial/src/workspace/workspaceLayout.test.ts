@@ -616,6 +616,22 @@ it("docks a pane in a new column to the right of another, from either side or ou
   expect(out.cursor).toEqual({ column: 2, row: 0, split: 0 });
 });
 
+it("docks a pane in a new column to the left of another, from either side or out of a split", () => {
+  const layout = stripLayout(["a", "b", "c", "d"]);
+  const fromRight = dockPane(layout, "d", "a", "left");
+  assertOnirigiriLayout(fromRight);
+  expect(columnsOf(fromRight)).toEqual([["d"], ["a"], ["b"], ["c"]]);
+  expect(fromRight.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1, 2, 3]);
+  const fromLeft = dockPane(layout, "a", "c", "left");
+  assertOnirigiriLayout(fromLeft);
+  expect(columnsOf(fromLeft)).toEqual([["b"], ["a"], ["c"], ["d"]]);
+  const split = dockPane(layout, "d", "b", "below");
+  const out = dockPane(split, "d", "b", "left");
+  assertOnirigiriLayout(out);
+  expect(columnsOf(out)).toEqual([["a"], ["d"], ["b"], ["c"]]);
+  expect(out.cursor).toEqual({ column: 1, row: 0, split: 0 });
+});
+
 const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({
   ...layout,
   columns: layout.columns.map((column) => ({

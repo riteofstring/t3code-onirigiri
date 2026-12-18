@@ -586,7 +586,7 @@ export function replacePane(
   return withColumns({ ...layout, panes }, columns, focusedId);
 }
 
-export type DockSide = "above" | "below" | "right";
+export type DockSide = "above" | "below" | "left" | "right";
 
 export function dockPane(
   layout: OnirigiriLayout,
@@ -599,14 +599,16 @@ export function dockPane(
   const movingCol = findColumn(layout.columns, paneId);
   if (!movingCol || !findColumn(layout.columns, anchorPaneId)) return layout;
   const lone = movingCol.cells.length > 1 ? expelPane(layout, paneId, "right", rowGap) : layout;
-  if (side !== "right")
+  if (side === "above" || side === "below")
     return placePaneInSplit(lone, paneId, { anchorPaneId, position: side }, rowGap);
   const anchor = findColumn(lone.columns, anchorPaneId)!;
   const moving = findColumn(lone.columns, paneId)!;
   const before = moving.planeIndex === anchor.planeIndex && slot(moving) < slot(anchor);
+  const targetSlot =
+    side === "left" ? slot(anchor) - (before ? 1 : 0) : slot(anchor) + (before ? 0 : 1);
   return placePane(lone, paneId, {
     plane: anchor.planeIndex,
-    slot: slot(anchor) + (before ? 0 : 1),
+    slot: targetSlot,
     matchPaneId: anchorPaneId,
   });
 }

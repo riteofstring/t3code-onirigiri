@@ -968,7 +968,8 @@ function SpatialWorkspaceView({
         pendingDockRef.current.delete(paneId);
         if (!anchor) continue;
         if (grouped && moving.laneGroup?.id !== anchor.laneGroup?.id) continue;
-        if (layoutMode === "group-columns" && dock.side === "right") continue;
+        if (layoutMode === "group-columns" && (dock.side === "left" || dock.side === "right"))
+          continue;
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
       }
       if (grouped && next !== reconciled)
@@ -1818,6 +1819,9 @@ function SpatialWorkspaceView({
         case "split-down":
           dockTab(source, source.paneId, "below");
           return;
+        case "split-left":
+          dockTab(source, source.paneId, "left");
+          return;
         case "new-column":
           dockTab(source, source.paneId, "right");
           return;
@@ -1851,6 +1855,7 @@ function SpatialWorkspaceView({
   );
   const tabDragHandlers = useMemo<TabDragHandlers>(
     () => ({
+      allowHorizontalSplit: layoutMode !== "group-columns",
       accepts: (source, paneId) => {
         const pane = panesRef.current?.find((candidate) => candidate.paneId === paneId);
         if (!pane) return null;
@@ -1895,7 +1900,7 @@ function SpatialWorkspaceView({
         dockTab(source, target.paneId, target.side);
       },
     }),
-    [applyChatTabs, chatTabs.groupsRef, dockTab, getPanes, moveToolTab, transferTab],
+    [applyChatTabs, chatTabs.groupsRef, dockTab, getPanes, layoutMode, moveToolTab, transferTab],
   );
   const startTabDrag = useCallback(
     (source: TabDragSource, event: React.PointerEvent<HTMLElement>) =>

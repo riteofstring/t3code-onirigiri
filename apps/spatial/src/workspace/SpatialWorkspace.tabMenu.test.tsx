@@ -296,6 +296,7 @@ it("offers split, new column and close actions for a tab among siblings, without
   const [items, position] = fixture.menu.mock.calls[0]!;
   expect(items.map((item: { id: string }) => item.id)).toEqual([
     "split-down",
+    "split-left",
     "new-column",
     "close",
     "close-others",
@@ -332,6 +333,14 @@ it("moves a tab to a new column right after its pane", async () => {
   const panes = stored();
   expect(panes[1]!.surface).toEqual(tabs[0]);
   expect(columns()).toEqual([["thread:e:owner"], ["tool-group"], [panes[1]!.paneId]]);
+});
+
+it("splits a tab into a new column to the left of its pane", async () => {
+  await mount();
+  await openMenu("diff", "split-left");
+  const panes = stored();
+  expect(panes[1]!.surface).toEqual(tabs[0]);
+  expect(columns()).toEqual([["thread:e:owner"], [panes[1]!.paneId], ["tool-group"]]);
 });
 
 it("closes every selected tab when the menu opens on one of them", async () => {

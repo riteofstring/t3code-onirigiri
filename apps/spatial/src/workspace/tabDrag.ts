@@ -10,7 +10,7 @@ export interface TabDragSource {
   readonly tabCount: number;
 }
 
-export type TabDropSide = "above" | "below";
+export type TabDropSide = "above" | "below" | "left" | "right";
 
 export type TabDropTarget =
   | { readonly kind: "into"; readonly paneId: string; readonly index: number }
@@ -38,6 +38,7 @@ export interface TabDragState {
 export interface TabDragHandlers {
   readonly accepts: (source: TabDragSource, paneId: string) => "tabs" | "split" | null;
   readonly drop: (source: TabDragSource, target: TabDropTarget) => void;
+  readonly allowHorizontalSplit?: boolean;
 }
 
 const DRAG_THRESHOLD_PX = 6;
@@ -68,7 +69,31 @@ export function useTabDrag(): TabDragState | null {
 const SIDE_LABEL: Record<TabDropSide, string> = {
   above: "Above",
   below: "Below",
+  left: "Left",
+  right: "Right",
 };
+
+export function resolveDropSide(
+  box: { readonly left: number; readonly top: number; readonly width: number; readonly height: number },
+  x: number,
+  y: number,
+  chromeHeightPx: number,
+  allowHorizontalSplit: boolean,
+): TabDropSide {
+  const bodyTop = box.top + chromeHeightPx;
+  const bodyHeight = Math.max(1, box.top + box.height - bodyTop);
+  const ny = Math.min(1, Math.max(0, (y - bodyTop) / bodyHeight));
+  if (!allowHorizontalSplit) return ny < 0.5 ? "above" : "below";
+  const nx = Math.min(1, Math.max(0, (x - box.left) / Math.max(1, box.width)));
+  const distLeft = nx;
+  const distRight = 1 - nx;
+  const distTop = ny;
+  const distBottom = 1 - ny;
+  const minDist = Math.min(distLeft, distRight, distTop, distBottom);
+  if (minDist === distLeft) return "left";
+  if (minDist === distRight) return "right";
+  return minDist === distTop ? "above" : "below";
+}
 
 function paneElementAt(x: number, y: number): HTMLElement | null {
   for (const element of document.elementsFromPoint(x, y)) {
@@ -123,10 +148,18 @@ function resolveTabDropZone(
     };
   }
   if (paneId === source.paneId && source.tabCount < 2) return null;
-  const side: TabDropSide = y - box.top < box.height / 2 ? "above" : "below";
+  const side = resolveDropSide(
+    box,
+    x,
+    y,
+    accepted === "tabs" ? DROP_CHROME_HEIGHT_PX : 0,
+    handlers.allowHorizontalSplit !== false,
+  );
   const half = {
     above: { x: box.left, y: box.top, width: box.width, height: box.height / 2 },
     below: { x: box.left, y: box.top + box.height / 2, width: box.width, height: box.height / 2 },
+    left: { x: box.left, y: box.top, width: box.width / 2, height: box.height },
+    right: { x: box.left + box.width / 2, y: box.top, width: box.width / 2, height: box.height },
   }[side];
   return {
     target: { kind: "side", paneId, side },
