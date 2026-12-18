@@ -1,19 +1,36 @@
-import type { ThreadGroup } from "@t3tools/contracts";
+import type { ProjectIconColor, ThreadGroup } from "@t3tools/contracts";
+import { groupIconColor } from "@t3tools/web/src/projectIconColors";
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { paneBoxInStage, parseTransform2D } from "./worldPaneGeometry";
 
 type Groups = ReadonlyMap<string, ThreadGroup | null>;
 
-function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, columns: boolean) {
+function trackGroups(
+  stage: HTMLElement,
+  overlay: HTMLElement | null,
+  bands: HTMLElement | null,
+  labels: Groups,
+  columns: boolean,
+) {
   const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
   if (!world) return;
   const panes = new Map<HTMLElement, string | null>();
   const names = new Map(
-    Array.from(overlay.children, (element) => {
-      const label = element as HTMLElement;
-      return [label.dataset.groupId ?? null, label] as const;
-    }),
+    overlay
+      ? Array.from(overlay.children, (element) => {
+          const label = element as HTMLElement;
+          return [label.dataset.groupId ?? null, label] as const;
+        })
+      : [],
+  );
+  const bandElements = new Map(
+    bands
+      ? Array.from(bands.children, (element) => {
+          const band = element as HTMLElement;
+          return [band.dataset.groupId ?? null, band] as const;
+        })
+      : [],
   );
 
   let stageRect = { left: 0, top: 0, width: 0, height: 0 };
@@ -35,11 +52,13 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
       (worldTransform && parentWidth > 0
         ? parentWidth
         : (stage.parentElement?.getBoundingClientRect().width ?? view.width)) < 600;
-    const topPx = (worldTransform ? stageOffsetTop : stage.offsetTop) + "px";
-    if (overlay.style.top !== topPx) overlay.style.top = topPx;
-    if (!columns) {
-      const heightPx = narrow ? "50px" : view.height + "px";
-      if (overlay.style.height !== heightPx) overlay.style.height = heightPx;
+    if (overlay) {
+      const topPx = (worldTransform ? stageOffsetTop : stage.offsetTop) + "px";
+      if (overlay.style.top !== topPx) overlay.style.top = topPx;
+      if (!columns) {
+        const heightPx = narrow ? "50px" : view.height + "px";
+        if (overlay.style.height !== heightPx) overlay.style.height = heightPx;
+      }
     }
     let focused: string | null | undefined;
     const length = columns ? view.width : view.height;
@@ -56,8 +75,10 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
         band.end = Math.max(band.end, end);
       } else bounds.set(id, { start, end });
     }
-    const narrowValue = String(narrow);
-    if (overlay.dataset.narrow !== narrowValue) overlay.dataset.narrow = narrowValue;
+    if (overlay) {
+      const narrowValue = String(narrow);
+      if (overlay.dataset.narrow !== narrowValue) overlay.dataset.narrow = narrowValue;
+    }
     if (narrow && focused === undefined) {
       let largest = 0;
       for (const [id, band] of bounds) {
@@ -89,12 +110,35 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
         if (label.style.top !== topPx) label.style.top = topPx;
       }
     }
+    for (const [id, bandEl] of bandElements) {
+      const band = bounds.get(id);
+      const start = Math.max(0, band?.start ?? length);
+      const end = Math.min(length, band?.end ?? 0);
+      const extent = end - start;
+      const hidden = extent <= 0;
+      if (bandEl.hidden !== hidden) bandEl.hidden = hidden;
+      if (hidden) continue;
+      const activeValue = String(id === focused);
+      if (bandEl.dataset.active !== activeValue) bandEl.dataset.active = activeValue;
+      if (columns) {
+        const leftPx = start + "px";
+        const widthPx = extent + "px";
+        if (bandEl.style.left !== leftPx) bandEl.style.left = leftPx;
+        if (bandEl.style.width !== widthPx) bandEl.style.width = widthPx;
+      } else {
+        const topPx = start + "px";
+        const heightPx = extent + "px";
+        if (bandEl.style.top !== topPx) bandEl.style.top = topPx;
+        if (bandEl.style.height !== heightPx) bandEl.style.height = heightPx;
+      }
+    }
   };
 
   const motion = new MutationObserver(position);
   const observe = () => {
     motion.disconnect();
     motion.observe(world, { attributeFilter: ["style"] });
+    for (const pane of panes.keys()) delete pane.dataset.groupColor;
     panes.clear();
     for (const pane of world.querySelectorAll<HTMLElement>(
       ':scope > [data-onirigiri-slot="pane"]',
@@ -102,6 +146,9 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
       const group = labels.get(pane.dataset.onirigiriPaneId ?? "");
       if (group === undefined) continue;
       panes.set(pane, group?.id ?? null);
+      const color = groupIconColor(group?.icon);
+      if (color) pane.dataset.groupColor = color;
+      else delete pane.dataset.groupColor;
       motion.observe(pane, { attributeFilter: ["style", "data-focused"] });
     }
     position();
@@ -118,6 +165,7 @@ function trackGroups(stage: HTMLElement, overlay: HTMLElement, labels: Groups, c
     resize.disconnect();
     membership.disconnect();
     motion.disconnect();
+    for (const pane of panes.keys()) delete pane.dataset.groupColor;
   };
 }
 
@@ -125,33 +173,79 @@ export function GroupLabels({
   workspace,
   labels,
   columns,
+  overview = true,
 }: {
   workspace: HTMLElement;
   labels: Groups;
   columns: boolean;
+  overview?: boolean;
 }) {
   const overlay = useRef<HTMLDivElement>(null);
+  const bands = useRef<HTMLDivElement>(null);
   const stage = workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
-  useLayoutEffect(() => {
-    if (stage && overlay.current) return trackGroups(stage, overlay.current, labels, columns);
-  }, [stage, labels, columns]);
-  if (!stage) return null;
-  const groups = new Map(
-    Array.from(labels.values(), (group) => [group?.id ?? null, group?.name ?? "Ungrouped"]),
+  const groups = new Map<string | null, { name: string; color: ProjectIconColor | undefined }>();
+  for (const group of labels.values()) {
+    const id = group?.id ?? null;
+    if (!groups.has(id)) {
+      groups.set(id, {
+        name: group?.name ?? "Ungrouped",
+        color: groupIconColor(group?.icon),
+      });
+    }
+  }
+  const coloredGroups = Array.from(groups).filter(
+    (entry): entry is [string | null, { name: string; color: ProjectIconColor }] =>
+      entry[1].color !== undefined,
   );
-  return createPortal(
-    <div ref={overlay} className="spatial-group-labels" data-axis={columns ? "columns" : "rows"}>
-      {Array.from(groups, ([id, name]) => (
-        <span
-          key={id === null ? "ungrouped" : "group:" + id}
-          data-group-id={id ?? undefined}
-          className="spatial-group-label"
-          dir="auto"
-        >
-          <span>{name}</span>
-        </span>
-      ))}
-    </div>,
-    columns ? stage : (stage.parentElement ?? stage),
+  const active = overview || coloredGroups.length > 0;
+  useLayoutEffect(() => {
+    if (!stage || !active) return;
+    if (!overlay.current && !bands.current) return;
+    return trackGroups(stage, overlay.current, bands.current, labels, columns);
+  }, [stage, labels, columns, overview, active]);
+  if (!stage || !active) return null;
+  const axis = columns ? "columns" : "rows";
+  return (
+    <>
+      {coloredGroups.length > 0
+        ? createPortal(
+            <div
+              ref={bands}
+              className="spatial-group-bands"
+              data-axis={axis}
+              data-overview={String(overview)}
+              aria-hidden="true"
+            >
+              {coloredGroups.map(([id, { color }]) => (
+                <div
+                  key={id === null ? "ungrouped" : "group:" + id}
+                  data-group-id={id ?? undefined}
+                  data-group-color={color}
+                  className="spatial-group-band"
+                />
+              ))}
+            </div>,
+            stage,
+          )
+        : null}
+      {overview
+        ? createPortal(
+            <div ref={overlay} className="spatial-group-labels" data-axis={axis}>
+              {Array.from(groups, ([id, { name, color }]) => (
+                <span
+                  key={id === null ? "ungrouped" : "group:" + id}
+                  data-group-id={id ?? undefined}
+                  data-group-color={color}
+                  className="spatial-group-label"
+                  dir="auto"
+                >
+                  <span>{name}</span>
+                </span>
+              ))}
+            </div>,
+            columns ? stage : (stage.parentElement ?? stage),
+          )
+        : null}
+    </>
   );
 }

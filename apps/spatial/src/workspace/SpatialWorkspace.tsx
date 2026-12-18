@@ -2459,11 +2459,12 @@ function SpatialWorkspaceView({
               groups={chatTabs.groups}
             />
           )}
-        {active && overview && labels && stageElement && (
+        {active && labels && stageElement && (
           <GroupLabels
             workspace={stageElement}
             labels={labels}
             columns={layoutMode !== "group-rows"}
+            overview={overview}
           />
         )}
         <EmptySpotGrid
