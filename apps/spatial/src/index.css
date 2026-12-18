@@ -524,16 +524,6 @@ html[data-theme-id]:not([data-theme-id=""]) .spatial-workspace {
     background: var(--spatial-group-rail);
     border-radius: 4px;
   }
-  &[data-group-color] > span {
-    background: color-mix(in oklch, var(--spatial-group-color) 15%, var(--spatial-group-rail));
-    border: 1px solid color-mix(in oklch, var(--spatial-group-color) 36%, transparent);
-    box-shadow: inset 3px 0 0 var(--spatial-group-color);
-    padding-inline-start: 9px;
-  }
-  &[data-group-color][data-active="true"] > span {
-    background: color-mix(in oklch, var(--spatial-group-color) 23%, var(--spatial-group-rail));
-    border-color: color-mix(in oklch, var(--spatial-group-color) 58%, transparent);
-  }
 }
 @container (width < 110px) {
   .spatial-group-labels[data-axis="columns"] .spatial-group-label > span {
