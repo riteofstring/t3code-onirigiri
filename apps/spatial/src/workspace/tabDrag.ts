@@ -73,8 +73,8 @@ const SIDE_LABEL: Record<TabDropSide, string> = {
   right: "Right",
 };
 
-export const MIN_SPLIT_PANE_WIDTH_PX = 280;
-export const MIN_SPLIT_PANE_HEIGHT_PX = 220;
+export const MIN_SPLIT_PANE_WIDTH_PX = 320;
+export const MIN_SPLIT_PANE_HEIGHT_PX = 340;
 const SPLIT_GAP_PX = 12;
 
 export function splitAvailability(box: { readonly width: number; readonly height: number }): {

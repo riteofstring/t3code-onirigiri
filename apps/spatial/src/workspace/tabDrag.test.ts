@@ -24,15 +24,15 @@ describe("resolveDropSide", () => {
       horizontal: true,
       vertical: true,
     });
-    expect(splitAvailability({ width: 420, height: 600 })).toEqual({
+    expect(splitAvailability({ width: 500, height: 720 })).toEqual({
       horizontal: false,
       vertical: true,
     });
-    expect(splitAvailability({ width: 800, height: 360 })).toEqual({
+    expect(splitAvailability({ width: 800, height: 500 })).toEqual({
       horizontal: true,
       vertical: false,
     });
-    expect(splitAvailability({ width: 420, height: 360 })).toEqual({
+    expect(splitAvailability({ width: 500, height: 500 })).toEqual({
       horizontal: false,
       vertical: false,
     });
