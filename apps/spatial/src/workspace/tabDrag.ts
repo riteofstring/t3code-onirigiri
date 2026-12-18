@@ -73,18 +73,36 @@ const SIDE_LABEL: Record<TabDropSide, string> = {
   right: "Right",
 };
 
+export const MIN_SPLIT_PANE_WIDTH_PX = 280;
+export const MIN_SPLIT_PANE_HEIGHT_PX = 220;
+const SPLIT_GAP_PX = 12;
+
+export function splitAvailability(box: { readonly width: number; readonly height: number }): {
+  readonly horizontal: boolean;
+  readonly vertical: boolean;
+} {
+  return {
+    horizontal: box.width <= 0 || box.width >= MIN_SPLIT_PANE_WIDTH_PX * 2 + SPLIT_GAP_PX,
+    vertical: box.height <= 0 || box.height >= MIN_SPLIT_PANE_HEIGHT_PX * 2 + SPLIT_GAP_PX,
+  };
+}
+
 export function resolveDropSide(
   box: { readonly left: number; readonly top: number; readonly width: number; readonly height: number },
   x: number,
   y: number,
   chromeHeightPx: number,
   allowHorizontalSplit: boolean,
-): TabDropSide {
+  allowVerticalSplit = true,
+): TabDropSide | null {
+  const canHorizontal = allowHorizontalSplit && box.width > 0;
+  if (!canHorizontal && !allowVerticalSplit) return null;
   const bodyTop = box.top + chromeHeightPx;
   const bodyHeight = Math.max(1, box.top + box.height - bodyTop);
   const ny = Math.min(1, Math.max(0, (y - bodyTop) / bodyHeight));
-  if (!allowHorizontalSplit || box.width <= 0) return ny < 0.5 ? "above" : "below";
+  if (!canHorizontal) return ny < 0.5 ? "above" : "below";
   const nx = Math.min(1, Math.max(0, (x - box.left) / box.width));
+  if (!allowVerticalSplit) return nx < 0.5 ? "left" : "right";
   const distLeft = nx;
   const distRight = 1 - nx;
   const distTop = ny;
@@ -148,13 +166,16 @@ function resolveTabDropZone(
     };
   }
   if (paneId === source.paneId && source.tabCount < 2) return null;
+  const room = splitAvailability(box);
   const side = resolveDropSide(
     box,
     x,
     y,
     accepted === "tabs" ? DROP_CHROME_HEIGHT_PX : 0,
-    handlers.allowHorizontalSplit !== false,
+    handlers.allowHorizontalSplit !== false && room.horizontal,
+    room.vertical,
   );
+  if (!side) return null;
   const half = {
     above: { x: box.left, y: box.top, width: box.width, height: box.height / 2 },
     below: { x: box.left, y: box.top + box.height / 2, width: box.width, height: box.height / 2 },

@@ -102,7 +102,12 @@ import {
 import { workspaceCommandForKey, type WorkspaceCommand } from "./workspaceCommands";
 import { groupShortcuts, usePaneGroups } from "./usePaneGroups";
 import { useChatTabs } from "./useChatTabs";
-import { beginTabDrag, type TabDragHandlers, type TabDragSource } from "./tabDrag";
+import {
+  beginTabDrag,
+  splitAvailability,
+  type TabDragHandlers,
+  type TabDragSource,
+} from "./tabDrag";
 import { TabDragOverlay } from "./TabDragOverlay";
 import { ChatTabBar } from "./ChatTabBar";
 import { tabMenuItems, type TabMenuSource } from "./tabMenu";
@@ -1805,8 +1810,12 @@ function SpatialWorkspaceView({
     async (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => {
       const api = readLocalApi();
       if (!api) return;
+      const paneEl = (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>(
+        "[data-onirigiri-pane-id]",
+      );
+      const room = paneEl ? splitAvailability(paneEl.getBoundingClientRect()) : undefined;
       const action = await api.contextMenu.show(
-        tabMenuItems(source, layoutMode === "group-columns"),
+        tabMenuItems(source, layoutMode === "group-columns", room),
         { x: event.clientX, y: event.clientY },
         contextMenuSourceOf(event),
       );

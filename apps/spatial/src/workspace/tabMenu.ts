@@ -23,14 +23,33 @@ export interface TabMenuSource {
 export function tabMenuItems(
   source: TabMenuSource,
   groupColumns = false,
+  splitRoom: { readonly horizontal: boolean; readonly vertical: boolean } = {
+    horizontal: true,
+    vertical: true,
+  },
 ): ContextMenuItem<TabMenuAction>[] {
   const items: ContextMenuItem<TabMenuAction>[] = [];
   const siblings = source.tabIds.length > 1;
   if (siblings)
     items.push(
-      { id: "split-down", label: "Split down", icon: "panel-bottom" },
-      { id: "split-left", label: "Split left", icon: "panel-left" },
-      { id: "split-right", label: "Split right", icon: "panel-right" },
+      {
+        id: "split-down",
+        label: "Split down",
+        icon: "panel-bottom",
+        ...(splitRoom.vertical ? {} : { disabled: true }),
+      },
+      {
+        id: "split-left",
+        label: "Split left",
+        icon: "panel-left",
+        ...(splitRoom.horizontal ? {} : { disabled: true }),
+      },
+      {
+        id: "split-right",
+        label: "Split right",
+        icon: "panel-right",
+        ...(splitRoom.horizontal ? {} : { disabled: true }),
+      },
       {
         id: "new-column",
         label: groupColumns ? "Detach within group" : "Move to a new column",
