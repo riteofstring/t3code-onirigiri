@@ -905,7 +905,7 @@ function SpatialWorkspaceView({
           const dock = pendingDockRef.current.get(pane.paneId);
           if (!placed.has(pane.paneId) && !pendingPlacementRef.current.has(pane.paneId)) {
             beside.set(pane.paneId, dock?.anchorPaneId ?? lastTool.get(owner) ?? owner);
-            if (dock?.side === "right") pendingDockRef.current.delete(pane.paneId);
+            if (dock?.side === "new-column") pendingDockRef.current.delete(pane.paneId);
           }
           lastTool.set(owner, pane.paneId);
         }
@@ -949,7 +949,6 @@ function SpatialWorkspaceView({
         if (groups && groups.get(paneId) !== groups.get(split.anchorPaneId)) continue;
         next = placePaneInSplit(next, paneId, split, rowGap());
       }
-      let preserveHorizontalDock = false;
       for (const [paneId, dock] of pendingDockRef.current) {
         if (dock.expiresAt !== undefined && Date.now() >= dock.expiresAt) {
           pendingDockRef.current.delete(paneId);
@@ -969,12 +968,10 @@ function SpatialWorkspaceView({
         pendingDockRef.current.delete(paneId);
         if (!anchor) continue;
         if (grouped && moving.laneGroup?.id !== anchor.laneGroup?.id) continue;
-        if (layoutMode === "group-columns" && (dock.side === "left" || dock.side === "right"))
-          continue;
+        if (layoutMode === "group-columns" && dock.side === "new-column") continue;
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
-        if (dock.side === "left" || dock.side === "right") preserveHorizontalDock = true;
       }
-      if (grouped && next !== reconciled && !preserveHorizontalDock)
+      if (grouped && next !== reconciled)
         next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode, groups);
       workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
       if (added && workspace.getSnapshot().presentationMode === "overview") {
@@ -1331,7 +1328,7 @@ function SpatialWorkspaceView({
       );
       pendingFocusPaneIdRef.current = added;
       if (paneId && !usesSidebarGroups(layoutMode))
-        pendingDockRef.current.set(added, { anchorPaneId: paneId, side: "right" });
+        pendingDockRef.current.set(added, { anchorPaneId: paneId, side: "new-column" });
     },
     [addEmpty, layoutMode, resolvePaneOwner],
   );
@@ -1720,7 +1717,7 @@ function SpatialWorkspaceView({
         hidePanes(shown.map((pane) => pane.paneId));
         return true;
       }
-      const side = kind === "terminal" && preferences.terminalBelow ? "below" : "right";
+      const side = kind === "terminal" && preferences.terminalBelow ? "below" : "new-column";
       const hidden = getHiddenPanes().filter(fits);
       const opened =
         hidden.length > 0
@@ -1824,8 +1821,11 @@ function SpatialWorkspaceView({
         case "split-left":
           dockTab(source, source.paneId, "left");
           return;
-        case "new-column":
+        case "split-right":
           dockTab(source, source.paneId, "right");
+          return;
+        case "new-column":
+          dockTab(source, source.paneId, "new-column");
           return;
         case "copy":
           if (source.copyText) {
@@ -1857,7 +1857,6 @@ function SpatialWorkspaceView({
   );
   const tabDragHandlers = useMemo<TabDragHandlers>(
     () => ({
-      allowHorizontalSplit: layoutMode !== "group-columns",
       accepts: (source, paneId) => {
         const pane = panesRef.current?.find((candidate) => candidate.paneId === paneId);
         if (!pane) return null;

@@ -602,34 +602,41 @@ it("docks a pane above or below another, leaving any split it was in", () => {
 
 it("docks a pane in a new column to the right of another, from either side or out of a split", () => {
   const layout = stripLayout(["a", "b", "c", "d"]);
-  const fromRight = dockPane(layout, "d", "a", "right");
+  const fromRight = dockPane(layout, "d", "a", "new-column");
   assertOnirigiriLayout(fromRight);
   expect(columnsOf(fromRight)).toEqual([["a"], ["d"], ["b"], ["c"]]);
   expect(fromRight.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1, 2, 3]);
-  const fromLeft = dockPane(layout, "a", "c", "right");
+  const fromLeft = dockPane(layout, "a", "c", "new-column");
   assertOnirigiriLayout(fromLeft);
   expect(columnsOf(fromLeft)).toEqual([["b"], ["c"], ["a"], ["d"]]);
   const split = dockPane(layout, "d", "b", "below");
-  const out = dockPane(split, "d", "b", "right");
+  const out = dockPane(split, "d", "b", "new-column");
   assertOnirigiriLayout(out);
   expect(columnsOf(out)).toEqual([["a"], ["b"], ["d"], ["c"]]);
   expect(out.cursor).toEqual({ column: 2, row: 0, split: 0 });
 });
 
-it("docks a pane in a new column to the left of another, from either side or out of a split", () => {
-  const layout = stripLayout(["a", "b", "c", "d"]);
-  const fromRight = dockPane(layout, "d", "a", "left");
-  assertOnirigiriLayout(fromRight);
-  expect(columnsOf(fromRight)).toEqual([["d"], ["a"], ["b"], ["c"]]);
-  expect(fromRight.columns.map((column) => column.slotIndex ?? column.index)).toEqual([0, 1, 2, 3]);
-  const fromLeft = dockPane(layout, "a", "c", "left");
-  assertOnirigiriLayout(fromLeft);
-  expect(columnsOf(fromLeft)).toEqual([["b"], ["a"], ["c"], ["d"]]);
-  const split = dockPane(layout, "d", "b", "below");
-  const out = dockPane(split, "d", "b", "left");
-  assertOnirigiriLayout(out);
-  expect(columnsOf(out)).toEqual([["a"], ["d"], ["b"], ["c"]]);
-  expect(out.cursor).toEqual({ column: 1, row: 0, split: 0 });
+it("splits a pane left or right inside the same cell with horizontal splitAxis", () => {
+  const layout = stripLayout(["a", "b", "c"]);
+  const rightSplit = dockPane(layout, "c", "a", "right");
+  assertOnirigiriLayout(rightSplit);
+  expect(columnsOf(rightSplit)).toEqual([["a", "c"], ["b"]]);
+  expect(rightSplit.columns[0]!.splitAxis).toBe("horizontal");
+  expect(rightSplit.cursor).toEqual({ column: 0, row: 0, split: 1 });
+  expect(splitPlacementOf(rightSplit, "c")).toEqual({ anchorPaneId: "a", position: "right" });
+  expect(splitPlacementOf(rightSplit, "a")).toEqual({ anchorPaneId: "c", position: "left" });
+
+  const leftSplit = dockPane(rightSplit, "c", "b", "left");
+  assertOnirigiriLayout(leftSplit);
+  expect(columnsOf(leftSplit)).toEqual([["a"], ["c", "b"]]);
+  expect(leftSplit.columns[0]!.splitAxis).toBeUndefined();
+  expect(leftSplit.columns[1]!.splitAxis).toBe("horizontal");
+  expect(leftSplit.cursor).toEqual({ column: 1, row: 0, split: 0 });
+
+  const fitted = fitRows(leftSplit, 800, 1000, 12);
+  expect(fitted.columns[1]!.cells.map((cell) => cell.heightPx)).toEqual([undefined, undefined]);
+  const capped = fitRows(withRowHeight(leftSplit, 900), 800, 900, 12);
+  expect(capped.columns[1]!.cells.map((cell) => cell.heightPx)).toEqual([900, 900]);
 });
 
 const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({

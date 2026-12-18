@@ -4,6 +4,7 @@ import type { ContextMenuItem } from "@t3tools/contracts";
 export type TabMenuAction =
   | "split-down"
   | "split-left"
+  | "split-right"
   | "new-column"
   | "copy"
   | "close"
@@ -28,9 +29,8 @@ export function tabMenuItems(
   if (siblings)
     items.push(
       { id: "split-down", label: "Split down", icon: "panel-bottom" },
-      ...(groupColumns
-        ? []
-        : [{ id: "split-left" as const, label: "Split left", icon: "panel-left" as const }]),
+      { id: "split-left", label: "Split left", icon: "panel-left" },
+      { id: "split-right", label: "Split right", icon: "panel-right" },
       {
         id: "new-column",
         label: groupColumns ? "Detach within group" : "Move to a new column",

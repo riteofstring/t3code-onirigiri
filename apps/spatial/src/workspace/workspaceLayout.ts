@@ -73,8 +73,17 @@ function uniqueColumnId(ids: Set<string>, paneId: string): string {
   return id;
 }
 
-function columnHeight(cells: readonly Cell[], rowGap: number): number | undefined {
+function isHorizontalSplit(column: Pick<WorkspaceColumn, "splitAxis" | "cells">): boolean {
+  return column.splitAxis === "horizontal" && column.cells.length > 1;
+}
+
+function columnHeight(
+  cells: readonly Cell[],
+  rowGap: number,
+  horizontal = false,
+): number | undefined {
   if (cells.some((cell) => cell.heightPx === undefined)) return undefined;
+  if (horizontal) return Math.max(...cells.map((cell) => cell.heightPx!));
   return cells.reduce((sum, cell) => sum + cell.heightPx!, 0) + rowGap * (cells.length - 1);
 }
 
@@ -85,9 +94,15 @@ function distributeHeights(wanted: readonly number[], available: number): number
   return heights;
 }
 
-function fillHeight(cells: readonly Cell[], height: number | undefined, rowGap: number): Cell[] {
+function fillHeight(
+  cells: readonly Cell[],
+  height: number | undefined,
+  rowGap: number,
+  horizontal = false,
+): Cell[] {
   const open = cells.map(({ heightPx: _, ...cell }) => cell);
   if (height === undefined) return open;
+  if (horizontal) return open.map((cell) => ({ ...cell, heightPx: height }));
   const available = Math.max(0, height - rowGap * (cells.length - 1));
   const heights = distributeHeights(
     open.map((cell) => cell.weight ?? 1),
@@ -97,8 +112,19 @@ function fillHeight(cells: readonly Cell[], height: number | undefined, rowGap: 
 }
 
 function withCells(column: WorkspaceColumn, cells: readonly Cell[], rowGap: number): WorkspaceColumn {
-  if (cells.length === column.cells.length) return { ...column, cells: [...cells] };
-  return { ...column, cells: fillHeight(cells, columnHeight(column.cells, rowGap), rowGap) };
+  const horizontal = isHorizontalSplit(column);
+  const nextHorizontal = column.splitAxis === "horizontal" && cells.length > 1;
+  const base = nextHorizontal
+    ? column
+    : (() => {
+        const { splitAxis: _, ...rest } = column;
+        return rest;
+      })();
+  if (cells.length === column.cells.length) return { ...base, cells: [...cells] };
+  return {
+    ...base,
+    cells: fillHeight(cells, columnHeight(column.cells, rowGap, horizontal), rowGap, nextHorizontal),
+  };
 }
 
 function transpose(layout: OnirigiriLayout): OnirigiriLayout {
@@ -406,17 +432,18 @@ export function placePane(
 
 export interface SplitPlacement {
   readonly anchorPaneId: string;
-  readonly position: "above" | "below";
+  readonly position: "above" | "below" | "left" | "right";
 }
 
 export function splitPlacementOf(layout: OnirigiriLayout, paneId: string): SplitPlacement | null {
   const column = findColumn(layout.columns, paneId);
   if (!column || column.cells.length < 2) return null;
+  const horizontal = isHorizontalSplit(column);
   const at = column.cells.findIndex((c) => c.paneId === paneId);
-  const above = column.cells[at - 1]?.paneId;
-  if (above) return { anchorPaneId: above, position: "below" };
-  const below = column.cells[at + 1]?.paneId;
-  return below ? { anchorPaneId: below, position: "above" } : null;
+  const before = column.cells[at - 1]?.paneId;
+  if (before) return { anchorPaneId: before, position: horizontal ? "right" : "below" };
+  const after = column.cells[at + 1]?.paneId;
+  return after ? { anchorPaneId: after, position: horizontal ? "left" : "above" } : null;
 }
 
 export function placePaneInSplit(
@@ -431,7 +458,8 @@ export function placePaneInSplit(
   );
   if (!moving || !target) return layout;
   const anchor = target.cells.findIndex((c) => c.paneId === anchorPaneId);
-  const at = position === "below" ? anchor + 1 : anchor;
+  const horizontal = position === "left" || position === "right";
+  const at = position === "below" || position === "right" ? anchor + 1 : anchor;
   const columns = layout.columns
     .filter((c) => c !== moving)
     .map((c) => {
@@ -439,7 +467,13 @@ export function placePaneInSplit(
       if (c !== target) return shifted;
       const cells: Cell[] = [...c.cells];
       cells.splice(at, 0, { paneId, reserved: false, weight: cells[anchor]!.weight });
-      return { ...shifted, cells: fillHeight(cells, columnHeight(c.cells, rowGap), rowGap) };
+      const prevHeight = columnHeight(c.cells, rowGap, isHorizontalSplit(c));
+      const { splitAxis: _, ...base } = shifted;
+      return {
+        ...base,
+        ...(horizontal ? { splitAxis: "horizontal" as const } : {}),
+        cells: fillHeight(cells, prevHeight, rowGap, horizontal),
+      };
     });
   return withColumns(layout, columns, paneId);
 }
@@ -456,7 +490,7 @@ function expelPane(
   const at = side === "left" ? slot(source) : slot(source) + 1;
   const ids = new Set(layout.columns.map((c) => c.columnId));
   const { heightPx: _, ...expelled } = cell;
-  const height = columnHeight(source.cells, rowGap);
+  const height = columnHeight(source.cells, rowGap, isHorizontalSplit(source));
   const columns = layout.columns.map((c) => {
     const shifted = shiftSlot(c, source.planeIndex, at, 1);
     return c === source
@@ -467,8 +501,9 @@ function expelPane(
         )
       : shifted;
   });
+  const { splitAxis: _splitAxis, ...sourceBase } = source;
   columns.push({
-    ...source,
+    ...sourceBase,
     columnId: uniqueColumnId(ids, paneId),
     cells: [height === undefined ? { ...expelled, weight: 1 } : { ...expelled, weight: 1, heightPx: height }],
     slotIndex: at,
@@ -586,7 +621,7 @@ export function replacePane(
   return withColumns({ ...layout, panes }, columns, focusedId);
 }
 
-export type DockSide = "above" | "below" | "left" | "right";
+export type DockSide = "above" | "below" | "left" | "right" | "new-column";
 
 export function dockPane(
   layout: OnirigiriLayout,
@@ -599,16 +634,14 @@ export function dockPane(
   const movingCol = findColumn(layout.columns, paneId);
   if (!movingCol || !findColumn(layout.columns, anchorPaneId)) return layout;
   const lone = movingCol.cells.length > 1 ? expelPane(layout, paneId, "right", rowGap) : layout;
-  if (side === "above" || side === "below")
+  if (side !== "new-column")
     return placePaneInSplit(lone, paneId, { anchorPaneId, position: side }, rowGap);
   const anchor = findColumn(lone.columns, anchorPaneId)!;
   const moving = findColumn(lone.columns, paneId)!;
   const before = moving.planeIndex === anchor.planeIndex && slot(moving) < slot(anchor);
-  const targetSlot =
-    side === "left" ? slot(anchor) - (before ? 1 : 0) : slot(anchor) + (before ? 0 : 1);
   return placePane(lone, paneId, {
     plane: anchor.planeIndex,
-    slot: targetSlot,
+    slot: slot(anchor) + (before ? 0 : 1),
     matchPaneId: anchorPaneId,
   });
 }
@@ -628,21 +661,32 @@ export function fitRows(
   const lone = new Map<number, number>();
   const split = new Map<number, number>();
   if (!uniform) {
-    for (const { planeIndex, cells } of layout.columns) {
-      const heights = cells.length === 1 ? lone : split;
-      heights.set(planeIndex, Math.max(heights.get(planeIndex) ?? 0, columnHeight(cells, rowGap) ?? rowHeight));
+    for (const column of layout.columns) {
+      const horizontal = isHorizontalSplit(column);
+      const heights = column.cells.length === 1 || horizontal ? lone : split;
+      heights.set(
+        column.planeIndex,
+        Math.max(
+          heights.get(column.planeIndex) ?? 0,
+          columnHeight(column.cells, rowGap, horizontal) ?? rowHeight,
+        ),
+      );
     }
   }
   let changed = false;
   const columns = layout.columns.map((c) => {
+    const horizontal = isHorizontalSplit(c);
     const height = uniform
       ? rowHeight
       : Math.min(maxRowHeight, lone.get(c.planeIndex) ?? split.get(c.planeIndex)!);
-    if (c.cells.length === 1 && c.cells[0]!.heightPx === (height === rowHeight ? undefined : height))
+    if (
+      (c.cells.length === 1 || horizontal) &&
+      c.cells.every((cell) => cell.heightPx === (height === rowHeight ? undefined : height))
+    )
       return c;
     const cells =
-      c.cells.length === 1
-        ? fillHeight(c.cells, height === rowHeight ? undefined : height, rowGap)
+      c.cells.length === 1 || horizontal
+        ? fillHeight(c.cells, height === rowHeight ? undefined : height, rowGap, horizontal)
         : splitHeights(c.cells, height, rowGap);
     if (c.cells.every((cell, i) => cell.heightPx === cells[i]!.heightPx)) return c;
     changed = true;
