@@ -29,6 +29,11 @@
   }
 
   .onirigiri-workspace { transition: opacity 240ms ease-in-out; }
+  .onirigiri-workspace__stage {
+    background-image: var(--theme-background-image, none);
+    background-size: cover;
+    background-position: center;
+  }
   .onirigiri-workspace__world-grid { display: none; }
   .onirigiri-workspace__desktop-controls { --onirigiri-focus-outline-offset: 1px; }
 

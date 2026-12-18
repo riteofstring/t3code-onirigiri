@@ -83,16 +83,16 @@ export function resolveDropSide(
   const bodyTop = box.top + chromeHeightPx;
   const bodyHeight = Math.max(1, box.top + box.height - bodyTop);
   const ny = Math.min(1, Math.max(0, (y - bodyTop) / bodyHeight));
-  if (!allowHorizontalSplit) return ny < 0.5 ? "above" : "below";
-  const nx = Math.min(1, Math.max(0, (x - box.left) / Math.max(1, box.width)));
+  if (!allowHorizontalSplit || box.width <= 0) return ny < 0.5 ? "above" : "below";
+  const nx = Math.min(1, Math.max(0, (x - box.left) / box.width));
   const distLeft = nx;
   const distRight = 1 - nx;
   const distTop = ny;
   const distBottom = 1 - ny;
-  const minDist = Math.min(distLeft, distRight, distTop, distBottom);
-  if (minDist === distLeft) return "left";
-  if (minDist === distRight) return "right";
-  return minDist === distTop ? "above" : "below";
+  const minDist = Math.min(distTop, distBottom, distLeft, distRight);
+  if (minDist === distTop) return "above";
+  if (minDist === distBottom) return "below";
+  return minDist === distLeft ? "left" : "right";
 }
 
 function paneElementAt(x: number, y: number): HTMLElement | null {

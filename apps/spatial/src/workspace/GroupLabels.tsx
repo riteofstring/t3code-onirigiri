@@ -1,6 +1,6 @@
 import type { ProjectIconColor, ThreadGroup } from "@t3tools/contracts";
 import { groupIconColor } from "@t3tools/web/src/projectIconColors";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { paneBoxInStage, parseTransform2D } from "./worldPaneGeometry";
 
@@ -182,7 +182,7 @@ export function GroupLabels({
 }) {
   const overlay = useRef<HTMLDivElement>(null);
   const bands = useRef<HTMLDivElement>(null);
-  const stage = workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
+  const [stage, setStage] = useState<HTMLElement | null>(null);
   const groups = new Map<string | null, { name: string; color: ProjectIconColor | undefined }>();
   for (const group of labels.values()) {
     const id = group?.id ?? null;
@@ -198,6 +198,9 @@ export function GroupLabels({
       entry[1].color !== undefined,
   );
   const active = overview || coloredGroups.length > 0;
+  useLayoutEffect(() => {
+    setStage(workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]'));
+  }, [workspace, active, labels]);
   useLayoutEffect(() => {
     if (!stage || !active) return;
     if (!overlay.current && !bands.current) return;

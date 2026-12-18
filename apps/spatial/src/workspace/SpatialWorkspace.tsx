@@ -949,6 +949,7 @@ function SpatialWorkspaceView({
         if (groups && groups.get(paneId) !== groups.get(split.anchorPaneId)) continue;
         next = placePaneInSplit(next, paneId, split, rowGap());
       }
+      let preserveHorizontalDock = false;
       for (const [paneId, dock] of pendingDockRef.current) {
         if (dock.expiresAt !== undefined && Date.now() >= dock.expiresAt) {
           pendingDockRef.current.delete(paneId);
@@ -971,8 +972,9 @@ function SpatialWorkspaceView({
         if (layoutMode === "group-columns" && (dock.side === "left" || dock.side === "right"))
           continue;
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
+        if (dock.side === "left" || dock.side === "right") preserveHorizontalDock = true;
       }
-      if (grouped && next !== reconciled)
+      if (grouped && next !== reconciled && !preserveHorizontalDock)
         next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode, groups);
       workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
       if (added && workspace.getSnapshot().presentationMode === "overview") {
@@ -2464,7 +2466,7 @@ function SpatialWorkspaceView({
               groups={chatTabs.groups}
             />
           )}
-        {active && labels && stageElement && (
+        {active && labels && stageElement && initialPanes && (alwaysLive || lifecycle) && (
           <GroupLabels
             workspace={stageElement}
             labels={labels}

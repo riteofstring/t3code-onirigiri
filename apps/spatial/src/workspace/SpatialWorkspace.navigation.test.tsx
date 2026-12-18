@@ -1866,7 +1866,7 @@ async function dropOnTarget(tab: HTMLElement) {
   try {
     await act(() => {
       tab.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-      window.dispatchEvent(new PointerEvent("pointermove", { clientY: 700 }));
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 600, clientY: 700 }));
       window.dispatchEvent(new PointerEvent("pointerup"));
     });
   } finally {

@@ -72,15 +72,28 @@ vi.mock("@t3tools/web/src/state/entities", () => ({
     worktreePath: null,
   }),
   useProject: () => ({ workspaceRoot: "/repo" }),
+  useThreadWorkspace: () => ({
+    environmentId: "environment",
+    projectId: "project",
+    workspaceRoot: "/repo",
+    worktreePath: null,
+  }),
 }));
-vi.mock("@t3tools/web/src/state/terminalSessions", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@t3tools/web/src/state/terminalSessions")>()),
-  useKnownTerminalSessions: () => [
-    { target: { terminalId: "one" }, state: { summary: { label: "Build" } } },
-    { target: { terminalId: "two" }, state: { summary: { label: "Tests" } } },
-    { target: { terminalId: "three" }, state: { summary: { label: "Logs" } } },
-  ],
-}));
+vi.mock("@t3tools/web/src/state/terminalSessions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@t3tools/web/src/state/terminalSessions")>();
+  const { EMPTY_TERMINAL_SESSION_STATE } = await import("@t3tools/client-runtime/state/terminal");
+  const { Atom } = await import("effect/reactivity");
+  const sessionAtom = Atom.make(EMPTY_TERMINAL_SESSION_STATE);
+  return {
+    ...actual,
+    attachedTerminalSessionAtom: () => sessionAtom,
+    useKnownTerminalSessions: () => [
+      { target: { terminalId: "one" }, state: { summary: { label: "Build" } } },
+      { target: { terminalId: "two" }, state: { summary: { label: "Tests" } } },
+      { target: { terminalId: "three" }, state: { summary: { label: "Logs" } } },
+    ],
+  };
+});
 vi.mock("@t3tools/web/src/state/use-atom-command", () => ({
   useAtomCommand: () => state.runTerminalCommand,
 }));
@@ -88,7 +101,9 @@ vi.mock("@t3tools/web/src/state/server", () => ({
   serverEnvironment: { configValueAtom: () => null },
 }));
 vi.mock("@t3tools/web/src/state/preview", () => ({ previewEnvironment: {} }));
-vi.mock("@t3tools/web/src/state/terminal", () => ({ terminalEnvironment: {} }));
+vi.mock("@t3tools/web/src/state/terminal", () => ({
+  terminalEnvironment: { metadata: () => null },
+}));
 vi.mock("@t3tools/web/src/previewStateStore", () => ({
   useThreadPreviewState: () => ({ serverEpoch: null }),
 }));
@@ -110,7 +125,7 @@ vi.mock("./useToolPaneContext", () => ({
     runtimeEnv: {},
   }),
 }));
-vi.mock("~/terminal/ghostty/surface", () => ({
+vi.mock("../../../../packages/terminal-ghostty/src/surface", () => ({
   GhosttyTerminalSurface: {
     create: (mount: HTMLElement) =>
       new Promise((resolve) => {
