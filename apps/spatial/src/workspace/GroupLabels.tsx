@@ -10,29 +10,34 @@ function trackGroups(
   stage: HTMLElement,
   overlay: HTMLElement | null,
   bands: HTMLElement | null,
-  labels: Groups,
+  getLabels: () => Groups,
   columns: boolean,
-  showColors: boolean,
+  getShowColors: () => boolean,
 ) {
   const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
   if (!world) return;
   const panes = new Map<HTMLElement, string | null>();
-  const names = new Map(
-    overlay
-      ? Array.from(overlay.children, (element) => {
-          const label = element as HTMLElement;
-          return [label.dataset.groupId ?? null, label] as const;
-        })
-      : [],
-  );
-  const bandElements = new Map(
-    bands
-      ? Array.from(bands.children, (element) => {
-          const band = element as HTMLElement;
-          return [band.dataset.groupId ?? null, band] as const;
-        })
-      : [],
-  );
+  let names = new Map<string | null, HTMLElement>();
+  let bandElements = new Map<string | null, HTMLElement>();
+  const syncChildren = () => {
+    names = new Map(
+      overlay
+        ? Array.from(overlay.children, (element) => {
+            const label = element as HTMLElement;
+            return [label.dataset.groupId ?? null, label] as const;
+          })
+        : [],
+    );
+    bandElements = new Map(
+      bands
+        ? Array.from(bands.children, (element) => {
+            const band = element as HTMLElement;
+            return [band.dataset.groupId ?? null, band] as const;
+          })
+        : [],
+    );
+  };
+  syncChildren();
 
   let stageRect = { left: 0, top: 0, width: 0, height: 0 };
   let parentWidth = 0;
@@ -76,9 +81,14 @@ function trackGroups(
         band.end = Math.max(band.end, end);
       } else bounds.set(id, { start, end });
     }
+    const narrowValue = String(narrow);
+    if (overlay && overlay.dataset.narrow !== narrowValue) {
+      overlay.dataset.narrow = narrowValue;
+    }
+    if (bands && bands.dataset.narrow !== narrowValue) {
+      bands.dataset.narrow = narrowValue;
+    }
     if (overlay) {
-      const narrowValue = String(narrow);
-      if (overlay.dataset.narrow !== narrowValue) overlay.dataset.narrow = narrowValue;
     }
     if (narrow && focused === undefined) {
       let largest = 0;
@@ -137,20 +147,32 @@ function trackGroups(
 
   const motion = new MutationObserver(position);
   const observe = () => {
+    syncChildren();
+    const labels = getLabels();
+    const showColors = getShowColors();
     motion.disconnect();
     motion.observe(world, { attributeFilter: ["style"] });
-    for (const pane of panes.keys()) delete pane.dataset.groupColor;
-    panes.clear();
+    const seen = new Set<HTMLElement>();
     for (const pane of world.querySelectorAll<HTMLElement>(
       ':scope > [data-onirigiri-slot="pane"]',
     )) {
       const group = labels.get(pane.dataset.onirigiriPaneId ?? "");
       if (group === undefined) continue;
+      seen.add(pane);
       panes.set(pane, group?.id ?? null);
       const color = showColors ? groupIconColor(group?.icon) : undefined;
-      if (color) pane.dataset.groupColor = color;
-      else delete pane.dataset.groupColor;
-      motion.observe(pane, { attributeFilter: ["style", "data-focused"] });
+      if (color) {
+        if (pane.dataset.groupColor !== color) pane.dataset.groupColor = color;
+      } else if (pane.dataset.groupColor !== undefined) {
+        delete pane.dataset.groupColor;
+      }
+      motion.observe(pane, { attributeFilter: ["style", "data-focused", "data-visible"] });
+    }
+    for (const pane of [...panes.keys()]) {
+      if (!seen.has(pane)) {
+        delete pane.dataset.groupColor;
+        panes.delete(pane);
+      }
     }
     position();
   };
@@ -162,11 +184,14 @@ function trackGroups(
   });
   resize.observe(stage);
   observe();
-  return () => {
-    resize.disconnect();
-    membership.disconnect();
-    motion.disconnect();
-    for (const pane of panes.keys()) delete pane.dataset.groupColor;
+  return {
+    refresh: observe,
+    dispose: () => {
+      resize.disconnect();
+      membership.disconnect();
+      motion.disconnect();
+      for (const pane of panes.keys()) delete pane.dataset.groupColor;
+    },
   };
 }
 
@@ -201,14 +226,35 @@ export function GroupLabels({
       entry[1].color !== undefined,
   );
   const active = overview || coloredGroups.length > 0;
+  const labelsRef = useRef(labels);
+  labelsRef.current = labels;
+  const showColorsRef = useRef(showColors);
+  showColorsRef.current = showColors;
+  const trackerRef = useRef<ReturnType<typeof trackGroups> | null>(null);
+  const colorSignature = coloredGroups.map(([id, { color }]) => `${id ?? ""}:${color}`).join("|");
   useLayoutEffect(() => {
     setStage(workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]'));
-  }, [workspace, active, labels]);
+  }, [workspace, active]);
   useLayoutEffect(() => {
     if (!stage || !active) return;
     if (!overlay.current && !bands.current) return;
-    return trackGroups(stage, overlay.current, bands.current, labels, columns, showColors);
-  }, [stage, labels, columns, overview, active, showColors]);
+    const tracker = trackGroups(
+      stage,
+      overlay.current,
+      bands.current,
+      () => labelsRef.current,
+      columns,
+      () => showColorsRef.current,
+    );
+    trackerRef.current = tracker ?? null;
+    return () => {
+      trackerRef.current = null;
+      tracker?.dispose();
+    };
+  }, [stage, columns, overview, active, showColors, colorSignature]);
+  useLayoutEffect(() => {
+    trackerRef.current?.refresh();
+  }, [labels]);
   if (!stage || !active) return null;
   const axis = columns ? "columns" : "rows";
   return (
