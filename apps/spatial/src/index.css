@@ -205,7 +205,21 @@ html[data-theme-id]:not([data-theme-id=""]) .spatial-workspace {
   .spatial-workspace { --spatial-compact-toolbar-height: 40px; }
 }
 
+:is(.spatial-thread-pane, .spatial-draft-pane) {
+  container: spatial-pane / size;
+}
 :is(.spatial-thread-pane, .spatial-draft-pane) [data-slot="sidebar-inset"] { height: 100%; }
+
+@container spatial-pane (max-height: 520px) {
+  :is(.spatial-thread-pane, .spatial-draft-pane) [class*="group/draft-hero"] h1 > :first-child {
+    display: none;
+  }
+  :is(.spatial-thread-pane, .spatial-draft-pane) [class*="group/draft-hero"] h1 {
+    font-size: 1rem;
+    line-height: 1.35;
+    gap: 0.125rem;
+  }
+}
 
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
