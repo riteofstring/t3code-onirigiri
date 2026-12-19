@@ -21,7 +21,7 @@ jobs:
         edition: [Try, Use-T3]
         build:
           - label: macOS arm64
-            runner: macos-15
+            runner: macos-26
             rust_target: aarch64-apple-darwin
             script: dist:desktop:dmg:arm64
             artifact: macos-arm64
@@ -74,6 +74,7 @@ jobs:
       # these unsigned builds do not publish.
       - name: Build installer
         env:
+          NODE_OPTIONS: --max-old-space-size=8192
           T3CODE_DESKTOP_UPDATE_REPOSITORY: none
           ONIRIGIRI_TRIAL: ${{ matrix.edition == 'Try' }}
         run: vp run ${{ matrix.build.script }}
