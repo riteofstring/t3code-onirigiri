@@ -77,7 +77,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
           T3CODE_DESKTOP_UPDATE_REPOSITORY: none
           ONIRIGIRI_TRIAL: ${{ matrix.edition == 'Try' }}
-        run: vp run ${{ matrix.build.script }}
+        run: pnpm exec vp run ${{ matrix.build.script }}
 
       # macOS reports a downloaded app without a valid signature as damaged, so
       # the app inside the disk image must carry the build's ad hoc signature.
