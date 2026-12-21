@@ -551,13 +551,14 @@ function SpatialWorkspaceView({
   useEffect(() => {
     const changed = previousPlacement.current !== alignment.focusPlacement;
     previousPlacement.current = alignment.focusPlacement;
-    if (!changed || alignment.focusCamera !== "always") return;
+    if (!changed || (alignment.focusCameraX !== "always" && alignment.focusCameraY !== "always"))
+      return;
     const workspace = workspaceRef.current;
     const state = workspace?.getSnapshot();
     if (state?.presentationMode === "normal" && state.focusedPaneId) {
       workspace?.focusPane(state.focusedPaneId);
     }
-  }, [alignment.focusCamera, alignment.focusPlacement]);
+  }, [alignment.focusCameraX, alignment.focusCameraY, alignment.focusPlacement]);
   const readPictureStatus = useCallback(
     () => ({ ...pictureStatus(), ...lifecycle?.status() }),
     [lifecycle, pictureStatus],

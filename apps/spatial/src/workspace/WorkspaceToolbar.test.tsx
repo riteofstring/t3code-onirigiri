@@ -776,7 +776,6 @@ it("defaults to auto centering and remembers fixed alignment and returning to au
     await open();
   };
   await open();
-  await setSegment("Move camera", "Always");
   expect(button("Auto alignment").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector(".spatial-alignment-result")?.textContent).toContain("Left");
   await click("Left");
@@ -804,28 +803,31 @@ it("keeps alignment for Always while If needed only reveals clipped panes", asyn
     await click("Advanced workspace controls");
   };
   await open();
-  expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
-  expect(document.querySelector('[aria-label="Focus position"]')).toBeNull();
-  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
-  await setSegment("Move camera", "Always");
+  const segmentButton = (label: string, value: string) =>
+    Array.from(
+      document.querySelector('[aria-label="' + label + '"]')!.querySelectorAll("button"),
+    ).find((b) => b.textContent === value)!;
+  expect(segmentButton("Move camera X", "If needed").getAttribute("aria-pressed")).toBe("true");
+  expect(segmentButton("Move camera Y", "Always").getAttribute("aria-pressed")).toBe("true");
   expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
   await click("Left");
-  await click("If needed");
+  await setSegment("Move camera Y", "If needed");
   expect(document.querySelector('[aria-label="Focus position"]')).toBeNull();
   expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
   await click("Strip");
-  expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector('[aria-label="Move camera Y"]')).toBeNull();
+  expect(segmentButton("Move camera X", "If needed").getAttribute("aria-pressed")).toBe("true");
   await act(() => root.render(null));
   await act(() => root.render(<Workspace />));
   await open();
-  expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
+  expect(segmentButton("Move camera X", "If needed").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
-  await setSegment("Move camera", "Always");
+  await setSegment("Move camera X", "Always");
   expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
   expect(button("Left").getAttribute("aria-pressed")).toBe("true");
   await click("Nearest edge");
-  await click("If needed");
-  await setSegment("Move camera", "Always");
+  await setSegment("Move camera X", "If needed");
+  await setSegment("Move camera X", "Always");
   expect(button("Nearest edge").getAttribute("aria-pressed")).toBe("true");
 });
 
@@ -877,7 +879,6 @@ it("remembers overview statuses independently of the minimap", async () => {
 it("fits a chosen grid, keeps Strip one row, and remembers manual sizes", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
-  await setSegment("Move camera", "Always");
   await click("Fit to window");
   expect(document.querySelector('[aria-label="Pane alignment"]')).not.toBeNull();
   expect(settings()).toMatchObject({ fitWindow: true, fitAcross: 3, fitDown: 2 });

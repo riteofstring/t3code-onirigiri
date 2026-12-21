@@ -215,37 +215,60 @@ function LayoutChoices({
   );
 }
 
-function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
+function FocusCamera({ alignment, strip }: Pick<WorkspaceSettings, "alignment" | "strip">) {
   const {
-    focusCamera,
+    focusCameraX,
+    focusCameraY,
     focusPlacement,
-    changeCamera,
+    changeCameraX,
+    changeCameraY,
     changePlacement,
     automatic,
     focusAnchor,
     changeMode,
   } = alignment;
+  const anyAlways = focusCameraX === "always" || (!strip && focusCameraY === "always");
   const nearest = focusPlacement === "nearest";
   const position = focusAnchor === "start" ? "Left" : "Center";
   return (
     <>
       <ToggleRow
-        label="Move camera"
+        label={strip ? "Move camera" : "Move camera X"}
+        ariaLabel="Move camera X"
         tooltip={
-          focusCamera === "always"
-            ? "Follow focus whenever you select another pane."
-            : "Move just far enough to reveal a clipped or off-screen pane."
+          focusCameraX === "always"
+            ? "Follow focus horizontally whenever you select another pane."
+            : "Move horizontally just far enough to reveal a clipped or off-screen pane."
         }
-        value={focusCamera}
+        value={focusCameraX}
         onChange={(v) => {
-          if (v === "always" || v === "if-needed") changeCamera(v);
+          if (v === "always" || v === "if-needed") changeCameraX(v);
         }}
         options={[
           { value: "always", label: "Always" },
           { value: "if-needed", label: "If needed" },
         ]}
       />
-      {focusCamera === "always" && (
+      {!strip && (
+        <ToggleRow
+          label="Move camera Y"
+          ariaLabel="Move camera Y"
+          tooltip={
+            focusCameraY === "always"
+              ? "Follow focus vertically whenever you move to another row."
+              : "Move vertically just far enough to reveal a clipped or off-screen row."
+          }
+          value={focusCameraY}
+          onChange={(v) => {
+            if (v === "always" || v === "if-needed") changeCameraY(v);
+          }}
+          options={[
+            { value: "always", label: "Always" },
+            { value: "if-needed", label: "If needed" },
+          ]}
+        />
+      )}
+      {anyAlways && (
         <ToggleRow
           label="Position"
           ariaLabel="Focus position"
@@ -264,7 +287,7 @@ function FocusCamera({ alignment }: Pick<WorkspaceSettings, "alignment">) {
           ]}
         />
       )}
-      {!nearest && (
+      {anyAlways && !nearest && (
         <div className="spatial-settings-row spatial-alignment">
           <span>Alignment</span>
           <small>
@@ -544,7 +567,7 @@ export function WorkspaceSettingsPane({
         </section>
         <section className="spatial-settings-layout">
           <h3>Focus</h3>
-          {!preferences.maximizeAll && <FocusCamera alignment={alignment} />}
+          {!preferences.maximizeAll && <FocusCamera alignment={alignment} strip={strip} />}
           <ToggleRow
             label="Border"
             ariaLabel="Focus border"

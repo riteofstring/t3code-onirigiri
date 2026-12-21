@@ -1,11 +1,13 @@
 import type { OnirigiriMinimapPlacement, WorkspaceFocusAnchor } from "@riteofstring/onirigiri";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isGroupGrid, isStripMode } from "./workspaceLayout";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
 
 const STORAGE_KEY = "onirigiri-t3:workspace-preferences";
 const FOCUS_CAMERA_KEY = "onirigiri-t3:focus-camera";
+const FOCUS_CAMERA_X_KEY = "onirigiri-t3:focus-camera-x";
+const FOCUS_CAMERA_Y_KEY = "onirigiri-t3:focus-camera-y";
 const FOCUS_PLACEMENT_KEY = "onirigiri-t3:focus-placement";
 const FOCUS_ANCHOR_KEY = "onirigiri-t3:focus-anchor";
 
@@ -221,16 +223,31 @@ export const AUTO_CENTER_WIDTH = 1600;
 type FocusMode = WorkspaceFocusAnchor | "auto";
 
 export function useFocusAnchorPreference(stageWidth: number) {
-  const [focusCamera, setCamera] = useState<"always" | "if-needed">(() =>
-    readItem(FOCUS_CAMERA_KEY) === "always" ? "always" : "if-needed",
+  const [focusCameraX, setCameraX] = useState<"always" | "if-needed">(() => {
+    const stored = readItem(FOCUS_CAMERA_X_KEY);
+    if (stored === "always" || stored === "if-needed") return stored;
+    return readItem(FOCUS_CAMERA_KEY) === "always" ? "always" : "if-needed";
+  });
+  const [focusCameraY, setCameraY] = useState<"always" | "if-needed">(() => {
+    const stored = readItem(FOCUS_CAMERA_Y_KEY);
+    if (stored === "always" || stored === "if-needed") return stored;
+    return readItem(FOCUS_CAMERA_KEY) === "if-needed" ? "if-needed" : "always";
+  });
+  const focusCamera = useMemo(
+    () => ({ x: focusCameraX, y: focusCameraY }),
+    [focusCameraX, focusCameraY],
   );
   const [placement, setPlacement] = useState(() => readItem(FOCUS_PLACEMENT_KEY));
-  const focusPlacement =
-    focusCamera === "if-needed" || placement === "nearest" ? "nearest" : "anchor";
-  const changeCamera = (next: typeof focusCamera) => {
-    writeItem(FOCUS_CAMERA_KEY, next);
-    setCamera(next);
-  };
+  const anyAlways = focusCameraX === "always" || focusCameraY === "always";
+  const focusPlacement = !anyAlways || placement === "nearest" ? "nearest" : "anchor";
+  const changeCameraX = useCallback((next: "always" | "if-needed") => {
+    writeItem(FOCUS_CAMERA_X_KEY, next);
+    setCameraX(next);
+  }, []);
+  const changeCameraY = useCallback((next: "always" | "if-needed") => {
+    writeItem(FOCUS_CAMERA_Y_KEY, next);
+    setCameraY(next);
+  }, []);
   const changePlacement = useCallback((next: typeof focusPlacement) => {
     writeItem(FOCUS_PLACEMENT_KEY, next);
     setPlacement(next);
@@ -254,8 +271,11 @@ export function useFocusAnchorPreference(stageWidth: number) {
     focusAnchor,
     changeMode,
     focusCamera,
+    focusCameraX,
+    focusCameraY,
     focusPlacement,
-    changeCamera,
+    changeCameraX,
+    changeCameraY,
     changePlacement,
   } as const;
 }
