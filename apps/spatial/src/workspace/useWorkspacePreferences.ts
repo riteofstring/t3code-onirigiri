@@ -222,7 +222,7 @@ type FocusMode = WorkspaceFocusAnchor | "auto";
 
 export function useFocusAnchorPreference(stageWidth: number) {
   const [focusCamera, setCamera] = useState<"always" | "if-needed">(() =>
-    readItem(FOCUS_CAMERA_KEY) === "if-needed" ? "if-needed" : "always",
+    readItem(FOCUS_CAMERA_KEY) === "always" ? "always" : "if-needed",
   );
   const [placement, setPlacement] = useState(() => readItem(FOCUS_PLACEMENT_KEY));
   const focusPlacement =

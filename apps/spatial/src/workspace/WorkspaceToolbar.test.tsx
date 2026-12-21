@@ -776,6 +776,7 @@ it("defaults to auto centering and remembers fixed alignment and returning to au
     await open();
   };
   await open();
+  await setSegment("Move camera", "Always");
   expect(button("Auto alignment").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector(".spatial-alignment-result")?.textContent).toContain("Left");
   await click("Left");
@@ -803,7 +804,10 @@ it("keeps alignment for Always while If needed only reveals clipped panes", asyn
     await click("Advanced workspace controls");
   };
   await open();
-  expect(button("Always").getAttribute("aria-pressed")).toBe("true");
+  expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector('[aria-label="Focus position"]')).toBeNull();
+  expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
+  await setSegment("Move camera", "Always");
   expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
   await click("Left");
   await click("If needed");
@@ -873,6 +877,7 @@ it("remembers overview statuses independently of the minimap", async () => {
 it("fits a chosen grid, keeps Strip one row, and remembers manual sizes", async () => {
   await click("Workspace controls");
   await click("Advanced workspace controls");
+  await setSegment("Move camera", "Always");
   await click("Fit to window");
   expect(document.querySelector('[aria-label="Pane alignment"]')).not.toBeNull();
   expect(settings()).toMatchObject({ fitWindow: true, fitAcross: 3, fitDown: 2 });
