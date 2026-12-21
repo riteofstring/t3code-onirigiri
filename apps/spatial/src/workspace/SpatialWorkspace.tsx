@@ -1432,23 +1432,39 @@ function SpatialWorkspaceView({
       );
       const project = scopeProjectRef(tool.environmentId, tool.projectId ?? shell.projectId);
       const group = panesRef.current?.find((p) => p.paneId === tool.paneId)?.laneGroup;
-      const draft = isGroupGrid(layoutMode)
-        ? await newThread(project, { fresh: true, ...(group ? { group } : {}) })
-        : await newThread(project);
+      const draft = await newThread(project, {
+        fresh: true,
+        ...(isGroupGrid(layoutMode) && group ? { group } : {}),
+      });
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: tool.environmentId, ...draft });
-      const split = layout && splitPlacementOf(layout, tool.paneId);
-      if (split) pendingSplitRef.current.set(draftId, split);
-      else if (column)
-        pendingPlacementRef.current.set(draftId, {
-          plane: column.planeIndex,
-          slot: column.slotIndex ?? column.index,
-          heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-          inserted: true,
-        });
+      pendingFocusPaneIdRef.current = draftId;
+      const liveWorkspace = workspaceRef.current;
+      const liveLayout = liveWorkspace?.getLayout();
+      if (
+        liveWorkspace &&
+        liveLayout &&
+        liveLayout.columns.some((c) => c.cells.some((cell) => cell.paneId === tool.paneId)) &&
+        liveLayout.columns.some((c) => c.cells.some((cell) => cell.paneId === draftId))
+      ) {
+        liveWorkspace.restoreLayout(
+          fitSplits(replacePane(liveLayout, tool.paneId, draftId, rowGap())),
+          { keepPresentation: true },
+        );
+      } else {
+        const split = layout && splitPlacementOf(layout, tool.paneId);
+        if (split) pendingSplitRef.current.set(draftId, split);
+        else if (column)
+          pendingPlacementRef.current.set(draftId, {
+            plane: column.planeIndex,
+            slot: column.slotIndex ?? column.index,
+            heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
+            inserted: false,
+          });
+      }
       remove(tool.paneId);
     },
-    [layoutMode, newThread, remove],
+    [fitSplits, layoutMode, newThread, remove, rowGap],
   );
   const addPaneAt = useCallback(
     (spot: EmptySpot) => {
