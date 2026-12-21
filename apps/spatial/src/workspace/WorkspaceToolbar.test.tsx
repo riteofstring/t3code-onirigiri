@@ -903,10 +903,29 @@ it("remembers a fit-to-window breakpoint and exposes manual sizes below it", asy
   await click("Fit to window");
   expect(settings().fitBreakpoint).toBe(0);
   expect(document.querySelector('[aria-label="Column width in pixels"]')).toBeNull();
-  await setSegment("Fit to window breakpoint", "Desktop");
+  const input = host.querySelector<HTMLInputElement>(
+    'input[aria-label="Use Manual sizes below width in pixels"]',
+  )!;
+  const setInput = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "value",
+  )!.set!;
+  await act(() => {
+    setInput.call(input, "1600");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
   expect(settings().fitBreakpoint).toBe(1600);
   expect(document.querySelector('[aria-label="Column width in pixels"]')).not.toBeNull();
-  await setSegment("Fit to window breakpoint", "Wide");
+  await act(() => {
+    setInput.call(input, "2000");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
   expect(settings().fitBreakpoint).toBe(2000);
   await act(() => root.unmount());
   root = createRoot(host);

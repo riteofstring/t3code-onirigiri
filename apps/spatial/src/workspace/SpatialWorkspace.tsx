@@ -2487,6 +2487,7 @@ function SpatialWorkspaceView({
               : rowHeightLimit
           }
           maxColumnWidth={stageViewport.compact ? null : maxColumnWidth}
+          stageWidth={stageViewport.width}
           onPreferencesChange={changeWorkspacePreferences}
           {...layoutSettings}
           controlsRef={setControlsContainer}

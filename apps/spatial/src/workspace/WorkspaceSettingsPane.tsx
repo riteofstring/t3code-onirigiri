@@ -31,6 +31,7 @@ export interface WorkspaceSettings extends ReturnType<typeof useLayoutModePrefer
   focusedRowHeight: number | null;
   maxRowHeight: number | null;
   maxColumnWidth: number | null;
+  stageWidth?: number | null;
   onPreferencesChange: (change: Partial<WorkspacePreferences>) => void;
 }
 
@@ -301,6 +302,7 @@ export function WorkspaceSettingsPane({
   focusedRowHeight,
   maxRowHeight,
   maxColumnWidth,
+  stageWidth,
   onPreferencesChange: update,
   groupMode,
   gridMode,
@@ -460,41 +462,25 @@ export function WorkspaceSettingsPane({
               </>
             )}
             <div className="spatial-settings-row">
-              <ToggleRow
-                label="Breakpoint"
-                ariaLabel="Fit to window breakpoint"
-                tooltip={
-                  preferences.fitBreakpoint > 0
-                    ? `Below ${preferences.fitBreakpoint} px uses manual pane sizes; ${preferences.fitBreakpoint} px and up fits to window.`
-                    : "Minimum stage width for Fit to window. Below it, uses your manual pane sizes. Set to 0 to always fit."
-                }
-                value={
-                  preferences.fitBreakpoint === 0
-                    ? "0"
-                    : preferences.fitBreakpoint === 1600
-                      ? "1600"
-                      : preferences.fitBreakpoint === 2000
-                        ? "2000"
-                        : "custom"
-                }
-                onChange={(value) => {
-                  if (value === "0" || value === "1600" || value === "2000")
-                    update({ fitBreakpoint: Number(value) });
-                }}
-                options={[
-                  { value: "0", label: "Always" },
-                  { value: "1600", label: "Desktop" },
-                  { value: "2000", label: "Wide" },
-                ]}
-              />
               <MaxSizeControl
-                ariaLabel="Fit to window breakpoint in pixels"
-                label="Min"
+                ariaLabel="Use Manual sizes below width in pixels"
+                label="Use Manual below"
                 minimum={MIN_FIT_BREAKPOINT}
                 size={preferences.fitBreakpoint}
                 onChange={(fitBreakpoint) => update({ fitBreakpoint })}
               />
             </div>
+            <p className="spatial-settings-note">
+              {preferences.fitBreakpoint === 0
+                ? stageWidth
+                  ? `Fit to window applies at any width (currently ${Math.round(stageWidth)} px). Enter a width to fall back to Manual on narrower windows.`
+                  : "Fit to window applies at any width. Enter a width to fall back to Manual on narrower windows."
+                : stageWidth !== null && stageWidth !== undefined
+                  ? stageWidth < preferences.fitBreakpoint
+                    ? `Window is ${Math.round(stageWidth)} px: using Manual sizes below ${preferences.fitBreakpoint} px.`
+                    : `Window is ${Math.round(stageWidth)} px: Fit to window active at ${preferences.fitBreakpoint} px and up.`
+                  : `Uses Manual sizes below ${preferences.fitBreakpoint} px; fits to window at ${preferences.fitBreakpoint} px and up. Enter 0 to always fit.`}
+            </p>
           </div>
           {!preferences.maximizeAll &&
             (!preferences.fitWindow || preferences.fitBreakpoint > 0) && (
