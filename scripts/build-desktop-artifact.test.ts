@@ -390,7 +390,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         const existing = yield* build(platform, target, false);
         assert.equal(existing.appId, "com.t3tools.t3code");
         assert.equal(sample.appId, "dev.onirigiri.trial");
-        assert.equal(sample.productName, "Onirigiri Trial");
+        assert.equal(sample.productName, "T3 Onirigiri Trial");
         assert.notEqual(sample.productName, existing.productName);
         assert.isNull(sample.publish);
         if (platform === "win") continue;

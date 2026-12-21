@@ -20,7 +20,7 @@ This is an alpha. It is not made, endorsed or supported by the T3 Code team.
 
 ## Install
 
-Open [Releases](https://github.com/riteofstring/t3code-onirigiri/releases) and choose your platform under **Try Onirigiri**. Open the download and launch **Onirigiri Trial**. It includes T3 Code and opens the normal workspace. Click **Start without a project** or **Add project**. You can leave your usual T3 app running.
+Open [Releases](https://github.com/riteofstring/t3code-onirigiri/releases) and choose your platform under **Try Onirigiri**. Open the download and launch **T3 Onirigiri Trial**. It includes T3 Code and opens the normal workspace. Click **Start without a project** or **Add project**. You can leave your usual T3 app running.
 
 The trial uses `~/.onirigiri-trial` for its local data and has a separate desktop profile. It does not install a global `t3` command. Your project files and any agents you choose to use are real. To send prompts, use an installed provider or follow [provider setup](docs/user/install.md).
 

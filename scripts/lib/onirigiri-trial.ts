@@ -1,6 +1,6 @@
 export const trial = {
   appId: "dev.onirigiri.trial",
   packageName: "onirigiri-trial",
-  productName: "Onirigiri Trial",
+  productName: "T3 Onirigiri Trial",
   scheme: "onirigiri-trial",
 } as const;
