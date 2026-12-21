@@ -457,44 +457,44 @@ export function WorkspaceSettingsPane({
                     />
                   );
                 })}
-                <div className="spatial-settings-row">
-                  <ToggleRow
-                    label="Breakpoint"
-                    ariaLabel="Fit to window breakpoint"
-                    tooltip={
-                      preferences.fitBreakpoint > 0
-                        ? `Below ${preferences.fitBreakpoint} px uses manual pane sizes; ${preferences.fitBreakpoint} px and up fits to window.`
-                        : "Minimum stage width for Fit to window. Below it, uses your manual pane sizes. Set to 0 to always fit."
-                    }
-                    value={
-                      preferences.fitBreakpoint === 0
-                        ? "0"
-                        : preferences.fitBreakpoint === 1600
-                          ? "1600"
-                          : preferences.fitBreakpoint === 2000
-                            ? "2000"
-                            : "custom"
-                    }
-                    onChange={(value) => {
-                      if (value === "0" || value === "1600" || value === "2000")
-                        update({ fitBreakpoint: Number(value) });
-                    }}
-                    options={[
-                      { value: "0", label: "Always" },
-                      { value: "1600", label: "Desktop" },
-                      { value: "2000", label: "Wide" },
-                    ]}
-                  />
-                  <MaxSizeControl
-                    ariaLabel="Fit to window breakpoint in pixels"
-                    label="Min"
-                    minimum={MIN_FIT_BREAKPOINT}
-                    size={preferences.fitBreakpoint}
-                    onChange={(fitBreakpoint) => update({ fitBreakpoint })}
-                  />
-                </div>
               </>
             )}
+            <div className="spatial-settings-row">
+              <ToggleRow
+                label="Breakpoint"
+                ariaLabel="Fit to window breakpoint"
+                tooltip={
+                  preferences.fitBreakpoint > 0
+                    ? `Below ${preferences.fitBreakpoint} px uses manual pane sizes; ${preferences.fitBreakpoint} px and up fits to window.`
+                    : "Minimum stage width for Fit to window. Below it, uses your manual pane sizes. Set to 0 to always fit."
+                }
+                value={
+                  preferences.fitBreakpoint === 0
+                    ? "0"
+                    : preferences.fitBreakpoint === 1600
+                      ? "1600"
+                      : preferences.fitBreakpoint === 2000
+                        ? "2000"
+                        : "custom"
+                }
+                onChange={(value) => {
+                  if (value === "0" || value === "1600" || value === "2000")
+                    update({ fitBreakpoint: Number(value) });
+                }}
+                options={[
+                  { value: "0", label: "Always" },
+                  { value: "1600", label: "Desktop" },
+                  { value: "2000", label: "Wide" },
+                ]}
+              />
+              <MaxSizeControl
+                ariaLabel="Fit to window breakpoint in pixels"
+                label="Min"
+                minimum={MIN_FIT_BREAKPOINT}
+                size={preferences.fitBreakpoint}
+                onChange={(fitBreakpoint) => update({ fitBreakpoint })}
+              />
+            </div>
           </div>
           {!preferences.maximizeAll &&
             (!preferences.fitWindow || preferences.fitBreakpoint > 0) && (

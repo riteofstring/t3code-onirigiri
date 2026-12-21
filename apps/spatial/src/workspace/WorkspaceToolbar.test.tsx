@@ -816,12 +816,12 @@ it("keeps alignment for Always while If needed only reveals clipped panes", asyn
   await open();
   expect(button("If needed").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector('[aria-label="Pane alignment"]')).toBeNull();
-  await click("Always");
+  await setSegment("Move camera", "Always");
   expect(button("Aligned").getAttribute("aria-pressed")).toBe("true");
   expect(button("Left").getAttribute("aria-pressed")).toBe("true");
   await click("Nearest edge");
   await click("If needed");
-  await click("Always");
+  await setSegment("Move camera", "Always");
   expect(button("Nearest edge").getAttribute("aria-pressed")).toBe("true");
 });
 
