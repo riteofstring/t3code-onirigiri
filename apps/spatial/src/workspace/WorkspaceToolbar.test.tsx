@@ -100,9 +100,15 @@ async function pointer(type: "pointerenter" | "pointerleave", pointerType = "mou
   });
 }
 
+const TEST_FLYOUT = ["minimap", "grid", "layout", "overview", "directions"] as const;
+
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   localStorage.clear();
+  localStorage.setItem(
+    "onirigiri-t3:workspace-preferences",
+    JSON.stringify({ flyout: TEST_FLYOUT }),
+  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -149,6 +155,10 @@ it("sets a maximum column width that stays at least the minimum and turns off at
 });
 
 it("remembers overview and row defaults across reloads, with a way back to viewport height", async () => {
+  await act(() => root.unmount());
+  localStorage.clear();
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
   expect(settings()).toEqual({
     fitWindow: false,
     fitBreakpoint: 0,
@@ -175,8 +185,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     pictureDelayMs: 2000,
     neighbourLoadMode: "after-chat",
   });
-  await click("Workspace controls");
-  await click("Advanced workspace controls");
+  await click("Workspace settings");
   await click("Near");
   expect(button("Near").getAttribute("aria-pressed")).toBe("true");
   await typeHeight("384");
@@ -236,8 +245,7 @@ it("remembers overview and row defaults across reloads, with a way back to viewp
     pictureDelayMs: 2000,
     neighbourLoadMode: "after-chat",
   });
-  await click("Workspace controls");
-  await click("Advanced workspace controls");
+  await click("Workspace settings");
   await typeHeight("880");
   expect(settings()).toEqual({
     fitWindow: false,
@@ -980,6 +988,17 @@ async function toggleFlyoutChoice(name: string) {
   if (!choice) throw new Error("Missing flyout choice " + name);
   await act(() => choice.click());
 }
+
+it("defaults to an empty flyout where the Onirigiri button opens Workspace settings directly", async () => {
+  await act(() => root.unmount());
+  localStorage.clear();
+  root = createRoot(host);
+  await act(() => root.render(<Workspace />));
+  expect(host.querySelector(".spatial-workspace-controls__reveal")).toBeNull();
+  expect(host.querySelectorAll("[data-spatial-workspace-controls] button")).toHaveLength(1);
+  await click("Workspace settings");
+  expect(document.querySelector(".spatial-settings")).not.toBeNull();
+});
 
 it("edits the flyout explicitly, remembers a settings-only button and can add actions back", async () => {
   await click("Workspace controls");

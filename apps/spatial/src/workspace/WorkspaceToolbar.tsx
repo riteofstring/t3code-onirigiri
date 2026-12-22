@@ -161,10 +161,23 @@ export function WorkspaceToolbar({
         onAdvancedOpenChange(true);
       }}
     >
-      <Icon>
-        <path d="M2 4h12M2 8h12M2 12h12" />
-        <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
-      </Icon>
+      {hasFlyout ? (
+        <Icon>
+          <path d="M2 4h12M2 8h12M2 12h12" />
+          <path d="M5 2v4M11 6v4M7 10v4" strokeWidth="3" />
+        </Icon>
+      ) : (
+        <Icon
+          className="size-4"
+          viewBox="0 0 24 24"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M9.4 4.5a3 3 0 0 1 5.2 0l6 10.5a3 3 0 0 1-2.6 4.5H6A3 3 0 0 1 3.4 15Z" />
+          <path d="M9 19.5v-5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5" />
+        </Icon>
+      )}
     </Button>
   );
   return (

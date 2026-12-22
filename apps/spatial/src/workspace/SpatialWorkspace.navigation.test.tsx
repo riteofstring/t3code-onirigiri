@@ -226,10 +226,7 @@ function manualSize() {
 async function openRows() {
   if (host.querySelector(".spatial-settings")) return;
   await act(() =>
-    host.querySelector<HTMLButtonElement>('[aria-label="Workspace controls"]')!.click(),
-  );
-  await act(() =>
-    host.querySelector<HTMLButtonElement>('[aria-label="Advanced workspace controls"]')!.click(),
+    host.querySelector<HTMLButtonElement>('[aria-label="Workspace settings"]')!.click(),
   );
 }
 
@@ -494,8 +491,11 @@ it.each([true, false])(
     await render("right", true);
     expect(fixture.lifecycle).toBe(store);
     await render("origin", true);
+    await openRows();
     await act(() => {
-      host.querySelector<HTMLButtonElement>('[aria-label="Switch to strip layout"]')!.click();
+      [...host.querySelectorAll<HTMLButtonElement>(".spatial-settings button")]
+        .find((b) => b.textContent?.trim() === "Strip")!
+        .click();
     });
     expect(fixture.lifecycle).not.toBe(store);
     await exerciseLifecycle(fixture.lifecycle!);
@@ -571,9 +571,12 @@ it.each([
     await render("right");
     await act(() => vi.advanceTimersByTime(120));
     expect(focusedPaneHeight()).toBe(height);
-    for (const label of ["Switch to strip layout", "Switch to 2D layout"]) {
+    await openRows();
+    for (const label of ["Strip", "2D"]) {
       await act(() => {
-        host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click();
+        [...host.querySelectorAll<HTMLButtonElement>(".spatial-settings button")]
+          .find((b) => b.textContent?.trim() === label)!
+          .click();
       });
       await act(() => vi.advanceTimersByTime(120));
       expect(focusedPaneHeight()).toBe(height);
@@ -1527,7 +1530,9 @@ it.each(["group-rows", "group-columns"])(
       await key("o");
       await act(() => vi.advanceTimersByTime(1500));
       const syncInlineGeometry = () => {
-        for (const el of world.querySelectorAll<HTMLElement>(':scope > [data-onirigiri-slot="pane"]')) {
+        for (const el of world.querySelectorAll<HTMLElement>(
+          ':scope > [data-onirigiri-slot="pane"]',
+        )) {
           const pane = fixture.panes.find((p) => p.paneId === el.dataset.onirigiriPaneId);
           if (!pane) continue;
           const x = (pane.slotIndex ?? 0) * 210 + 150;
@@ -1783,13 +1788,18 @@ it("keeps a manual row through a quick Strip round trip without moving chats in 
   const click = async (label: string) => {
     await act(() => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click());
   };
-  await click("Workspace controls");
-  await click("Switch to strip layout");
+  await click("Workspace settings");
+  const clickText = async (label: string) => {
+    const target = [...host.querySelectorAll<HTMLButtonElement>(".spatial-settings button")].find(
+      (b) => b.textContent?.trim() === label,
+    )!;
+    await act(() => target.click());
+  };
+  await clickText("Strip");
   const position = { paneId: "thread:e:origin", plane: 1, slot: 0 };
   expect(threadLayoutPositions(readPaneLayout("freeform")!)).toContainEqual(position);
   await key("ArrowRight", true);
-  await click("Workspace controls");
-  await click("Switch to 2D layout");
+  await clickText("2D");
   expect(threadLayoutPositions(readPaneLayout("strip")!)).toContainEqual({
     paneId: "thread:e:origin",
     plane: 0,
@@ -1868,6 +1878,7 @@ async function dropOnTarget(tab: HTMLElement) {
       tab.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
       window.dispatchEvent(new PointerEvent("pointermove", { clientX: 600, clientY: 700 }));
       window.dispatchEvent(new PointerEvent("pointerup"));
+      vi.advanceTimersByTime(0);
     });
   } finally {
     Reflect.deleteProperty(document, "elementsFromPoint");
@@ -2015,7 +2026,7 @@ it("applies Strip immediately and keeps the workspace usable under settings", as
   await render();
   await openRows();
   const grid = fixture.lifecycle;
-  await act(() => host.querySelector<HTMLButtonElement>('[aria-label="Strip"]')!.click());
+  await act(() => host.querySelector<HTMLButtonElement>('[data-layout-choice="strip"]')!.click());
   expect(fixture.lifecycle).not.toBe(grid);
   await key("ArrowDown");
   expect(status()).toContain("Grid cell (0, 0), split 1: origin");

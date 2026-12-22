@@ -71,13 +71,7 @@ export const flyoutLabels = {
 } as const;
 
 type FlyoutItem = keyof typeof flyoutLabels;
-export const defaultFlyout: readonly FlyoutItem[] = [
-  "minimap",
-  "grid",
-  "layout",
-  "overview",
-  "directions",
-];
+export const defaultFlyout: readonly FlyoutItem[] = [];
 
 export const pictureDelayChoices = [
   { value: 400, label: "Fast" },
