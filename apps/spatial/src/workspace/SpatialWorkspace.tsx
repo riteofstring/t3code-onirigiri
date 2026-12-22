@@ -1384,8 +1384,40 @@ function SpatialWorkspaceView({
   const startNewEmptyWorkspacePane = useCallback(() => {
     const envId = scratchEnvironmentId(primaryEnvironmentId);
     if (envId) void startScratchThread(envId);
-    else openCommandPalette({ open: "add-project" });
-  }, [primaryEnvironmentId, scratchEnvironmentId, startScratchThread]);
+    else {
+      const firstProject = readProjects()[0];
+      if (firstProject) {
+        void newThread(scopeProjectRef(firstProject.environmentId, firstProject.id), {
+          fresh: true,
+        });
+      } else {
+        openCommandPalette({ open: "add-project" });
+      }
+    }
+  }, [newThread, primaryEnvironmentId, scratchEnvironmentId, startScratchThread]);
+
+  const autoOpenedEmptyChatRef = useRef(false);
+  useEffect(() => {
+    if (!active || panes === null) return;
+    if (panes.length > 0) {
+      autoOpenedEmptyChatRef.current = false;
+      return;
+    }
+    if (autoOpenedEmptyChatRef.current) return;
+    const envId = scratchEnvironmentId(primaryEnvironmentId);
+    if (envId) {
+      autoOpenedEmptyChatRef.current = true;
+      void startScratchThread(envId);
+      return;
+    }
+    const firstProject = readProjects()[0];
+    if (firstProject) {
+      autoOpenedEmptyChatRef.current = true;
+      void newThread(scopeProjectRef(firstProject.environmentId, firstProject.id), {
+        fresh: true,
+      });
+    }
+  }, [active, newThread, panes, primaryEnvironmentId, scratchEnvironmentId, startScratchThread]);
 
   const resolvePaneOwner = useCallback(
     (
@@ -2261,8 +2293,14 @@ function SpatialWorkspaceView({
       );
       if (pane.surfaceKind === "empty-frame") {
         return (
-          <div className="p-6 text-sm text-muted-foreground">
-            Choose a chat in the sidebar to reopen it.
+          <div className="flex h-full items-center justify-center p-6">
+            <button
+              type="button"
+              className="rounded-md border border-border bg-secondary/50 px-3 py-1.5 text-sm text-foreground hover:bg-secondary"
+              onClick={startNewEmptyWorkspacePane}
+            >
+              New chat
+            </button>
           </div>
         );
       }
@@ -2411,6 +2449,7 @@ function SpatialWorkspaceView({
       sentHeldDraftPaneIds,
       togglePaneMaximized,
       startChatInPane,
+      startNewEmptyWorkspacePane,
       toolController,
       toolPanes,
     ],
