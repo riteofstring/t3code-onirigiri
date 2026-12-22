@@ -44,6 +44,7 @@ const data = vi.hoisted(() => ({
       title: "One",
       group: { id: "g", name: "Design" },
       archivedAt: null,
+      settledOverride: null as "settled" | "active" | null,
       updatedAt: "3",
     },
     {
@@ -52,6 +53,7 @@ const data = vi.hoisted(() => ({
       environmentId: "e",
       title: "Two",
       archivedAt: null,
+      settledOverride: null as "settled" | "active" | null,
       updatedAt: "2",
     },
     {
@@ -61,6 +63,7 @@ const data = vi.hoisted(() => ({
       title: "Three",
       group: { id: "g", name: "Design" },
       archivedAt: null,
+      settledOverride: null as "settled" | "active" | null,
       updatedAt: "1",
     },
   ],
@@ -89,9 +92,17 @@ let panes: ReturnType<typeof useWorkspacePanes>;
 let renderer: ReactTestRenderer | undefined;
 let tabs: ChatTabGroups = [];
 let drafts: WorkspaceDraft[] = [];
+let openedSettled: ReadonlySet<string> = new Set();
 function Probe({ mode, dismissed }: { mode: WorkspaceLayoutMode; dismissed: ReadonlySet<string> }) {
   const currentTools = useToolPanes();
-  const currentPanes = useWorkspacePanes(mode, currentTools.toolPanes, dismissed, drafts, tabs);
+  const currentPanes = useWorkspacePanes(
+    mode,
+    currentTools.toolPanes,
+    dismissed,
+    drafts,
+    tabs,
+    openedSettled,
+  );
   useEffect(() => {
     tools = currentTools;
     panes = currentPanes;
@@ -120,6 +131,8 @@ beforeEach(() => {
   data.bootstrapped = true;
   data.localEnvironmentEnabled = true;
   data.primaryEnvironmentId = "e";
+  openedSettled = new Set();
+  data.threads = data.threads.map((thread) => ({ ...thread, settledOverride: null }));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", {
     localStorage: { getItem: () => null, setItem: () => {} },
@@ -553,4 +566,25 @@ it("keeps a draft host's position when a tab from another group is selected", as
     [id("fresh"), 1, 0],
     [id("two"), 1, 1],
   ]);
+});
+
+it("hides settled threads by default and shows them when explicitly reopened or unsettled", async () => {
+  data.threads = [
+    { ...data.threads[0]!, settledOverride: null },
+    { ...data.threads[1]!, settledOverride: "settled" },
+    { ...data.threads[2]!, settledOverride: null },
+  ];
+  await render("freeform");
+  expect(panes!.map((pane) => pane.paneId)).toEqual([id("one"), id("three")]);
+
+  openedSettled = new Set([id("two")]);
+  await render("freeform");
+  expect(panes!.map((pane) => pane.paneId)).toContain(id("two"));
+
+  openedSettled = new Set();
+  data.threads = data.threads.map((thread) =>
+    thread.id === "two" ? { ...thread, settledOverride: "active" } : thread,
+  );
+  await render("freeform");
+  expect(panes!.map((pane) => pane.paneId)).toContain(id("two"));
 });

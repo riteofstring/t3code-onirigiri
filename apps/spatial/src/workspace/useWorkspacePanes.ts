@@ -48,6 +48,7 @@ export type WorkspaceLayoutMode =
 
 const FREEFORM = "freeform";
 const UNGROUPED = "ungrouped";
+const EMPTY_PANE_IDS: ReadonlySet<string> = new Set();
 const groupKey = (group?: ThreadGroup | null) => (group ? `group:${group.id}` : UNGROUPED);
 
 export function draftPaneId(draft: { environmentId: string; threadId: string }) {
@@ -72,6 +73,7 @@ export function useWorkspacePanes(
   dismissedPaneIds: ReadonlySet<string>,
   drafts: readonly WorkspaceDraft[] = [],
   chatTabs: ChatTabGroups = [],
+  openedSettledPaneIds: ReadonlySet<string> = EMPTY_PANE_IDS,
 ): readonly WorkspacePaneDefinition[] | null {
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom).isReady;
@@ -97,7 +99,10 @@ export function useWorkspacePanes(
           ranks?.get(scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))) ?? Infinity,
         updatedAt: thread.updatedAt,
         projectId: grouped ? groupKey(thread.group) : FREEFORM,
-        archived: thread.archivedAt !== null,
+        archived:
+          thread.archivedAt !== null ||
+          (thread.settledOverride === "settled" &&
+            !openedSettledPaneIds.has(threadPaneId(thread.environmentId, thread.id))),
       }))
       .sort((a, b) => a.rank - b.rank || b.updatedAt.localeCompare(a.updatedAt))
       .map(({ id, projectId, archived }) => ({ id, projectId, archived }));
@@ -108,7 +113,7 @@ export function useWorkspacePanes(
       ),
     ];
     return { projects: lanes.map((id) => ({ id })), threads: liveThreads };
-  }, [bootstrapped, catalogRegistered, grouped, sidebarKeys, threads]);
+  }, [bootstrapped, catalogRegistered, grouped, openedSettledPaneIds, sidebarKeys, threads]);
 
   const liveKey = useMemo(() => (live ? JSON.stringify(live) : null), [live]);
   const [arrangement, setArrangement] = useState<{

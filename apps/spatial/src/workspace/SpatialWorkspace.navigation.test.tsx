@@ -78,6 +78,7 @@ vi.mock("@tanstack/react-router", () => {
 vi.mock("@t3tools/web/src/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("@t3tools/web/src/state/use-orchestration-command", () => ({
   useOrchestrationCommand: () => fixture.setGroup,
+  threadTriagePermitted: () => true,
 }));
 vi.mock("./useWorkspacePanes", () => ({
   useWorkspacePanes: () => {
@@ -2069,4 +2070,55 @@ it("shows one label per visible group in Strip and keeps distinct IDs with ident
   const labels = [...host.querySelectorAll<HTMLElement>(".spatial-group-label")];
   expect(labels.map((label) => label.textContent)).toEqual(["Design", "Design"]);
   expect(labels.map((label) => label.style.left)).toEqual(["205px", "520px"]);
+});
+
+it("navigates from the focused pane when pressing Option+Arrow while typing in an unfocused pane", async () => {
+  vi.stubEnv("MODE", "all-live");
+  setViewport(3200, 900);
+  fixture.panes = [pane("origin", 0, 0), pane("middle", 0, 1), pane("far-right", 0, 2)];
+  await render("origin");
+  expect(status()).toContain("Grid cell (0, 0), split 1: origin");
+
+  const farRightPane = host.querySelector<HTMLElement>(
+    '[data-onirigiri-pane-id="thread:e:far-right"]',
+  )!;
+  const editor = document.createElement("div");
+  editor.dataset.testid = "composer-editor";
+  editor.setAttribute("contenteditable", "true");
+  Object.defineProperty(editor, "isContentEditable", { value: true });
+  editor.tabIndex = 0;
+  editor.textContent = "typing here";
+  farRightPane.append(editor);
+  editor.focus();
+  const selection = window.getSelection()!;
+  const range = document.createRange();
+  range.setStart(editor.firstChild!, editor.textContent.length);
+  range.setEnd(editor.firstChild!, editor.textContent.length);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  expect(document.activeElement).toBe(editor);
+
+  let handledByComposer = false;
+  window.addEventListener(
+    "onirigiri-composer-navigation",
+    () => {
+      handledByComposer = true;
+    },
+    { once: true },
+  );
+  await act(() => {
+    editor.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        code: "ArrowRight",
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await act(() => vi.advanceTimersByTime(120));
+  expect(handledByComposer).toBe(true);
+  expect(status()).toContain("Grid cell (1, 0), split 1: middle");
+  expect(document.activeElement).not.toBe(editor);
 });

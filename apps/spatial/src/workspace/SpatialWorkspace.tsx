@@ -58,6 +58,7 @@ import { useComposerDraftStore, type DraftId } from "@t3tools/web/src/composerDr
 import { openCommandPalette } from "@t3tools/web/src/commandPaletteBus";
 import { useNewThreadHandler } from "@t3tools/web/src/hooks/useHandleNewThread";
 import { useScratchProject } from "@t3tools/web/src/hooks/useScratchProject";
+import { useThreadActions } from "@t3tools/web/src/hooks/useThreadActions";
 import { usePrimaryEnvironmentId } from "@t3tools/web/src/state/environments";
 import {
   readProjects,
@@ -238,6 +239,14 @@ function paneRowHeights(layout: OnirigiriLayout): Map<string, number | null> {
   return map;
 }
 
+function isSettledThreadPane(paneId: string) {
+  return readThreadShells().some(
+    (candidate) =>
+      candidate.settledOverride === "settled" &&
+      threadPaneId(candidate.environmentId, candidate.id) === paneId,
+  );
+}
+
 function withoutPane(paneIds: ReadonlySet<string>, paneId: string) {
   if (!paneIds.has(paneId)) return paneIds;
   const next = new Set(paneIds);
@@ -305,6 +314,14 @@ function SpatialWorkspaceView({
     [],
   );
   const [dismissedPaneIds, setDismissedPaneIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [openedSettledPaneIds, setOpenedSettledPaneIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const { settleThread } = useThreadActions();
+  const settleThreadRef = useRef(settleThread);
+  useEffect(() => {
+    settleThreadRef.current = settleThread;
+  }, [settleThread]);
   const chatTabs = useChatTabs();
   const {
     parked: parkedChatPaneIds,
@@ -370,7 +387,39 @@ function SpatialWorkspaceView({
     (paneId: string) => setHeldDraftPaneIds((current) => withoutPane(current, paneId)),
     [],
   );
-  const panes = useWorkspacePanes(layoutMode, toolPanes, dismissedPaneIds, drafts, chatTabs.groups);
+  const settledPaneKey = threadShells
+    .filter((thread) => thread.settledOverride === "settled")
+    .map((thread) => threadPaneId(thread.environmentId, thread.id))
+    .join("\n");
+  const prevSettledPaneIdsRef = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const next = new Set(settledPaneKey ? settledPaneKey.split("\n") : []);
+    const unsettled: string[] = [];
+    for (const paneId of prevSettledPaneIdsRef.current) {
+      if (!next.has(paneId)) unsettled.push(paneId);
+    }
+    prevSettledPaneIdsRef.current = next;
+    if (unsettled.length === 0) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Restores panes when a settled thread is unsettled or undone.
+    setDismissedPaneIds((current) => {
+      let updated = current;
+      for (const paneId of unsettled) updated = withoutPane(updated, paneId);
+      return updated;
+    });
+    setOpenedSettledPaneIds((current) => {
+      let updated = current;
+      for (const paneId of unsettled) updated = withoutPane(updated, paneId);
+      return updated;
+    });
+  }, [settledPaneKey]);
+  const panes = useWorkspacePanes(
+    layoutMode,
+    toolPanes,
+    dismissedPaneIds,
+    drafts,
+    chatTabs.groups,
+    openedSettledPaneIds,
+  );
   const { move, onDock, labels } = usePaneGroups(layoutMode, panes, drafts, chatTabs.groups);
   const shortcuts = useMemo(() => groupShortcuts(layoutMode, SHORTCUTS), [layoutMode]);
   const draftIdByPaneIdRef = useRef(new Map<string, string>());
@@ -426,8 +475,6 @@ function SpatialWorkspaceView({
         const activeElement = document.activeElement;
         const typingIn = activeElement?.closest<HTMLElement>('[data-onirigiri-slot="pane"]')
           ?.dataset.onirigiriPaneId;
-        if (typingIn && typingIn !== workspace.getSnapshot().focusedPaneId)
-          workspace.focusPane(typingIn);
         workspace.focus(direction);
         if (
           activeElement instanceof HTMLElement &&
@@ -1259,6 +1306,11 @@ function SpatialWorkspaceView({
       if (tool && threadPaneId(tool.environmentId, tool.threadId) === paneId) return;
     }
     setDismissedPaneIds((current) => withoutPane(current, paneId));
+    if (isSettledThreadPane(paneId)) {
+      setOpenedSettledPaneIds((current) =>
+        current.has(paneId) ? current : new Set([...current, paneId]),
+      );
+    }
     if (parkedChatPaneIds.has(paneId)) applyChatTabs((groups) => selectChatTab(groups, paneId));
     if (!panes?.some((pane) => pane.paneId === paneId)) {
       pendingRoutePaneRef.current = paneId;
@@ -1587,13 +1639,24 @@ function SpatialWorkspaceView({
   }, [columnWidthCap, fullScreen, paneViewport]);
   const closeTerminal = useAtomCommand(terminalEnvironment.close, "terminal close");
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
+  const settleChatPane = useCallback((paneId: string) => {
+    const thread = readThreadShells().find(
+      (candidate) => threadPaneId(candidate.environmentId, candidate.id) === paneId,
+    );
+    if (!thread || thread.settledOverride === "settled") return;
+    void settleThreadRef.current(scopeThreadRef(thread.environmentId, thread.id));
+  }, []);
   const onPaneClose = useCallback(
     async (pane: WorkspacePane) => {
       const tool = toolController.getPanes().find((candidate) => candidate.paneId === pane.paneId);
       if (!tool) {
         if (pane.surfaceKind !== "thread" && pane.surfaceKind !== "draft") return false;
-        if (pane.surfaceKind === "thread") toolController.rememberClosedChat(pane.paneId);
+        if (pane.surfaceKind === "thread") {
+          toolController.rememberClosedChat(pane.paneId);
+          settleChatPane(pane.paneId);
+        }
         applyChatTabs((groups) => detachChat(groups, pane.paneId));
+        setOpenedSettledPaneIds((current) => withoutPane(current, pane.paneId));
         setDismissedPaneIds((current) => new Set([...current, pane.paneId]));
         if (pane.surfaceKind === "draft" && routePaneIdRef.current === pane.paneId)
           setTimeout(() => {
@@ -1674,7 +1737,16 @@ function SpatialWorkspaceView({
         setClosingToolPanes(new Set(closingToolPanesRef.current));
       }
     },
-    [applyChatTabs, closePreview, closeTerminal, isPaneClosing, remove, router, toolController],
+    [
+      applyChatTabs,
+      closePreview,
+      closeTerminal,
+      isPaneClosing,
+      remove,
+      router,
+      settleChatPane,
+      toolController,
+    ],
   );
 
   const navigateFromTerminal = useCallback<OnirigiriWorkspaceHandle["focus"]>(
@@ -1732,6 +1804,11 @@ function SpatialWorkspaceView({
       pendingFocusPaneIdRef.current = paneId;
       applyChatTabs((groups) => selectChatTab(groups, paneId));
       setDismissedPaneIds((current) => withoutPane(current, paneId));
+      if (isSettledThreadPane(paneId)) {
+        setOpenedSettledPaneIds((current) =>
+          current.has(paneId) ? current : new Set([...current, paneId]),
+        );
+      }
     },
     [applyChatTabs],
   );
@@ -1760,11 +1837,13 @@ function SpatialWorkspaceView({
   const closeChatTab = useCallback(
     (paneId: string) => {
       rememberClosedChat(paneId);
+      settleChatPane(paneId);
       applyChatTabs((groups) => detachChat(groups, paneId));
       dropChatSwapsTo((id) => id === paneId);
+      setOpenedSettledPaneIds((current) => withoutPane(current, paneId));
       setDismissedPaneIds((current) => new Set([...current, paneId]));
     },
-    [applyChatTabs, dropChatSwapsTo, rememberClosedChat],
+    [applyChatTabs, dropChatSwapsTo, rememberClosedChat, settleChatPane],
   );
   const newChatTab = useCallback(
     async (paneId: string) => {
