@@ -493,17 +493,19 @@ export function WorkspaceSettingsPane({
                 onChange={(fitBreakpoint) => update({ fitBreakpoint })}
               />
             </div>
-            <p className="spatial-settings-note">
-              {preferences.fitBreakpoint === 0
-                ? stageWidth
-                  ? `Fit to window applies at any width (currently ${Math.round(stageWidth)} px). Enter a width to fall back to Manual on narrower windows.`
-                  : "Fit to window applies at any width. Enter a width to fall back to Manual on narrower windows."
-                : stageWidth !== null && stageWidth !== undefined
-                  ? stageWidth < preferences.fitBreakpoint
-                    ? `Window is ${Math.round(stageWidth)} px: using Manual sizes below ${preferences.fitBreakpoint} px.`
-                    : `Window is ${Math.round(stageWidth)} px: Fit to window active at ${preferences.fitBreakpoint} px and up.`
-                  : `Uses Manual sizes below ${preferences.fitBreakpoint} px; fits to window at ${preferences.fitBreakpoint} px and up. Enter 0 to always fit.`}
-            </p>
+            <small>
+              {!preferences.fitWindow || preferences.maximizeAll
+                ? preferences.fitBreakpoint === 0
+                  ? `Applies in Fit to window mode (0 = always fit${stageWidth ? `, window is ${Math.round(stageWidth)} px` : ""}).`
+                  : `In Fit to window mode, uses Manual below ${preferences.fitBreakpoint} px${stageWidth ? ` (window is ${Math.round(stageWidth)} px)` : ""}.`
+                : preferences.fitBreakpoint === 0
+                  ? `Always fits to window (0 = no fallback${stageWidth ? `, window is ${Math.round(stageWidth)} px` : ""}).`
+                  : stageWidth !== null && stageWidth !== undefined
+                    ? stageWidth < preferences.fitBreakpoint
+                      ? `Window is ${Math.round(stageWidth)} px: using Manual sizes below ${preferences.fitBreakpoint} px.`
+                      : `Window is ${Math.round(stageWidth)} px: fitting to window at ${preferences.fitBreakpoint} px and up.`
+                    : `Uses Manual below ${preferences.fitBreakpoint} px; fits at ${preferences.fitBreakpoint} px and up.`}
+            </small>
           </div>
           {!preferences.maximizeAll &&
             (!preferences.fitWindow || preferences.fitBreakpoint > 0) && (
