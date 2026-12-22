@@ -1242,8 +1242,10 @@ function SpatialWorkspaceView({
   }, [active, lifecycle, paneData]);
 
   const pendingRoutePaneRef = useRef<string | null>(null);
+  const suppressDraftRouteFocusRef = useRef(false);
   const focusRoutePane = useEffectEvent((paneId: string, restoring: boolean) => {
     if (requestedRoutesRef.current.delete(paneId)) return;
+    if (suppressDraftRouteFocusRef.current) return;
     if (restoring && savedLayout) {
       const { column, row, split } = savedLayout.cursor;
       const saved = savedLayout.columns.find(
@@ -1431,15 +1433,25 @@ function SpatialWorkspaceView({
       const column = layout?.columns.find((candidate) =>
         candidate.cells.some((cell) => cell.paneId === tool.paneId),
       );
+      const shouldFocus =
+        preferences.focusOnClick ||
+        workspaceRef.current?.getSnapshot().focusedPaneId === tool.paneId;
       const project = scopeProjectRef(tool.environmentId, tool.projectId ?? shell.projectId);
       const group = panesRef.current?.find((p) => p.paneId === tool.paneId)?.laneGroup;
-      const draft = await newThread(project, {
-        fresh: true,
-        ...(isGroupGrid(layoutMode) && group ? { group } : {}),
-      });
+      if (!shouldFocus) suppressDraftRouteFocusRef.current = true;
+      let draft: Awaited<ReturnType<typeof newThread>>;
+      try {
+        draft = await newThread(project, {
+          fresh: true,
+          ...(isGroupGrid(layoutMode) && group ? { group } : {}),
+        });
+      } finally {
+        suppressDraftRouteFocusRef.current = false;
+      }
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: tool.environmentId, ...draft });
-      pendingFocusPaneIdRef.current = draftId;
+      if (!shouldFocus) requestedRoutesRef.current.add(draftId);
+      else pendingFocusPaneIdRef.current = draftId;
       const liveWorkspace = workspaceRef.current;
       const liveLayout = liveWorkspace?.getLayout();
       if (
@@ -1465,7 +1477,7 @@ function SpatialWorkspaceView({
       }
       remove(tool.paneId);
     },
-    [fitSplits, layoutMode, newThread, remove, rowGap],
+    [fitSplits, layoutMode, newThread, preferences.focusOnClick, remove, rowGap],
   );
   const addPaneAt = useCallback(
     (spot: EmptySpot) => {
