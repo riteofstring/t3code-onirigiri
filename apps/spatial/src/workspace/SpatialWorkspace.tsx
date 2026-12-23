@@ -15,6 +15,7 @@ import {
   type WorkspacePane,
 } from "@riteofstring/onirigiri";
 import "@riteofstring/onirigiri/styles.css";
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import {
@@ -60,6 +61,7 @@ import { useNewThreadHandler } from "@t3tools/web/src/hooks/useHandleNewThread";
 import { useScratchProject } from "@t3tools/web/src/hooks/useScratchProject";
 import { useThreadActions } from "@t3tools/web/src/hooks/useThreadActions";
 import { usePrimaryEnvironmentId } from "@t3tools/web/src/state/environments";
+import { serverEnvironment } from "@t3tools/web/src/state/server";
 import {
   readProjects,
   readThreadShell,
@@ -272,7 +274,11 @@ export function SpatialWorkspace({
   target: ThreadRouteTarget | null;
   active: boolean;
 }) {
-  const layout = useLayoutModePreference();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const threadGroupsEnabled = useAtomValue(
+    serverEnvironment.threadGroupsEnabledAtom((primaryEnvironmentId ?? "") as EnvironmentId),
+  );
+  const layout = useLayoutModePreference(threadGroupsEnabled);
   return (
     <SpatialWorkspaceView key={layout.layoutMode} target={target} active={active} layout={layout} />
   );

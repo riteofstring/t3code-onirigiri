@@ -15,10 +15,16 @@ import {
 let host: HTMLDivElement;
 let root: Root;
 
-function Workspace({ overview = false }: { overview?: boolean }) {
+function Workspace({
+  overview = false,
+  threadGroupsEnabled = false,
+}: {
+  overview?: boolean;
+  threadGroupsEnabled?: boolean;
+}) {
   const [preferences, update] = useWorkspacePreferences();
   const [maximum, setMaximum] = useState(880);
-  const layout = useLayoutModePreference();
+  const layout = useLayoutModePreference(threadGroupsEnabled);
   const alignment = useFocusAnchorPreference(1280);
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
   return (
@@ -998,6 +1004,25 @@ it("defaults to an empty flyout where the Onirigiri button opens Workspace setti
   expect(host.querySelectorAll("[data-spatial-workspace-controls] button")).toHaveLength(1);
   await click("Workspace settings");
   expect(document.querySelector(".spatial-settings")).not.toBeNull();
+});
+
+it("switches to Groups layout when Labs Thread groups is enabled unless Freeform was explicitly chosen", async () => {
+  await act(() => root.unmount());
+  localStorage.clear();
+  root = createRoot(host);
+  await act(() => root.render(<Workspace threadGroupsEnabled={false} />));
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("freeform");
+
+  await act(() => root.render(<Workspace threadGroupsEnabled={true} />));
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("group-rows");
+
+  await click("Workspace settings");
+  await click("Freeform");
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("freeform");
+
+  await act(() => root.render(<Workspace threadGroupsEnabled={false} />));
+  await act(() => root.render(<Workspace threadGroupsEnabled={true} />));
+  expect(localStorage.getItem("onirigiri-t3:layout-mode")).toBe("freeform");
 });
 
 it("edits the flyout explicitly, remembers a settings-only button and can add actions back", async () => {

@@ -13,6 +13,7 @@ const FOCUS_ANCHOR_KEY = "onirigiri-t3:focus-anchor";
 
 const GROUP_MODE_KEY = "onirigiri-t3:last-group-direction";
 const LAYOUT_MODE_KEY = "onirigiri-t3:layout-mode";
+const LAYOUT_MODE_CHOSEN_KEY = "onirigiri-t3:layout-mode-chosen";
 const MINIMAP_PLACEMENT_KEY = "onirigiri-t3:minimap-placement";
 const PANE_PICTURES_KEY = "onirigiri-t3:pane-pictures";
 const DEFAULT_MINIMAP_PLACEMENT: OnirigiriMinimapPlacement = {
@@ -280,17 +281,26 @@ function isLayoutMode(value: string | null): value is WorkspaceLayoutMode {
   return value === "freeform" || isGroupGrid(value) || isStripMode(value);
 }
 
-function readLayoutSelection() {
+function readLayoutSelection(threadGroupsEnabled = false) {
   const requested = new URLSearchParams(window.location.search).get("layout");
-  const mode = isLayoutMode(requested) ? requested : readItem(LAYOUT_MODE_KEY);
+  const hasUrlLayout = isLayoutMode(requested);
+  const mode = hasUrlLayout ? requested : readItem(LAYOUT_MODE_KEY);
   const lastGroup = readItem(GROUP_MODE_KEY) === "group-columns" ? "group-columns" : "group-rows";
   const groupMode = isGroupGrid(mode) ? mode : lastGroup;
-  const gridMode: GridMode = isGroupGrid(mode) || mode === "group-strip" ? groupMode : "freeform";
-  return { gridMode, groupMode, strip: isStripMode(mode) } as const;
+  const explicit = hasUrlLayout || readItem(LAYOUT_MODE_CHOSEN_KEY) === "1";
+  const gridMode: GridMode =
+    isGroupGrid(mode) || mode === "group-strip"
+      ? groupMode
+      : !explicit && threadGroupsEnabled
+        ? groupMode
+        : "freeform";
+  return { gridMode, groupMode, strip: isStripMode(mode), explicit } as const;
 }
 
-export function useLayoutModePreference() {
-  const [{ gridMode, groupMode, strip }, setSelection] = useState(readLayoutSelection);
+export function useLayoutModePreference(threadGroupsEnabled = false) {
+  const [{ gridMode, groupMode, strip, explicit }, setSelection] = useState(() =>
+    readLayoutSelection(threadGroupsEnabled),
+  );
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const settingsViewRef = useRef<{ scrollTop: number; choice: string | undefined } | null>(null);
@@ -299,6 +309,13 @@ export function useLayoutModePreference() {
       ? "group-strip"
       : "strip"
     : gridMode;
+  useEffect(() => {
+    if (!threadGroupsEnabled || explicit || gridMode !== "freeform") return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Adopts Groups layout when Labs Thread groups is enabled before the user explicitly chooses Freeform.
+    setSelection((prev) =>
+      prev.explicit || prev.gridMode !== "freeform" ? prev : { ...prev, gridMode: prev.groupMode },
+    );
+  }, [explicit, gridMode, threadGroupsEnabled]);
   useEffect(() => {
     writeItem(LAYOUT_MODE_KEY, layoutMode);
     writeItem(GROUP_MODE_KEY, groupMode);
@@ -309,8 +326,10 @@ export function useLayoutModePreference() {
     }
   }, [layoutMode, groupMode]);
   const onGridModeChange = (next: GridMode) => {
+    writeItem(LAYOUT_MODE_CHOSEN_KEY, "1");
     setSelection((prev) => ({
       ...prev,
+      explicit: true,
       gridMode: next,
       groupMode: isGroupGrid(next) ? next : prev.groupMode,
     }));
