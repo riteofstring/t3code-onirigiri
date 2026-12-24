@@ -12,16 +12,15 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.edition }} for ${{ matrix.build.label }}
+    name: Build for ${{ matrix.build.label }}
     runs-on: ${{ matrix.build.runner }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        edition: [Try, Use-T3]
         build:
           - label: macOS arm64
-            runner: macos-15
+            runner: macos-26
             rust_target: aarch64-apple-darwin
             script: dist:desktop:dmg:arm64
             artifact: macos-arm64
@@ -72,56 +71,55 @@ jobs:
       # the build bakes none in and the app reports updates as unavailable,
       # instead of asking this repository's releases for update files that
       # these unsigned builds do not publish.
-      - name: Build installer
+      - name: Build, verify, and package Try and Use-T3 installers
         shell: bash
         env:
           NODE_OPTIONS: --max-old-space-size=8192
           T3CODE_DESKTOP_UPDATE_REPOSITORY: none
-          ONIRIGIRI_TRIAL: ${{ matrix.edition == 'Try' }}
-        run: vp run ${{ matrix.build.script }}
-
-      # macOS reports a downloaded app without a valid signature as damaged, so
-      # the app inside the disk image must carry the build's ad hoc signature.
-      - name: Check the app's signature in the disk image
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          mount="$RUNNER_TEMP/alpha-dmg"
-          hdiutil attach release/*.dmg -nobrowse -readonly -mountpoint "$mount"
-          trap 'hdiutil detach "$mount"' EXIT
-          codesign --verify --deep --strict --verbose=2 "$mount"/*.app
-          codesign --display --verbose=2 "$mount"/*.app 2>&1 | grep -x "Signature=adhoc"
-
-      - name: Verify the packaged workspace
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          dpkg-deb -x release/*.deb "$RUNNER_TEMP/installed"
-          options=()
-          if [[ "${{ matrix.edition }}" == Try ]]; then
-            options+=(--trial)
-            exe=onirigiri-trial
-          else
-            exe=t3code
-          fi
-          app="$(find "$RUNNER_TEMP/installed/opt" -type f -name "$exe" -print -quit)"
-          test -x "$app"
-          xvfb-run -a node scripts/smoke-desktop-app.ts --executable "$app" "${options[@]}"
-
-      - name: Name the installer after the fork
-        shell: bash
         run: |
           set -euo pipefail
           mkdir -p installers
-          for file in ${{ matrix.build.files }}; do
-            mv "$file" "installers/Onirigiri-${{ matrix.edition }}-${{ matrix.build.artifact }}.${file##*.}"
+          for edition in Try Use-T3; do
+            rm -rf release
+            if [[ "$edition" == Try ]]; then
+              ONIRIGIRI_TRIAL=true vp run ${{ matrix.build.script }}
+            else
+              ONIRIGIRI_TRIAL=false vp run ${{ matrix.build.script }}
+            fi
+
+            if [[ "${{ runner.os }}" == macOS ]]; then
+              mount="$RUNNER_TEMP/alpha-dmg-$edition"
+              hdiutil attach release/*.dmg -nobrowse -readonly -mountpoint "$mount"
+              codesign --verify --deep --strict --verbose=2 "$mount"/*.app
+              codesign --display --verbose=2 "$mount"/*.app 2>&1 | grep -x "Signature=adhoc"
+              hdiutil detach "$mount"
+            fi
+
+            if [[ "${{ runner.os }}" == Linux ]]; then
+              installed="$RUNNER_TEMP/installed-$edition"
+              rm -rf "$installed"
+              dpkg-deb -x release/*.deb "$installed"
+              options=()
+              if [[ "$edition" == Try ]]; then
+                options+=(--trial)
+                exe=onirigiri-trial
+              else
+                exe=t3code
+              fi
+              app="$(find "$installed/opt" -type f -name "$exe" -print -quit)"
+              test -x "$app"
+              xvfb-run -a node scripts/smoke-desktop-app.ts --executable "$app" "${options[@]}"
+            fi
+
+            for file in ${{ matrix.build.files }}; do
+              mv "$file" "installers/Onirigiri-${edition}-${{ matrix.build.artifact }}.${file##*.}"
+            done
           done
 
-      - name: Upload installer
+      - name: Upload installers
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: onirigiri-${{ matrix.edition }}-${{ matrix.build.artifact }}
+          name: onirigiri-${{ matrix.build.artifact }}
           path: installers/*
           if-no-files-found: error
           retention-days: 14
