@@ -171,7 +171,10 @@ jobs:
 
           Unsigned alpha builds can trigger an operating system prompt and do not auto-update. See the [first-launch guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/README.md#install).
           EOF
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+          existing_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq "map(select(.tag_name == \"${GITHUB_REF_NAME}\")) | .[0].id // empty")"
+          if [[ -n "$existing_id" ]]; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
             gh release upload "$GITHUB_REF_NAME" installers/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" installers/* \
