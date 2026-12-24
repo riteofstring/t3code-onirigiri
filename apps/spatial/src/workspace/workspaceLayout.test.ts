@@ -675,7 +675,12 @@ it("nests a top/bottom split inside one side of a left/right split without flatt
 });
 
 it("keeps a thread column in its sidebar slot when a draft tab splits into it", () => {
-  const base = stripLayout(["thread:e:draft", "thread:e:first", "thread:e:target", "thread:e:last"]);
+  const base = stripLayout([
+    "thread:e:draft",
+    "thread:e:first",
+    "thread:e:target",
+    "thread:e:last",
+  ]);
   const fresh = {
     ...base,
     panes: base.panes.map((pane) =>
@@ -712,6 +717,44 @@ it("keeps a draft-hosted tab group in its sidebar slot when a sibling draft tab 
     ["thread:e:first"],
     ["thread:e:detached-draft", "thread:e:host-draft"],
     ["thread:e:last"],
+  ]);
+});
+
+it("keeps a new empty pane to the right of a draft in group-rows instead of swapping them", () => {
+  const before = stripLayout(["thread:e:a", "thread:e:b", "thread:e:draft"]);
+  const current = {
+    ...before,
+    panes: before.panes.map((p) =>
+      p.paneId === "thread:e:draft" ? { ...p, surfaceKind: "draft" } : p,
+    ),
+  };
+  const freshBase = stripLayout(["thread:e:a", "thread:e:b", "tool-empty", "thread:e:draft"]);
+  const fresh = {
+    ...freshBase,
+    panes: freshBase.panes.map((p) =>
+      p.paneId === "thread:e:draft"
+        ? { ...p, surfaceKind: "draft" }
+        : p.paneId === "tool-empty"
+          ? { ...p, surfaceKind: "empty" }
+          : p,
+    ),
+  };
+  const first = reconcilePaneLayout(fresh, current, "thread:e:draft", 0, "group-rows");
+  const placed = placePane(
+    first,
+    "tool-empty",
+    { plane: 0, slot: 3 },
+    {
+      focusPaneId: "thread:e:draft",
+      inserted: true,
+    },
+  );
+  const final = reconcilePaneLayout(fresh, placed, "thread:e:draft", 0, "group-rows");
+  expect(columnsOf(final)).toEqual([
+    ["thread:e:a"],
+    ["thread:e:b"],
+    ["thread:e:draft"],
+    ["tool-empty"],
   ]);
 });
 

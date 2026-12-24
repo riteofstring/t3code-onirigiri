@@ -76,14 +76,17 @@ function uniqueColumnId(ids: Set<string>, paneId: string): string {
 type SplitNode = NonNullable<WorkspaceColumn["splitTree"]>;
 
 function isTreeColumn(column: Pick<WorkspaceColumn, "splitAxis" | "splitTree" | "cells">): boolean {
-  return Boolean(column.splitTree) || (column.splitAxis === "horizontal" && column.cells.length > 1);
+  return (
+    Boolean(column.splitTree) || (column.splitAxis === "horizontal" && column.cells.length > 1)
+  );
 }
 
 function splitTreeForColumn(column: WorkspaceColumn): SplitNode | null {
   if (column.splitTree) return column.splitTree;
   const leaves: SplitNode[] = [];
   for (const cell of column.cells) {
-    if (cell.paneId !== null) leaves.push({ kind: "pane", paneId: cell.paneId, weight: cell.weight });
+    if (cell.paneId !== null)
+      leaves.push({ kind: "pane", paneId: cell.paneId, weight: cell.weight });
   }
   if (leaves.length === 0) return null;
   if (leaves.length === 1) return leaves[0]!;
@@ -215,9 +218,15 @@ function fillHeight(
   return open.map((cell, i) => ({ ...cell, heightPx: heights[i]! }));
 }
 
-function withCells(column: WorkspaceColumn, cells: readonly Cell[], rowGap: number): WorkspaceColumn {
+function withCells(
+  column: WorkspaceColumn,
+  cells: readonly Cell[],
+  rowGap: number,
+): WorkspaceColumn {
   const wasTree = isTreeColumn(column);
-  const liveIds = new Set(cells.map((cell) => cell.paneId).filter((id): id is string => id !== null));
+  const liveIds = new Set(
+    cells.map((cell) => cell.paneId).filter((id): id is string => id !== null),
+  );
   const existingTree = splitTreeForColumn(column);
   const prunedTree = existingTree ? pruneSplitTree(existingTree, liveIds) : null;
   const meta = splitTreeMetadata(prunedTree);
@@ -253,24 +262,19 @@ function columnsByRow(columns: WorkspaceColumn[]) {
 function orderSidebarColumns(
   columns: WorkspaceColumn[],
   desiredSlots: ReadonlyMap<string | null, number>,
-  draftIds?: ReadonlySet<string>,
+  freeIds?: ReadonlySet<string>,
 ) {
   for (const row of columnsByRow(columns).values()) {
-    const slots = row.map(slot).sort((a, b) => a - b);
-    const rank = (c: WorkspaceColumn) => {
-      const anchored = draftIds
-        ? c.cells.filter((cell) => cell.paneId !== null && !draftIds.has(cell.paneId))
+    const anchored = (c: WorkspaceColumn) =>
+      freeIds
+        ? c.cells.filter((cell) => cell.paneId !== null && !freeIds.has(cell.paneId))
         : c.cells;
-      if (anchored.length > 0) {
-        return Math.min(...anchored.map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
-      }
-      const ranks = c.cells
-        .map((cell) => desiredSlots.get(cell.paneId))
-        .filter((value): value is number => value !== undefined);
-      return ranks.length > 0 ? Math.max(...ranks) : Infinity;
-    };
-    row.sort((a, b) => rank(a) - rank(b));
-    row.forEach((c, i) => {
+    const sidebar = row.filter((c) => anchored(c).length > 0);
+    const slots = sidebar.map(slot).sort((a, b) => a - b);
+    const rank = (c: WorkspaceColumn) =>
+      Math.min(...anchored(c).map((cell) => desiredSlots.get(cell.paneId) ?? Infinity));
+    sidebar.sort((a, b) => rank(a) - rank(b));
+    sidebar.forEach((c, i) => {
       c.slotIndex = slots[i]!;
     });
   }
@@ -284,8 +288,10 @@ function alignGroupRows(
 ) {
   const destinations = new Map<string | null, number>();
   const desiredSlots = new Map<string | null, number>();
-  const draftIds = new Set(
-    fresh.panes.filter((pane) => pane.surfaceKind === "draft").map((pane) => pane.paneId),
+  const freeIds = new Set(
+    fresh.panes
+      .filter((pane) => pane.surfaceKind === "draft" || pane.surfaceKind === "empty")
+      .map((pane) => pane.paneId),
   );
   for (const column of fresh.columns) {
     for (const { paneId } of column.cells) {
@@ -312,7 +318,7 @@ function alignGroupRows(
     );
     aligned.push({ ...withCells(column, cells, rowGap), planeIndex, slotIndex });
   }
-  orderSidebarColumns(aligned, desiredSlots, draftIds);
+  orderSidebarColumns(aligned, desiredSlots, freeIds);
   return aligned;
 }
 
@@ -379,7 +385,13 @@ export function reconcilePaneLayout(
 ): OnirigiriLayout {
   if (mode === "group-columns") {
     return transpose(
-      reconcilePaneLayout(transpose(fresh), transpose(current), focusedPaneId, rowGap, "group-rows"),
+      reconcilePaneLayout(
+        transpose(fresh),
+        transpose(current),
+        focusedPaneId,
+        rowGap,
+        "group-rows",
+      ),
     );
   }
   const grouped = usesSidebarGroups(mode);
@@ -498,13 +510,20 @@ export function placePane(
   layout: OnirigiriLayout,
   paneId: string,
   placement: PanePlacement,
-  { focusPaneId = paneId, inserted = true }: { focusPaneId?: string | null; inserted?: boolean } = {},
+  {
+    focusPaneId = paneId,
+    inserted = true,
+  }: { focusPaneId?: string | null; inserted?: boolean } = {},
 ): OnirigiriLayout {
   const moving = findSingleColumn(layout.columns, paneId);
   if (!moving) return layout;
   const rest = layout.columns
     .filter((c) => c !== moving)
-    .map((c) => (inserted ? shiftSlot(c, moving.planeIndex, slot(moving) + 1, -1) : { ...c, slotIndex: slot(c) }));
+    .map((c) =>
+      inserted
+        ? shiftSlot(c, moving.planeIndex, slot(moving) + 1, -1)
+        : { ...c, slotIndex: slot(c) },
+    );
   const offset = Math.max(0, -placement.slot);
   const rowOffset = Math.max(0, -placement.plane);
   const target = placement.slot + offset;
@@ -538,12 +557,11 @@ export function placePane(
   return {
     ...layout,
     columns,
-    cursor:
-      (focusPaneId ? cursorOn(columns, focusPaneId) : null) ?? {
-        ...layout.cursor,
-        row,
-        column: col + (occupied && row === plane && col >= target ? 1 : 0),
-      },
+    cursor: (focusPaneId ? cursorOn(columns, focusPaneId) : null) ?? {
+      ...layout.cursor,
+      row,
+      column: col + (occupied && row === plane && col >= target ? 1 : 0),
+    },
   };
 }
 
@@ -584,7 +602,9 @@ export function placePaneInSplit(
       const cells: Cell[] = [...c.cells];
       cells.splice(at, 0, { paneId, reserved: false, weight: cells[anchor]!.weight });
       const prevTree = splitTreeForColumn(c);
-      const nextTreeNode = prevTree ? insertIntoSplitTree(prevTree, anchorPaneId, paneId, position) : null;
+      const nextTreeNode = prevTree
+        ? insertIntoSplitTree(prevTree, anchorPaneId, paneId, position)
+        : null;
       const meta = splitTreeMetadata(nextTreeNode);
       const prevHeight = columnHeight(c.cells, rowGap, isTreeColumn(c));
       const treeSized = Boolean(meta.splitTree) || meta.splitAxis === "horizontal";
@@ -623,7 +643,11 @@ function expelPane(
   columns.push({
     ...stripSplitMeta(source),
     columnId: uniqueColumnId(ids, paneId),
-    cells: [height === undefined ? { ...expelled, weight: 1 } : { ...expelled, weight: 1, heightPx: height }],
+    cells: [
+      height === undefined
+        ? { ...expelled, weight: 1 }
+        : { ...expelled, weight: 1, heightPx: height },
+    ],
     slotIndex: at,
   });
   return withColumns(layout, columns, paneId);
@@ -646,7 +670,8 @@ export function pullPane(
     return withColumns(expelled, columns, paneId);
   }
   const target = layout.columns.find(
-    (c) => c.planeIndex === source.planeIndex && slot(c) === slot(source) + (side === "left" ? -1 : 1),
+    (c) =>
+      c.planeIndex === source.planeIndex && slot(c) === slot(source) + (side === "left" ? -1 : 1),
   );
   if (
     !target ||
@@ -662,7 +687,11 @@ export function pullPane(
       return c === target
         ? {
             ...moved,
-            cells: fillHeight([...c.cells, { ...joined, weight: 1 }], columnHeight(c.cells, rowGap), rowGap),
+            cells: fillHeight(
+              [...c.cells, { ...joined, weight: 1 }],
+              columnHeight(c.cells, rowGap),
+              rowGap,
+            ),
           }
         : moved;
     });
@@ -691,7 +720,9 @@ export function cycleColumnWidth(
   return {
     ...layout,
     columns: layout.columns.map((c) =>
-      slot(c) === slot(column) ? { ...c, widthSpec: width, idealWidthSpec: width, widthOverride: true } : c,
+      slot(c) === slot(column)
+        ? { ...c, widthSpec: width, idealWidthSpec: width, widthOverride: true }
+        : c,
     ),
   };
 }
@@ -719,7 +750,9 @@ export function replacePane(
             ? []
             : [cell],
       );
-      const replacedTree = c.splitTree ? replaceInSplitTree(c.splitTree, fromPaneId, toPaneId) : null;
+      const replacedTree = c.splitTree
+        ? replaceInSplitTree(c.splitTree, fromPaneId, toPaneId)
+        : null;
       const liveIds = new Set(
         nextCells.map((cell) => cell.paneId).filter((id): id is string => id !== null),
       );
@@ -734,7 +767,13 @@ export function replacePane(
     if (c === source)
       return emptied
         ? []
-        : [withCells(c, c.cells.filter((cell) => cell.paneId !== toPaneId), rowGap)];
+        : [
+            withCells(
+              c,
+              c.cells.filter((cell) => cell.paneId !== toPaneId),
+              rowGap,
+            ),
+          ];
     return [shift(c)];
   });
   const cursorId = cursorPaneId(layout);
