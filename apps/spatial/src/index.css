@@ -64,6 +64,7 @@
     --onirigiri-control-icon-size: 14px;
     --onirigiri-toolbar: transparent;
     --onirigiri-toolbar-padding: 0px;
+    --onirigiri-toolbar-shadow: none;
     --onirigiri-compact-toolbar-min-height: var(--spatial-compact-toolbar-height);
     --onirigiri-z-toolbar: 35;
     --onirigiri-z-minimap: 35;
@@ -136,6 +137,7 @@
         calc(var(--onirigiri-compact-toolbar-padding-block) + env(safe-area-inset-bottom));
       padding-inline: var(--onirigiri-compact-toolbar-padding-inline);
       border-radius: 0;
+      box-shadow: none;
       background: var(--spatial-navigation-bar);
     }
   }
