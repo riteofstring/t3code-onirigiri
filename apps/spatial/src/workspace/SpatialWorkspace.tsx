@@ -1528,7 +1528,7 @@ function SpatialWorkspaceView({
         workspaceRef.current?.getSnapshot().focusedPaneId === tool.paneId;
       const project = scopeProjectRef(tool.environmentId, tool.projectId ?? shell.projectId);
       const group = panesRef.current?.find((p) => p.paneId === tool.paneId)?.laneGroup;
-      if (!shouldFocus) suppressDraftRouteFocusRef.current = true;
+      suppressDraftRouteFocusRef.current = true;
       let draft: Awaited<ReturnType<typeof newThread>>;
       try {
         draft = await newThread(project, {
@@ -1541,7 +1541,6 @@ function SpatialWorkspaceView({
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: tool.environmentId, ...draft });
       if (!shouldFocus) requestedRoutesRef.current.add(draftId);
-      else pendingFocusPaneIdRef.current = draftId;
       const liveWorkspace = workspaceRef.current;
       const liveLayout = liveWorkspace?.getLayout();
       if (
@@ -1554,7 +1553,9 @@ function SpatialWorkspaceView({
           fitSplits(replacePane(liveLayout, tool.paneId, draftId, rowGap())),
           { keepPresentation: true },
         );
+        if (shouldFocus) liveWorkspace.focusPane(draftId);
       } else {
+        if (shouldFocus) pendingFocusPaneIdRef.current = draftId;
         const split = layout && splitPlacementOf(layout, tool.paneId);
         if (split) pendingSplitRef.current.set(draftId, split);
         else if (column)
@@ -1581,16 +1582,37 @@ function SpatialWorkspaceView({
           startNewEmptyWorkspacePane();
           return;
         }
-        void newThread(project, { fresh: true }).then((draft) => {
-          if (!draft) return;
-          const paneId = draftPaneId({ environmentId: project.environmentId, ...draft });
-          pendingPlacementRef.current.set(paneId, spot.placement);
-          if (
-            preferences.focusOnClick &&
-            workspaceRef.current?.getSnapshot().presentationMode === "overview"
-          )
-            pendingFocusPaneIdRef.current = paneId;
-        });
+        suppressDraftRouteFocusRef.current = true;
+        void newThread(project, { fresh: true })
+          .then((draft) => {
+            if (!draft) return;
+            const paneId = draftPaneId({ environmentId: project.environmentId, ...draft });
+            pendingPlacementRef.current.set(paneId, spot.placement);
+            const liveWorkspace = workspaceRef.current;
+            const liveLayout = liveWorkspace?.getLayout();
+            if (
+              liveWorkspace &&
+              liveLayout &&
+              liveLayout.columns.some((c) => c.cells.some((cell) => cell.paneId === paneId))
+            ) {
+              liveWorkspace.restoreLayout(
+                placePane(liveLayout, paneId, spot.placement, {
+                  focusPaneId: liveWorkspace.getSnapshot().focusedPaneId,
+                  inserted: spot.placement.inserted ?? false,
+                }),
+                { keepPresentation: true },
+              );
+              if (preferences.focusOnClick) liveWorkspace.focusPane(paneId);
+              else requestedRoutesRef.current.add(paneId);
+            } else if (preferences.focusOnClick) {
+              pendingFocusPaneIdRef.current = paneId;
+            } else {
+              requestedRoutesRef.current.add(paneId);
+            }
+          })
+          .finally(() => {
+            suppressDraftRouteFocusRef.current = false;
+          });
         return;
       }
       const paneId = addEmpty(
