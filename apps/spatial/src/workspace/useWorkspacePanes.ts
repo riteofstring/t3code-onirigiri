@@ -161,9 +161,9 @@ export function useWorkspacePanes(
     ];
     if (grouped)
       ordered.sort((a, b) => Number(a.projectId === UNGROUPED) - Number(b.projectId === UNGROUPED));
-    const allRows = ordered.map((row) => [
-      ...(draftPanes.get(row.projectId) ?? []),
-      ...row.panes.flatMap((pane) => {
+    const allRows = ordered.map((row) => {
+      const rowDrafts = draftPanes.get(row.projectId) ?? [];
+      const rowThreads = row.panes.flatMap((pane) => {
         const thread = threadByKey.get(pane.threadId);
         if (!thread) return [];
         const data: ThreadPaneData = { environmentId: thread.environmentId, threadId: thread.id };
@@ -191,8 +191,9 @@ export function useWorkspacePanes(
             ),
           ),
         ];
-      }),
-    ]);
+      });
+      return grouped ? [...rowThreads, ...rowDrafts] : [...rowDrafts, ...rowThreads];
+    });
     const projected = placeChatTabs(allRows, chatTabs);
     const rows = grouped
       ? withLaneGroups(projected, ordered, threads, drafts)

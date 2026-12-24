@@ -556,15 +556,15 @@ it("keeps a draft host's position when a tab from another group is selected", as
   await render("group-rows");
   expect(positions()).toEqual([
     [id("one"), 0, 0],
-    [id("three"), 1, 0],
-    [id("two"), 1, 1],
+    [id("two"), 1, 0],
+    [id("three"), 1, 1],
   ]);
   tabs = selectChatTab(tabs, id("fresh")).groups;
   await render("group-rows");
   expect(positions()).toEqual([
     [id("one"), 0, 0],
-    [id("fresh"), 1, 0],
-    [id("two"), 1, 1],
+    [id("two"), 1, 0],
+    [id("fresh"), 1, 1],
   ]);
 });
 

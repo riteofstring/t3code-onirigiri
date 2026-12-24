@@ -1541,6 +1541,16 @@ function SpatialWorkspaceView({
       if (!draft) return;
       const draftId = draftPaneId({ environmentId: tool.environmentId, ...draft });
       if (!shouldFocus) requestedRoutesRef.current.add(draftId);
+      else pendingFocusPaneIdRef.current = draftId;
+      const split = layout && splitPlacementOf(layout, tool.paneId);
+      if (split) pendingSplitRef.current.set(draftId, split);
+      else if (column)
+        pendingPlacementRef.current.set(draftId, {
+          plane: column.planeIndex,
+          slot: column.slotIndex ?? column.index,
+          heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
+          inserted: false,
+        });
       const liveWorkspace = workspaceRef.current;
       const liveLayout = liveWorkspace?.getLayout();
       if (
@@ -1554,17 +1564,6 @@ function SpatialWorkspaceView({
           { keepPresentation: true },
         );
         if (shouldFocus) liveWorkspace.focusPane(draftId);
-      } else {
-        if (shouldFocus) pendingFocusPaneIdRef.current = draftId;
-        const split = layout && splitPlacementOf(layout, tool.paneId);
-        if (split) pendingSplitRef.current.set(draftId, split);
-        else if (column)
-          pendingPlacementRef.current.set(draftId, {
-            plane: column.planeIndex,
-            slot: column.slotIndex ?? column.index,
-            heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-            inserted: false,
-          });
       }
       remove(tool.paneId);
     },
