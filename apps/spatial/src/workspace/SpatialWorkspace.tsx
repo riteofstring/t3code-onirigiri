@@ -92,6 +92,7 @@ import {
   readPaneLayout,
   createPaneLayoutPersistence,
   reconcilePaneLayout,
+  rippleRemovedSlots,
   threadLayoutPositions,
   placePane,
   placePaneInSplit,
@@ -104,6 +105,7 @@ import {
   restoreChatTabSlots,
   type DockSide,
   type PanePlacement,
+  type RemovedColumnSlot,
   type SplitPlacement,
 } from "./workspaceLayout";
 import { workspaceCommandForKey, type WorkspaceCommand } from "./workspaceCommands";
@@ -798,6 +800,7 @@ function SpatialWorkspaceView({
   const pendingFocusPaneIdRef = useRef<string | null>(null);
   const newTabHostRef = useRef<string | null>(null);
   const pendingChatReplaceRef = useRef<{ toolPaneId: string; shouldFocus: boolean } | null>(null);
+  const pendingRippleColumnsRef = useRef<RemovedColumnSlot[]>([]);
 
   const paneData = useMemo(() => {
     const byPaneId = new Map<string, ThreadPaneData>();
@@ -901,6 +904,11 @@ function SpatialWorkspaceView({
       });
       const selectedId = workspace.getSnapshot().focusedPaneId;
       let current = workspace.getLayout();
+      if (pendingRippleColumnsRef.current.length > 0) {
+        const ripple = pendingRippleColumnsRef.current;
+        pendingRippleColumnsRef.current = [];
+        current = rippleRemovedSlots(current, ripple, layoutMode);
+      }
       const pendingChat = pendingChatReplaceRef.current;
       const replacingDraft =
         pendingChat === null
@@ -1751,11 +1759,27 @@ function SpatialWorkspaceView({
     if (!thread || thread.settledOverride === "settled") return;
     void settleThreadRef.current(scopeThreadRef(thread.environmentId, thread.id));
   }, []);
-  const onPaneClose = useCallback(
-    async (pane: WorkspacePane) => {
+  const recordRippleColumns = useCallback((paneIds: ReadonlySet<string>) => {
+    const layout = workspaceRef.current?.getLayout();
+    if (!layout || paneIds.size === 0) return;
+    for (const column of layout.columns) {
+      if (
+        column.cells.length > 0 &&
+        column.cells.every((cell) => cell.paneId !== null && paneIds.has(cell.paneId))
+      ) {
+        pendingRippleColumnsRef.current.push({
+          planeIndex: column.planeIndex,
+          slotIndex: column.slotIndex ?? column.index,
+        });
+      }
+    }
+  }, []);
+  const closeWorkspacePane = useCallback(
+    async (pane: WorkspacePane, ripple: boolean) => {
       const tool = toolController.getPanes().find((candidate) => candidate.paneId === pane.paneId);
       if (!tool) {
         if (pane.surfaceKind !== "thread" && pane.surfaceKind !== "draft") return false;
+        if (ripple) recordRippleColumns(new Set([pane.paneId]));
         if (pane.surfaceKind === "thread") {
           toolController.rememberClosedChat(pane.paneId);
           settleChatPane(pane.paneId);
@@ -1831,6 +1855,7 @@ function SpatialWorkspaceView({
           });
           if (closed._tag !== "Success") return false;
         }
+        if (ripple) recordRippleColumns(new Set([tool.paneId]));
         const surfaces = toolPaneSurfaces(
           toolController.getPanes().find((candidate) => candidate.paneId === tool.paneId) ?? tool,
         );
@@ -1847,11 +1872,87 @@ function SpatialWorkspaceView({
       closePreview,
       closeTerminal,
       isPaneClosing,
+      recordRippleColumns,
       remove,
       router,
       settleChatPane,
       toolController,
     ],
+  );
+  const onPaneClose = useCallback(
+    (pane: WorkspacePane) => closeWorkspacePane(pane, preferences.rippleDelete),
+    [closeWorkspacePane, preferences.rippleDelete],
+  );
+  const [selectedOverviewPaneIds, setSelectedOverviewPaneIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const visibleOverviewSelection = useMemo(() => {
+    if (!overview || !panes || selectedOverviewPaneIds.size === 0) return new Set<string>();
+    const liveIds = new Set(panes.map((pane) => pane.paneId));
+    return new Set([...selectedOverviewPaneIds].filter((id) => liveIds.has(id)));
+  }, [overview, panes, selectedOverviewPaneIds]);
+  const closeSelectedOverviewPanes = useCallback(
+    async (ripple: boolean) => {
+      if (visibleOverviewSelection.size === 0) return;
+      const scene = workspaceRef.current?.getScene();
+      const targets = [...visibleOverviewSelection]
+        .map((paneId) => scene?.paneById.get(paneId))
+        .filter((pane): pane is WorkspacePane => pane !== undefined);
+      if (targets.length === 0) return;
+      if (ripple) recordRippleColumns(visibleOverviewSelection);
+      setSelectedOverviewPaneIds(new Set());
+      for (const pane of targets) {
+        await closeWorkspacePane(pane, false);
+      }
+    },
+    [closeWorkspacePane, recordRippleColumns, visibleOverviewSelection],
+  );
+  useEffect(() => {
+    if (!active || !overview || visibleOverviewSelection.size === 0) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSelectedOverviewPaneIds(new Set());
+      } else if (event.key === "Backspace" || event.key === "Delete") {
+        event.preventDefault();
+        event.stopPropagation();
+        void closeSelectedOverviewPanes(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [active, closeSelectedOverviewPanes, overview, visibleOverviewSelection.size]);
+  const handleStagePointerDownCapture = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!overview || event.button !== 0 || (!event.metaKey && !event.ctrlKey)) return;
+      const paneEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        '[data-onirigiri-slot="pane"]',
+      );
+      const paneId = paneEl?.dataset.onirigiriPaneId;
+      if (!paneId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSelectedOverviewPaneIds((current) => {
+        const next = new Set(current);
+        if (next.has(paneId)) next.delete(paneId);
+        else next.add(paneId);
+        return next;
+      });
+    },
+    [overview],
+  );
+  const handleStageClickCapture = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (!overview || (!event.metaKey && !event.ctrlKey)) return;
+      const paneEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        '[data-onirigiri-slot="pane"]',
+      );
+      if (!paneEl?.dataset.onirigiriPaneId) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    [overview],
   );
 
   const navigateFromTerminal = useCallback<OnirigiriWorkspaceHandle["focus"]>(
@@ -2587,6 +2688,19 @@ function SpatialWorkspaceView({
   );
 
   const [stageElement, setStageElement] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!stageElement) return;
+    for (const element of stageElement.querySelectorAll<HTMLElement>(
+      '[data-onirigiri-slot="pane"]',
+    )) {
+      const id = element.dataset.onirigiriPaneId;
+      if (id && visibleOverviewSelection.has(id)) {
+        element.dataset.spatialOverviewSelected = "true";
+      } else {
+        delete element.dataset.spatialOverviewSelected;
+      }
+    }
+  }, [stageElement, visibleOverviewSelection]);
   useLayoutEffect(() => {
     if (
       active &&
@@ -2678,6 +2792,8 @@ function SpatialWorkspaceView({
         )}
         data-spatial-maximized={String(maximizedPaneId !== null)}
         data-spatial-full-screen-transition={fullScreenPhase ?? undefined}
+        onPointerDownCapture={handleStagePointerDownCapture}
+        onClickCapture={handleStageClickCapture}
       >
         <WorkspaceToolbar
           navigationInFlyout={navigationInFlyout}
@@ -2812,6 +2928,38 @@ function SpatialWorkspaceView({
         />
         <FullScreenBorder ref={fullScreenBorderRef} />
         <TabDragOverlay />
+        {active && overview && visibleOverviewSelection.size > 0 && (
+          <div
+            className="spatial-overview-selection-bar"
+            role="toolbar"
+            aria-label="Selected panes"
+          >
+            <span className="spatial-overview-selection-bar__count">
+              {visibleOverviewSelection.size} selected
+            </span>
+            <button
+              type="button"
+              className="spatial-overview-selection-bar__btn spatial-overview-selection-bar__btn--danger"
+              onClick={() => void closeSelectedOverviewPanes(true)}
+            >
+              Ripple delete
+            </button>
+            <button
+              type="button"
+              className="spatial-overview-selection-bar__btn"
+              onClick={() => void closeSelectedOverviewPanes(false)}
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              className="spatial-overview-selection-bar__btn"
+              onClick={() => setSelectedOverviewPaneIds(new Set())}
+            >
+              Clear
+            </button>
+          </div>
+        )}
         {pictureStatusRequested ? <PictureStatusPanel read={readPictureStatus} /> : null}
       </div>
     </WorkspaceTooltips>

@@ -103,6 +103,7 @@ export interface WorkspacePreferences {
   maximizeOnePane: boolean;
   showGrid: boolean;
   focusOnClick: boolean;
+  rippleDelete: boolean;
   overviewMinimap: boolean;
   overviewStatuses: boolean;
   groupColors: boolean;
@@ -130,6 +131,7 @@ const defaults: WorkspacePreferences = {
   maximizeOnePane: false,
   showGrid: false,
   focusOnClick: false,
+  rippleDelete: false,
   overviewMinimap: false,
   overviewStatuses: false,
   groupColors: true,

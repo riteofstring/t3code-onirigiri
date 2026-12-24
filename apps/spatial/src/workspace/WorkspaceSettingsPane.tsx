@@ -442,6 +442,17 @@ export function WorkspaceSettingsPane({
               ]}
             />
           )}
+          <ToggleRow
+            label="Ripple delete"
+            ariaLabel="Ripple delete"
+            tooltip="When closing a pane, shift panes to its right on that row left to fill the empty cell."
+            value={preferences.rippleDelete ? "on" : "off"}
+            onChange={(value) => update({ rippleDelete: value === "on" })}
+            options={[
+              { value: "on", label: "On" },
+              { value: "off", label: "Off" },
+            ]}
+          />
         </section>
         <section className="spatial-settings-sizes" aria-label="Pane size">
           <div className="spatial-settings-layout">

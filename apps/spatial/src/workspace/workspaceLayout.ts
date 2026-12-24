@@ -506,6 +506,52 @@ export interface PanePlacement {
   readonly inserted?: boolean;
 }
 
+export interface RemovedColumnSlot {
+  readonly planeIndex: number;
+  readonly slotIndex: number;
+}
+
+export function rippleRemovedSlots(
+  layout: OnirigiriLayout,
+  removed: readonly RemovedColumnSlot[],
+  mode: WorkspaceLayoutMode = "freeform",
+): OnirigiriLayout {
+  if (removed.length === 0) return layout;
+  if (mode === "group-columns") {
+    const transposedRemoved = removed.map(({ planeIndex, slotIndex }) => ({
+      planeIndex: slotIndex,
+      slotIndex: planeIndex,
+    }));
+    return transpose(rippleRemovedSlots(transpose(layout), transposedRemoved, "group-rows"));
+  }
+  const removedByPlane = new Map<number, number[]>();
+  for (const { planeIndex, slotIndex } of removed) {
+    const list = removedByPlane.get(planeIndex);
+    if (list) list.push(slotIndex);
+    else removedByPlane.set(planeIndex, [slotIndex]);
+  }
+  let changed = false;
+  const columns = layout.columns.map((column) => {
+    const slots = removedByPlane.get(column.planeIndex);
+    if (!slots) return column;
+    const currentSlot = slot(column);
+    const shift = slots.filter((removedSlot) => removedSlot < currentSlot).length;
+    if (shift === 0) return column;
+    changed = true;
+    return { ...column, slotIndex: currentSlot - shift };
+  });
+  if (!changed) return layout;
+  const cursorPlaneSlots = removedByPlane.get(layout.cursor.row);
+  const cursorShift = cursorPlaneSlots
+    ? cursorPlaneSlots.filter((removedSlot) => removedSlot < layout.cursor.column).length
+    : 0;
+  return {
+    ...layout,
+    columns: sortColumns(columns),
+    cursor: { ...layout.cursor, column: Math.max(0, layout.cursor.column - cursorShift) },
+  };
+}
+
 export function placePane(
   layout: OnirigiriLayout,
   paneId: string,

@@ -21,6 +21,7 @@ import {
   reconcilePaneLayout,
   threadLayoutPositions,
   readPaneLayout,
+  rippleRemovedSlots,
   writePaneLayout,
 } from "./workspaceLayout";
 
@@ -756,6 +757,51 @@ it("keeps a new empty pane to the right of a draft in group-rows instead of swap
     ["thread:e:draft"],
     ["tool-empty"],
   ]);
+});
+
+it("ripples remaining panes left on each row when single or multiple panes are removed", () => {
+  const layout = layoutFor([
+    pane("a", 0, 0),
+    pane("b", 0, 1),
+    pane("c", 0, 2),
+    pane("d", 0, 3),
+    pane("e", 0, 4),
+    pane("f", 1, 0),
+    pane("g", 1, 1),
+  ]);
+  const single = rippleRemovedSlots(layout, [{ planeIndex: 0, slotIndex: 1 }], "group-rows");
+  const singleSlots = Object.fromEntries(
+    single.columns.map((c) => [c.cells[0]!.paneId!, [c.planeIndex, c.slotIndex ?? c.index]]),
+  );
+  expect(singleSlots).toEqual({
+    a: [0, 0],
+    b: [0, 1],
+    c: [0, 1],
+    d: [0, 2],
+    e: [0, 3],
+    f: [1, 0],
+    g: [1, 1],
+  });
+  const multi = rippleRemovedSlots(
+    layout,
+    [
+      { planeIndex: 0, slotIndex: 1 },
+      { planeIndex: 0, slotIndex: 3 },
+    ],
+    "group-rows",
+  );
+  const multiSlots = Object.fromEntries(
+    multi.columns.map((c) => [c.cells[0]!.paneId!, [c.planeIndex, c.slotIndex ?? c.index]]),
+  );
+  expect(multiSlots).toEqual({
+    a: [0, 0],
+    b: [0, 1],
+    c: [0, 1],
+    d: [0, 2],
+    e: [0, 2],
+    f: [1, 0],
+    g: [1, 1],
+  });
 });
 
 const withRowHeight = (layout: ReturnType<typeof stripLayout>, heightPx: number) => ({
