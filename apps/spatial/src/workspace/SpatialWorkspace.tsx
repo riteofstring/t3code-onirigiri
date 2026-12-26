@@ -1117,6 +1117,8 @@ function SpatialWorkspaceView({
         before &&
         (before.surfaceKind !== pane.surfaceKind || before.subtitle !== pane.subtitle)
       ) {
+        if (before.surfaceKind === "draft" && pane.surfaceKind === "thread")
+          lifecycle?.admit(pane.paneId);
         workspace.configurePane(pane.paneId, {
           data: pane.data,
           surfaceKind: pane.surfaceKind,
@@ -2630,7 +2632,11 @@ function SpatialWorkspaceView({
                 onAddPane={addPaneBeside}
                 onClosePane={closeChatPane}
                 onToggleMaximized={togglePaneMaximized}
-                fromDraft={sentDraftPaneIds.has(pane.paneId) || chatTabs.arrivals.has(pane.paneId)}
+                fromDraft={
+                  sentDraftPaneIds.has(pane.paneId) ||
+                  heldDraftPaneIds.has(pane.paneId) ||
+                  chatTabs.arrivals.has(pane.paneId)
+                }
               />,
             )
           )}
@@ -2650,6 +2656,7 @@ function SpatialWorkspaceView({
       surfaceToggles,
       focusSurfacePane,
       fullScreenRequested,
+      heldDraftPaneIds,
       isPaneClosing,
       navigateAway,
       navigateFromTerminal,
@@ -2678,6 +2685,15 @@ function SpatialWorkspaceView({
         presentation?.variant === "overview" ||
         (presentation === undefined &&
           workspaceRef.current?.getSnapshot().presentationMode === "overview");
+      if (
+        !picture &&
+        !inOverview &&
+        (sentDraftPaneIds.has(pane.paneId) ||
+          heldDraftPaneIds.has(pane.paneId) ||
+          chatTabs.arrivals.has(pane.paneId))
+      ) {
+        return null;
+      }
       const card = (
         <ThreadCard
           variant={inOverview ? "title" : "summary"}
@@ -2713,10 +2729,13 @@ function SpatialWorkspaceView({
       );
     },
     [
+      chatTabs.arrivals,
       displayedPictureFor,
+      heldDraftPaneIds,
       lifecycle,
       overviewPictureUrl,
       overviewPreparedPictureUrl,
+      sentDraftPaneIds,
       pictureUrl,
       preferences.overviewZoom,
       preparedPictureUrl,
