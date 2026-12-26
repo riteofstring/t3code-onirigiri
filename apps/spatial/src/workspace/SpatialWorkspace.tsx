@@ -801,7 +801,14 @@ function SpatialWorkspaceView({
   const focusedPaneIdRef = useRef<string | null>(null);
   const pendingFocusPaneIdRef = useRef<string | null>(null);
   const newTabHostRef = useRef<string | null>(null);
-  const pendingChatReplaceRef = useRef<{ toolPaneId: string; shouldFocus: boolean } | null>(null);
+  const pendingDraftOpsRef = useRef<
+    Array<
+      | { kind: "replace"; toolPaneId: string; shouldFocus: boolean }
+      | { kind: "place"; placement: PanePlacement; shouldFocus: boolean }
+      | { kind: "dock"; anchorPaneId: string; side: DockSide; shouldFocus: boolean }
+      | { kind: "split"; anchorPaneId: string; position: "below"; shouldFocus: boolean }
+    >
+  >([]);
   const pendingRippleColumnsRef = useRef<RemovedColumnSlot[]>([]);
 
   const paneData = useMemo(() => {
@@ -890,10 +897,17 @@ function SpatialWorkspaceView({
       panes.length !== previous.length ||
       panes.some((pane) => {
         const before = previousById.get(pane.paneId);
+        const promotedInPlace =
+          before !== undefined &&
+          before.surfaceKind === "draft" &&
+          pane.surfaceKind === "thread" &&
+          before.planeIndex === pane.planeIndex &&
+          before.laneGroup?.id === pane.laneGroup?.id;
         return (
           !before ||
           before.planeIndex !== pane.planeIndex ||
           (grouped &&
+            !promotedInPlace &&
             (before.slotIndex !== pane.slotIndex || before.laneGroup?.id !== pane.laneGroup?.id))
         );
       })
@@ -913,40 +927,64 @@ function SpatialWorkspaceView({
         current = rippleRemovedSlots(current, ripple, layoutMode);
         animateRearrangement = true;
       }
-      const pendingChat = pendingChatReplaceRef.current;
-      const replacingDraft =
-        pendingChat === null
-          ? undefined
-          : panes.find((pane) => pane.surfaceKind === "draft" && !previousById.has(pane.paneId));
-      if (pendingChat && replacingDraft) {
-        pendingChatReplaceRef.current = null;
-        lifecycle?.admit(replacingDraft.paneId);
-        requestedRoutesRef.current.add(replacingDraft.paneId);
-        const replaced = replacePane(
-          current,
-          pendingChat.toolPaneId,
-          replacingDraft.paneId,
-          rowGap(),
-        );
-        const draftEntry = scene.panes.find((pane) => pane.paneId === replacingDraft.paneId);
-        const patched = draftEntry
-          ? {
-              ...replaced,
-              panes: replaced.panes.map((pane) =>
-                pane.paneId === replacingDraft.paneId
-                  ? { ...draftEntry, columnId: pane.columnId }
-                  : pane,
-              ),
-            }
-          : replaced;
-        remove(pendingChat.toolPaneId);
-        workspace.restoreLayout(fitSplits(patched), { keepPresentation: true });
-        if (pendingChat.shouldFocus) {
-          workspace.focusPane(replacingDraft.paneId, {
-            exitOverview: workspace.getSnapshot().presentationMode === "overview",
-          });
+      const newDrafts = panes.filter(
+        (pane) => pane.surfaceKind === "draft" && !previousById.has(pane.paneId),
+      );
+      if (newDrafts.length > 0 && pendingDraftOpsRef.current.length > 0) {
+        let handledAll = true;
+        let focusAfterOp: string | null = null;
+        for (const newDraft of newDrafts) {
+          const op = pendingDraftOpsRef.current.shift();
+          if (!op) {
+            handledAll = false;
+            continue;
+          }
+          lifecycle?.admit(newDraft.paneId);
+          requestedRoutesRef.current.add(newDraft.paneId);
+          if (op.kind === "replace") {
+            const replaced = replacePane(current, op.toolPaneId, newDraft.paneId, rowGap());
+            const draftEntry = scene.panes.find((pane) => pane.paneId === newDraft.paneId);
+            current = draftEntry
+              ? {
+                  ...replaced,
+                  panes: replaced.panes.map((pane) =>
+                    pane.paneId === newDraft.paneId
+                      ? { ...draftEntry, columnId: pane.columnId }
+                      : pane,
+                  ),
+                }
+              : replaced;
+            remove(op.toolPaneId);
+            if (op.shouldFocus) focusAfterOp = newDraft.paneId;
+          } else if (op.kind === "place") {
+            pendingPlacementRef.current.set(newDraft.paneId, op.placement);
+            if (op.shouldFocus) pendingFocusPaneIdRef.current = newDraft.paneId;
+            handledAll = false;
+          } else if (op.kind === "dock") {
+            pendingDockRef.current.set(newDraft.paneId, {
+              anchorPaneId: op.anchorPaneId,
+              side: op.side,
+            });
+            if (op.shouldFocus) pendingFocusPaneIdRef.current = newDraft.paneId;
+            handledAll = false;
+          } else if (op.kind === "split") {
+            pendingSplitRef.current.set(newDraft.paneId, {
+              anchorPaneId: op.anchorPaneId,
+              position: op.position,
+            });
+            if (op.shouldFocus) pendingFocusPaneIdRef.current = newDraft.paneId;
+            handledAll = false;
+          }
         }
-        return;
+        if (handledAll && newDrafts.length === panes.length - previous.length) {
+          workspace.restoreLayout(fitSplits(current), { keepPresentation: true });
+          if (focusAfterOp) {
+            workspace.focusPane(focusAfterOp, {
+              exitOverview: workspace.getSnapshot().presentationMode === "overview",
+            });
+          }
+          return;
+        }
       }
       for (const { from, to } of takeChatSwaps()) {
         lifecycle?.admit(to);
@@ -1435,6 +1473,20 @@ function SpatialWorkspaceView({
 
   const navigateAway = useCallback(
     (href: string) => {
+      const parts = href.split("?")[0]?.split("#")[0]?.split("/").filter(Boolean) ?? [];
+      if (parts.length === 2 && parts[0] !== "draft") {
+        const targetPaneId = threadPaneId(
+          decodeURIComponent(parts[0]!),
+          decodeURIComponent(parts[1]!),
+        );
+        if (
+          panesRef.current?.some(
+            (pane) => pane.paneId === targetPaneId && pane.surfaceKind === "draft",
+          )
+        ) {
+          requestedRoutesRef.current.add(targetPaneId);
+        }
+      }
       void router.navigate({ href });
     },
     [router],
@@ -1462,7 +1514,7 @@ function SpatialWorkspaceView({
   }, []);
   const startNewEmptyWorkspacePane = useCallback(() => {
     const envId = scratchEnvironmentId(primaryEnvironmentId);
-    if (envId) void startScratchThread(envId);
+    if (envId) void startScratchThread(envId, { fresh: true });
     else {
       const firstProject = readProjects()[0];
       if (firstProject) {
@@ -1486,7 +1538,7 @@ function SpatialWorkspaceView({
     const envId = scratchEnvironmentId(primaryEnvironmentId);
     if (envId) {
       autoOpenedEmptyChatRef.current = true;
-      void startScratchThread(envId);
+      void startScratchThread(envId, { fresh: true });
       return;
     }
     const firstProject = readProjects()[0];
@@ -1526,12 +1578,35 @@ function SpatialWorkspaceView({
           startNewEmptyWorkspacePane();
           return;
         }
+        const dockOp =
+          paneId && !usesSidebarGroups(layoutMode)
+            ? ({
+                kind: "dock",
+                anchorPaneId: paneId,
+                side: "new-column",
+                shouldFocus: true,
+              } as const)
+            : null;
+        if (dockOp) pendingDraftOpsRef.current.push(dockOp);
         void newThread(project, { fresh: true }).then((draft) => {
-          if (!draft) return;
+          if (!draft) {
+            if (dockOp) {
+              const idx = pendingDraftOpsRef.current.indexOf(dockOp);
+              if (idx >= 0) pendingDraftOpsRef.current.splice(idx, 1);
+            }
+            return;
+          }
           const added = draftPaneId({ environmentId: project.environmentId, ...draft });
-          pendingFocusPaneIdRef.current = added;
-          if (paneId && !usesSidebarGroups(layoutMode))
-            pendingDockRef.current.set(added, { anchorPaneId: paneId, side: "new-column" });
+          if (dockOp) {
+            const idx = pendingDraftOpsRef.current.indexOf(dockOp);
+            if (idx >= 0) {
+              pendingDraftOpsRef.current.splice(idx, 1);
+              pendingDockRef.current.set(added, { anchorPaneId: paneId!, side: "new-column" });
+              pendingFocusPaneIdRef.current = added;
+            }
+          } else {
+            pendingFocusPaneIdRef.current = added;
+          }
         });
         return;
       }
@@ -1600,9 +1675,23 @@ function SpatialWorkspaceView({
         preferences.focusOnClick ||
         workspaceRef.current?.getSnapshot().focusedPaneId === tool.paneId;
       const project = scopeProjectRef(tool.environmentId, tool.projectId ?? shell.projectId);
-      const group = panesRef.current?.find((p) => p.paneId === tool.paneId)?.laneGroup;
+      const rowSibling =
+        column === undefined
+          ? undefined
+          : layout?.columns
+              .filter((candidate) => candidate.planeIndex === column.planeIndex)
+              .flatMap((candidate) => candidate.cells)
+              .map((cell) =>
+                cell.paneId && cell.paneId !== tool.paneId
+                  ? panesRef.current?.find((p) => p.paneId === cell.paneId)
+                  : undefined,
+              )
+              .find((candidate) => candidate?.laneGroup !== undefined);
+      const group =
+        rowSibling?.laneGroup ?? panesRef.current?.find((p) => p.paneId === tool.paneId)?.laneGroup;
       suppressDraftRouteFocusRef.current = true;
-      pendingChatReplaceRef.current = { toolPaneId: tool.paneId, shouldFocus };
+      const replaceOp = { kind: "replace", toolPaneId: tool.paneId, shouldFocus } as const;
+      pendingDraftOpsRef.current.push(replaceOp);
       let draft: Awaited<ReturnType<typeof newThread>>;
       try {
         draft = await newThread(project, {
@@ -1612,13 +1701,13 @@ function SpatialWorkspaceView({
       } finally {
         suppressDraftRouteFocusRef.current = false;
       }
+      const pendingIndex = pendingDraftOpsRef.current.indexOf(replaceOp);
       if (!draft) {
-        if (pendingChatReplaceRef.current?.toolPaneId === tool.paneId)
-          pendingChatReplaceRef.current = null;
+        if (pendingIndex >= 0) pendingDraftOpsRef.current.splice(pendingIndex, 1);
         return;
       }
-      const alreadyReplaced = pendingChatReplaceRef.current?.toolPaneId !== tool.paneId;
-      if (!alreadyReplaced) pendingChatReplaceRef.current = null;
+      const alreadyReplaced = pendingIndex < 0;
+      if (!alreadyReplaced) pendingDraftOpsRef.current.splice(pendingIndex, 1);
       const draftId = draftPaneId({ environmentId: tool.environmentId, ...draft });
       requestedRoutesRef.current.add(draftId);
       if (alreadyReplaced) return;
@@ -1663,10 +1752,23 @@ function SpatialWorkspaceView({
           return;
         }
         suppressDraftRouteFocusRef.current = true;
+        const placeOp = {
+          kind: "place",
+          placement: spot.placement,
+          shouldFocus: preferences.focusOnClick,
+        } as const;
+        pendingDraftOpsRef.current.push(placeOp);
         void newThread(project, { fresh: true })
           .then((draft) => {
-            if (!draft) return;
+            const idx = pendingDraftOpsRef.current.indexOf(placeOp);
+            if (!draft) {
+              if (idx >= 0) pendingDraftOpsRef.current.splice(idx, 1);
+              return;
+            }
+            const alreadyHandled = idx < 0;
+            if (!alreadyHandled) pendingDraftOpsRef.current.splice(idx, 1);
             const paneId = draftPaneId({ environmentId: project.environmentId, ...draft });
+            if (alreadyHandled) return;
             pendingPlacementRef.current.set(paneId, spot.placement);
             const liveWorkspace = workspaceRef.current;
             const liveLayout = liveWorkspace?.getLayout();
@@ -1723,11 +1825,25 @@ function SpatialWorkspaceView({
         if (!paneId) return;
         const project = resolveDraftProject(paneId);
         if (!project) return;
+        const splitOp = {
+          kind: "split",
+          anchorPaneId: paneId,
+          position: "below",
+          shouldFocus: true,
+        } as const;
+        pendingDraftOpsRef.current.push(splitOp);
         void newThread(project, { fresh: true }).then((draft) => {
-          if (!draft) return;
-          const added = draftPaneId({ environmentId: project.environmentId, ...draft });
-          pendingSplitRef.current.set(added, { anchorPaneId: paneId, position: "below" });
-          pendingFocusPaneIdRef.current = added;
+          const idx = pendingDraftOpsRef.current.indexOf(splitOp);
+          if (!draft) {
+            if (idx >= 0) pendingDraftOpsRef.current.splice(idx, 1);
+            return;
+          }
+          if (idx >= 0) {
+            pendingDraftOpsRef.current.splice(idx, 1);
+            const added = draftPaneId({ environmentId: project.environmentId, ...draft });
+            pendingSplitRef.current.set(added, { anchorPaneId: paneId, position: "below" });
+            pendingFocusPaneIdRef.current = added;
+          }
         });
         return;
       }
