@@ -1047,7 +1047,7 @@ function SpatialWorkspaceView({
             plane: column.planeIndex,
             slot: column.slotIndex ?? column.index,
             heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-            inserted: true,
+            inserted: false,
           });
       }
       const added = panes.some((pane) => pane.paneId === pendingFocusPaneIdRef.current)
@@ -1087,6 +1087,7 @@ function SpatialWorkspaceView({
         layoutMode,
         groups,
         beside,
+        heldDraftPaneIds,
       );
       let next = reconciled;
       for (const [paneId, placement] of pendingPlacementRef.current) {
@@ -1141,7 +1142,16 @@ function SpatialWorkspaceView({
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
       }
       if (grouped && next !== reconciled)
-        next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode, groups);
+        next = reconcilePaneLayout(
+          layout,
+          next,
+          focused?.paneId,
+          rowGap(),
+          layoutMode,
+          groups,
+          undefined,
+          heldDraftPaneIds,
+        );
       workspace.restoreLayout(fitSplits(next), {
         keepPresentation: true,
         ...(animateRearrangement ? { animateRearrangement: true } : {}),
@@ -1175,6 +1185,7 @@ function SpatialWorkspaceView({
     applyChatTabs,
     fitSplits,
     gridAxes,
+    heldDraftPaneIds,
     initialPanes,
     layoutMode,
     lifecycle,

@@ -285,14 +285,16 @@ function alignGroupRows(
   current: OnirigiriLayout,
   rowGap: number,
   stripGroups?: ReadonlyMap<string, string | null>,
+  pinnedPaneIds?: ReadonlySet<string>,
 ) {
   const destinations = new Map<string | null, number>();
   const desiredSlots = new Map<string | null, number>();
-  const freeIds = new Set(
-    fresh.panes
+  const freeIds = new Set([
+    ...fresh.panes
       .filter((pane) => pane.surfaceKind === "draft" || pane.surfaceKind === "empty")
       .map((pane) => pane.paneId),
-  );
+    ...(pinnedPaneIds ?? []),
+  ]);
   for (const column of fresh.columns) {
     for (const { paneId } of column.cells) {
       destinations.set(paneId, column.planeIndex);
@@ -382,6 +384,7 @@ export function reconcilePaneLayout(
   mode: WorkspaceLayoutMode = "freeform",
   stripGroups?: ReadonlyMap<string, string | null>,
   beside?: ReadonlyMap<string, string>,
+  pinnedPaneIds?: ReadonlySet<string>,
 ): OnirigiriLayout {
   if (mode === "group-columns") {
     return transpose(
@@ -391,13 +394,16 @@ export function reconcilePaneLayout(
         focusedPaneId,
         rowGap,
         "group-rows",
+        undefined,
+        undefined,
+        pinnedPaneIds,
       ),
     );
   }
   const grouped = usesSidebarGroups(mode);
   const liveIds = new Set(grouped ? [] : fresh.panes.map((p) => p.paneId));
   const columns = grouped
-    ? alignGroupRows(fresh, current, rowGap, stripGroups)
+    ? alignGroupRows(fresh, current, rowGap, stripGroups, pinnedPaneIds)
     : current.columns
         .map((c) =>
           withCells(
