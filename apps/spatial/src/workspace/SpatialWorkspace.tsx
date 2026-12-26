@@ -919,6 +919,7 @@ function SpatialWorkspaceView({
           : panes.find((pane) => pane.surfaceKind === "draft" && !previousById.has(pane.paneId));
       if (pendingChat && replacingDraft) {
         pendingChatReplaceRef.current = null;
+        lifecycle?.admit(replacingDraft.paneId);
         requestedRoutesRef.current.add(replacingDraft.paneId);
         const replaced = replacePane(
           current,
@@ -968,18 +969,7 @@ function SpatialWorkspaceView({
             inserted: true,
           });
       }
-      const added = panes.some((pane) => pane.paneId === pendingFocusPaneIdRef.current)
-        ? pendingFocusPaneIdRef.current
-        : null;
-      const focused =
-        panes.find((pane) => pane.paneId === selectedId) ??
-        panes.find((pane) => pane.paneId === pendingFocusPaneIdRef.current);
-      pendingFocusPaneIdRef.current = null;
-      const layout = serializeWorkspaceLayout(scene, {
-        column: focused?.slotIndex ?? 0,
-        row: focused?.planeIndex ?? 0,
-        split: 0,
-      });
+      let resolvedSelectedId = selectedId;
       for (const draft of previous) {
         if (draft.surfaceKind !== "draft" || panes.some((pane) => pane.paneId === draft.paneId))
           continue;
@@ -988,19 +978,47 @@ function SpatialWorkspaceView({
         const column = current.columns.find((candidate) =>
           candidate.cells.some((cell) => cell.paneId === draft.paneId),
         );
-        if (!column || !panes.some((pane) => pane.paneId === promoted)) continue;
-        const split = splitPlacementOf(current, draft.paneId);
-        if (split) {
-          pendingSplitRef.current.set(promoted, split);
+        if (!column) continue;
+        if (resolvedSelectedId === draft.paneId) {
+          resolvedSelectedId = promoted;
+          requestedRoutesRef.current.add(promoted);
+        }
+        if (panes.some((pane) => pane.paneId === promoted)) {
+          lifecycle?.admit(promoted);
+          current = replacePane(current, draft.paneId, promoted, rowGap());
+          const promotedEntry = scene.panes.find((pane) => pane.paneId === promoted);
+          if (promotedEntry) {
+            current = {
+              ...current,
+              panes: current.panes.map((pane) =>
+                pane.paneId === promoted ? { ...promotedEntry, columnId: pane.columnId } : pane,
+              ),
+            };
+          }
           continue;
         }
-        pendingPlacementRef.current.set(promoted, {
-          plane: column.planeIndex,
-          slot: column.slotIndex ?? column.index,
-          heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-          inserted: true,
-        });
+        const split = splitPlacementOf(current, draft.paneId);
+        if (split) pendingSplitRef.current.set(promoted, split);
+        else
+          pendingPlacementRef.current.set(promoted, {
+            plane: column.planeIndex,
+            slot: column.slotIndex ?? column.index,
+            heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
+            inserted: true,
+          });
       }
+      const added = panes.some((pane) => pane.paneId === pendingFocusPaneIdRef.current)
+        ? pendingFocusPaneIdRef.current
+        : null;
+      const focused =
+        panes.find((pane) => pane.paneId === resolvedSelectedId) ??
+        panes.find((pane) => pane.paneId === pendingFocusPaneIdRef.current);
+      pendingFocusPaneIdRef.current = null;
+      const layout = serializeWorkspaceLayout(scene, {
+        column: focused?.slotIndex ?? 0,
+        row: focused?.planeIndex ?? 0,
+        split: 0,
+      });
       const groups = stripGroups(layoutMode, panes);
       const beside = new Map<string, string>();
       if (!grouped) {
