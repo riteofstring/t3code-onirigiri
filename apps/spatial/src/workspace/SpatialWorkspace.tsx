@@ -172,6 +172,7 @@ const OVERVIEW_CAMERA_MOTION = {
 } as const;
 const SNAP_CAMERA = { ...OVERVIEW_CAMERA_MOTION, navigation: { durationMs: 0 } } as const;
 const FADE_FOCUS_HIGHLIGHT = { style: "fade" } as const;
+const WORKSPACE_CAMERA_MODES = { normal: "focus", overview: "follow" } as const;
 
 function stripGroups(mode: string, panes: readonly WorkspacePaneDefinition[]) {
   return mode === "group-strip"
@@ -2859,6 +2860,7 @@ function SpatialWorkspaceView({
                     ariaLabel="Onirigiri for T3 Code"
                     className="min-h-0 flex-1"
                     compactBreakpoint={fullScreen ? Number.POSITIVE_INFINITY : COMPACT_STAGE_WIDTH}
+                    cameraModes={WORKSPACE_CAMERA_MODES}
                     cameraMotion={
                       fullScreenPhase === "swap" || fullScreenPhase === "enter" || snapMaximize
                         ? SNAP_CAMERA
