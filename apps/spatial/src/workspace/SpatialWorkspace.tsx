@@ -893,22 +893,26 @@ function SpatialWorkspaceView({
     }
     panesRef.current = panes;
     const grouped = usesSidebarGroups(layoutMode);
+    const anyDraftPromoted = panes.some((pane) => {
+      const before = previousById.get(pane.paneId);
+      return (
+        before !== undefined &&
+        before.surfaceKind === "draft" &&
+        pane.surfaceKind === "thread" &&
+        before.planeIndex === pane.planeIndex &&
+        before.laneGroup?.id === pane.laneGroup?.id
+      );
+    });
     if (
       panes.length !== previous.length ||
       panes.some((pane) => {
         const before = previousById.get(pane.paneId);
-        const promotedInPlace =
-          before !== undefined &&
-          before.surfaceKind === "draft" &&
-          pane.surfaceKind === "thread" &&
-          before.planeIndex === pane.planeIndex &&
-          before.laneGroup?.id === pane.laneGroup?.id;
         return (
           !before ||
           before.planeIndex !== pane.planeIndex ||
           (grouped &&
-            !promotedInPlace &&
-            (before.slotIndex !== pane.slotIndex || before.laneGroup?.id !== pane.laneGroup?.id))
+            (before.laneGroup?.id !== pane.laneGroup?.id ||
+              (!anyDraftPromoted && before.slotIndex !== pane.slotIndex)))
         );
       })
     ) {
