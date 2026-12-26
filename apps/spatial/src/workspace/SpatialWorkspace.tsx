@@ -234,6 +234,7 @@ const COMMANDS_WHILE_TYPING: ReadonlySet<WorkspaceCommand> = new Set([
   "newChatTab",
   "nextTab",
   "previousTab",
+  "toggleRippleDelete",
 ]);
 
 function paneRowHeights(layout: OnirigiriLayout): Map<string, number | null> {
@@ -2415,6 +2416,15 @@ function SpatialWorkspaceView({
         case "cycleColumnWidth":
           cycleFocusedColumnWidth();
           break;
+        case "toggleRippleDelete": {
+          const next = !preferences.rippleDelete;
+          changePreferences({ rippleDelete: next });
+          toastManager.add({
+            type: "info",
+            title: next ? "Ripple delete on" : "Ripple delete off",
+          });
+          break;
+        }
         case "toggleCenter":
           changeFocusMode(focusAnchor === "center" ? "start" : "center");
           break;
@@ -2445,7 +2455,9 @@ function SpatialWorkspaceView({
     runPaneTabCommand,
     tabIntoNeighbour,
     changeFocusMode,
+    changePreferences,
     focusAnchor,
+    preferences.rippleDelete,
   ]);
 
   const renderPane = useCallback(

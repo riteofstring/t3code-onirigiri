@@ -20,6 +20,7 @@ it("maps Option chords by physical key, so macOS Option characters still match",
   expect(press("BracketLeft", { alt: true })).toBe("pullLeft");
   expect(press("BracketRight", { alt: true })).toBe("pullRight");
   expect(press("KeyR", { alt: true })).toBe("cycleColumnWidth");
+  expect(press("KeyR", { alt: true, shift: true })).toBe("toggleRippleDelete");
   expect(press("KeyC", { alt: true })).toBe("toggleCenter");
   expect(press("KeyW", { alt: true })).toBe("closeTab");
   expect(press("KeyT", { alt: true, shift: true })).toBe("reopenTab");

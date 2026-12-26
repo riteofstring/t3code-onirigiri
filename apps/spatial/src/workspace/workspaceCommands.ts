@@ -4,6 +4,7 @@ export type WorkspaceCommand =
   | "pullLeft"
   | "pullRight"
   | "cycleColumnWidth"
+  | "toggleRippleDelete"
   | "toggleCenter"
   | "nextTab"
   | "previousTab"
@@ -25,6 +26,7 @@ const OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
 
 const SHIFT_OPTION_COMMANDS: Readonly<Record<string, WorkspaceCommand>> = {
   KeyN: "newPaneBelow",
+  KeyR: "toggleRippleDelete",
   KeyT: "reopenTab",
   BracketLeft: "tabIntoLeft",
   BracketRight: "tabIntoRight",
@@ -66,6 +68,7 @@ export const WORKSPACE_COMMAND_SHORTCUTS = [
     binding: binding("]"),
   },
   { label: "Cycle column width", detail: "A third, half, two thirds, full", binding: binding("r") },
+  { label: "Toggle ripple delete when closing panes", binding: binding("r", { shift: true }) },
   { label: "Center the focused pane, or keep it at the left", binding: binding("c") },
   { label: "Next tab in the pane", binding: binding("Tab", { control: true }) },
   {
