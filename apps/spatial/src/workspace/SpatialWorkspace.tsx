@@ -893,16 +893,6 @@ function SpatialWorkspaceView({
     }
     panesRef.current = panes;
     const grouped = usesSidebarGroups(layoutMode);
-    const anyDraftPromoted = panes.some((pane) => {
-      const before = previousById.get(pane.paneId);
-      return (
-        before !== undefined &&
-        before.surfaceKind === "draft" &&
-        pane.surfaceKind === "thread" &&
-        before.planeIndex === pane.planeIndex &&
-        before.laneGroup?.id === pane.laneGroup?.id
-      );
-    });
     if (
       panes.length !== previous.length ||
       panes.some((pane) => {
@@ -912,7 +902,7 @@ function SpatialWorkspaceView({
           before.planeIndex !== pane.planeIndex ||
           (grouped &&
             (before.laneGroup?.id !== pane.laneGroup?.id ||
-              (!anyDraftPromoted && before.slotIndex !== pane.slotIndex)))
+              (layoutMode === "group-strip" && before.slotIndex !== pane.slotIndex)))
         );
       })
     ) {
@@ -1087,7 +1077,6 @@ function SpatialWorkspaceView({
         layoutMode,
         groups,
         beside,
-        heldDraftPaneIds,
       );
       let next = reconciled;
       for (const [paneId, placement] of pendingPlacementRef.current) {
@@ -1142,16 +1131,7 @@ function SpatialWorkspaceView({
         next = dockPane(next, paneId, dock.anchorPaneId, dock.side, rowGap());
       }
       if (grouped && next !== reconciled)
-        next = reconcilePaneLayout(
-          layout,
-          next,
-          focused?.paneId,
-          rowGap(),
-          layoutMode,
-          groups,
-          undefined,
-          heldDraftPaneIds,
-        );
+        next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode, groups);
       workspace.restoreLayout(fitSplits(next), {
         keepPresentation: true,
         ...(animateRearrangement ? { animateRearrangement: true } : {}),
@@ -1185,7 +1165,6 @@ function SpatialWorkspaceView({
     applyChatTabs,
     fitSplits,
     gridAxes,
-    heldDraftPaneIds,
     initialPanes,
     layoutMode,
     lifecycle,

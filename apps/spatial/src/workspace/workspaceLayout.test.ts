@@ -966,7 +966,7 @@ it("keeps a split when two groups merge into the same slot", () => {
 });
 
 it.each(["group-rows", "group-columns"] as const)(
-  "updates stale member and group positions in %s",
+  "updates stale group rows while preserving spatial order within each group in %s",
   (mode) => {
     const at = (name: string, group: number, pos: number) =>
       mode === "group-rows" ? pane(name, group, pos) : pane(name, pos, group);
@@ -974,10 +974,13 @@ it.each(["group-rows", "group-columns"] as const)(
     const fresh = layoutFor([at("a", 0, 0), at("b", 0, 1), at("last", 1, 0)]);
     const restored = reconcilePaneLayout(fresh, saved, "a", 0, mode);
     assertOnirigiriLayout(restored);
+    const expected = layoutFor([at("b", 0, 0), at("a", 0, 1), at("last", 1, 0)]);
     expect(threadLayoutPositions(restored)).toEqual(
-      threadLayoutPositions(fresh).sort((a, b) => a.plane - b.plane || a.slot - b.slot),
+      threadLayoutPositions(expected).sort((a, b) => a.plane - b.plane || a.slot - b.slot),
     );
-    expect(restored.cursor).toEqual({ row: 0, column: 0, split: 0 });
+    expect(restored.cursor).toEqual(
+      mode === "group-rows" ? { row: 0, column: 1, split: 0 } : { row: 1, column: 0, split: 0 },
+    );
   },
 );
 
