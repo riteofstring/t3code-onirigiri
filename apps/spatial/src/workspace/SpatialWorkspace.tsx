@@ -904,10 +904,12 @@ function SpatialWorkspaceView({
       });
       const selectedId = workspace.getSnapshot().focusedPaneId;
       let current = workspace.getLayout();
+      let animateRearrangement = false;
       if (pendingRippleColumnsRef.current.length > 0) {
         const ripple = pendingRippleColumnsRef.current;
         pendingRippleColumnsRef.current = [];
         current = rippleRemovedSlots(current, ripple, layoutMode);
+        animateRearrangement = true;
       }
       const pendingChat = pendingChatReplaceRef.current;
       const replacingDraft =
@@ -1078,7 +1080,10 @@ function SpatialWorkspaceView({
       }
       if (grouped && next !== reconciled)
         next = reconcilePaneLayout(layout, next, focused?.paneId, rowGap(), layoutMode, groups);
-      workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
+      workspace.restoreLayout(fitSplits(next), {
+        keepPresentation: true,
+        ...(animateRearrangement ? { animateRearrangement: true } : {}),
+      });
       if (added) {
         workspace.focusPane(added, {
           exitOverview: workspace.getSnapshot().presentationMode === "overview",
