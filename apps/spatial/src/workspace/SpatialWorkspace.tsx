@@ -914,7 +914,13 @@ function SpatialWorkspaceView({
       });
       const selectedId = workspace.getSnapshot().focusedPaneId;
       let current = workspace.getLayout();
-      let animateRearrangement = false;
+      let animateRearrangement =
+        grouped &&
+        panes.length === previous.length &&
+        panes.some((pane) => {
+          const before = previousById.get(pane.paneId);
+          return before !== undefined && before.laneGroup?.id !== pane.laneGroup?.id;
+        });
       if (pendingRippleColumnsRef.current.length > 0) {
         const ripple = pendingRippleColumnsRef.current;
         pendingRippleColumnsRef.current = [];

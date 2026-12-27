@@ -249,6 +249,23 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
       }),
     ).toBe(true);
   });
+
+  it("does not drop draft local dispatch when promoted thread starts idle before its first run", () => {
+    const localDispatch = createLocalDispatchSnapshot(undefined);
+
+    expect(
+      hasServerAcknowledgedLocalDispatch({
+        localDispatch,
+        phase: "ready",
+        latestRun: null,
+        latestUserMessageId: MessageId.make("first-message"),
+        runtime: readySession,
+        hasPendingApproval: false,
+        hasPendingUserInput: false,
+        threadError: null,
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("resolveThreadSwitchTimeline", () => {

@@ -1217,6 +1217,16 @@ export function hasServerAcknowledgedLocalDispatch(input: {
     return true;
   }
 
+  if (
+    !latestRunChanged &&
+    latestRun === null &&
+    input.localDispatch.runtimeStatus === null &&
+    runtime?.activeRunId == null &&
+    runtime?.status !== "failed"
+  ) {
+    return false;
+  }
+
   return (
     latestRunChanged ||
     input.localDispatch.runtimeStatus !== (runtime?.status ?? null) ||
