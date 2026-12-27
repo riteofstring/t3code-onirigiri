@@ -1222,7 +1222,7 @@ export function hasServerAcknowledgedLocalDispatch(input: {
     latestRun === null &&
     input.localDispatch.runtimeStatus === null &&
     runtime?.activeRunId == null &&
-    runtime?.status !== "failed"
+    runtime?.status === "idle"
   ) {
     return false;
   }

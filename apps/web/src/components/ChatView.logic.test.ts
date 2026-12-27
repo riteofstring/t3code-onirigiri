@@ -259,12 +259,24 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
         phase: "ready",
         latestRun: null,
         latestUserMessageId: MessageId.make("first-message"),
-        runtime: readySession,
+        runtime: { ...readySession, status: "idle" },
         hasPendingApproval: false,
         hasPendingUserInput: false,
         threadError: null,
       }),
     ).toBe(false);
+    expect(
+      hasServerAcknowledgedLocalDispatch({
+        localDispatch,
+        phase: "ready",
+        latestRun: null,
+        latestUserMessageId: MessageId.make("first-message"),
+        runtime: { ...readySession, status: "completed" },
+        hasPendingApproval: false,
+        hasPendingUserInput: false,
+        threadError: null,
+      }),
+    ).toBe(true);
   });
 });
 
