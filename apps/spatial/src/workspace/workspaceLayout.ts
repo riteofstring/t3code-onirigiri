@@ -525,27 +525,40 @@ export function rippleRemovedSlots(
     }));
     return transpose(rippleRemovedSlots(transpose(layout), transposedRemoved, "group-rows"));
   }
-  const removedByPlane = new Map<number, number[]>();
+  const removedByPlane = new Map<number, Set<number>>();
   for (const { planeIndex, slotIndex } of removed) {
-    const list = removedByPlane.get(planeIndex);
-    if (list) list.push(slotIndex);
-    else removedByPlane.set(planeIndex, [slotIndex]);
+    let set = removedByPlane.get(planeIndex);
+    if (!set) {
+      set = new Set();
+      removedByPlane.set(planeIndex, set);
+    }
+    set.add(slotIndex);
   }
   let changed = false;
-  const columns = layout.columns.map((column) => {
+  const columns = layout.columns.flatMap((column) => {
     const slots = removedByPlane.get(column.planeIndex);
-    if (!slots) return column;
+    if (!slots) return [column];
     const currentSlot = slot(column);
-    const shift = slots.filter((removedSlot) => removedSlot < currentSlot).length;
-    if (shift === 0) return column;
+    if (slots.has(currentSlot)) {
+      changed = true;
+      return [];
+    }
+    let shift = 0;
+    for (const removedSlot of slots) {
+      if (removedSlot < currentSlot) shift += 1;
+    }
+    if (shift === 0) return [column];
     changed = true;
-    return { ...column, slotIndex: currentSlot - shift };
+    return [{ ...column, slotIndex: currentSlot - shift }];
   });
   if (!changed) return layout;
   const cursorPlaneSlots = removedByPlane.get(layout.cursor.row);
-  const cursorShift = cursorPlaneSlots
-    ? cursorPlaneSlots.filter((removedSlot) => removedSlot < layout.cursor.column).length
-    : 0;
+  let cursorShift = 0;
+  if (cursorPlaneSlots) {
+    for (const removedSlot of cursorPlaneSlots) {
+      if (removedSlot < layout.cursor.column) cursorShift += 1;
+    }
+  }
   return {
     ...layout,
     columns: sortColumns(columns),

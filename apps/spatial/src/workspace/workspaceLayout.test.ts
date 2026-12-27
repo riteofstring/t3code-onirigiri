@@ -775,7 +775,6 @@ it("ripples remaining panes left on each row when single or multiple panes are r
   );
   expect(singleSlots).toEqual({
     a: [0, 0],
-    b: [0, 1],
     c: [0, 1],
     d: [0, 2],
     e: [0, 3],
@@ -786,6 +785,7 @@ it("ripples remaining panes left on each row when single or multiple panes are r
     layout,
     [
       { planeIndex: 0, slotIndex: 1 },
+      { planeIndex: 0, slotIndex: 1 },
       { planeIndex: 0, slotIndex: 3 },
     ],
     "group-rows",
@@ -795,9 +795,7 @@ it("ripples remaining panes left on each row when single or multiple panes are r
   );
   expect(multiSlots).toEqual({
     a: [0, 0],
-    b: [0, 1],
     c: [0, 1],
-    d: [0, 2],
     e: [0, 2],
     f: [1, 0],
     g: [1, 1],
