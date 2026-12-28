@@ -88,8 +88,6 @@ function trackGroups(
     if (bands && bands.dataset.narrow !== narrowValue) {
       bands.dataset.narrow = narrowValue;
     }
-    if (overlay) {
-    }
     if (narrow && focused === undefined) {
       let largest = 0;
       for (const [id, band] of bounds) {

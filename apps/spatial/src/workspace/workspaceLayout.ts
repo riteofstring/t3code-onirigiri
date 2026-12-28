@@ -744,16 +744,22 @@ export function pullPane(
     .filter((c) => c !== source)
     .map((c) => {
       const moved = shiftSlot(c, source.planeIndex, slot(source) + 1, -1);
-      return c === target
-        ? {
-            ...moved,
-            cells: fillHeight(
-              [...c.cells, { ...joined, weight: 1 }],
-              columnHeight(c.cells, rowGap),
-              rowGap,
-            ),
-          }
-        : moved;
+      if (c !== target) return moved;
+      const cells: Cell[] = [...c.cells, { ...joined, weight: 1 }];
+      const prevTree = splitTreeForColumn(c);
+      const anchorPaneId = c.cells.at(-1)?.paneId;
+      const nextTreeNode =
+        prevTree && anchorPaneId
+          ? insertIntoSplitTree(prevTree, anchorPaneId, paneId, "below")
+          : null;
+      const meta = splitTreeMetadata(nextTreeNode);
+      const prevHeight = columnHeight(c.cells, rowGap, isTreeColumn(c));
+      const treeSized = Boolean(meta.splitTree) || meta.splitAxis === "horizontal";
+      return {
+        ...stripSplitMeta(moved),
+        ...meta,
+        cells: fillHeight(cells, prevHeight, rowGap, treeSized),
+      };
     });
   return withColumns(layout, columns, paneId);
 }

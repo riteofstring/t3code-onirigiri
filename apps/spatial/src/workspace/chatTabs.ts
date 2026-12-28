@@ -137,16 +137,21 @@ export function readChatTabGroups(value: unknown): ChatTabGroups {
       hostId?: unknown;
     };
     if (!Array.isArray(tabs) || typeof activeId !== "string") return [];
-    const ids = tabs.flatMap((tab) =>
-      typeof tab === "object" &&
-      tab !== null &&
-      typeof (tab as { id?: unknown }).id === "string" &&
-      !seen.has((tab as { id: string }).id)
-        ? [(tab as { id: string }).id]
-        : [],
-    );
-    for (const id of ids) seen.add(id);
+    const localSeen = new Set<string>();
+    const ids = tabs.flatMap((tab) => {
+      if (
+        typeof tab !== "object" ||
+        tab === null ||
+        typeof (tab as { id?: unknown }).id !== "string"
+      )
+        return [];
+      const id = (tab as { id: string }).id;
+      if (seen.has(id) || localSeen.has(id)) return [];
+      localSeen.add(id);
+      return [id];
+    });
     if (ids.length < 2) return [];
+    for (const id of ids) seen.add(id);
     const memberId = (id: unknown) => (typeof id === "string" && ids.includes(id) ? id : ids[0]!);
     return [
       {

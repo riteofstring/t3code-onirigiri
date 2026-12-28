@@ -464,7 +464,6 @@ const PaneBody = memo(function PaneBody({
     // A picture from before the edit would show the old draft for the length of a move.
     else changedSincePicture.current = true;
   };
-  const _shell = useThreadShell(thread);
   const snapshots = use(PaneSnapshotContext);
   const maximizedRef = useRef(maximized);
   // oxlint-disable-next-line react/refs -- The removal handlers read the latest maximized state when the engine calls them.
