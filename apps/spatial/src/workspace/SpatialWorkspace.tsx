@@ -802,7 +802,7 @@ function SpatialWorkspaceView({
 
   const focusedPaneIdRef = useRef<string | null>(null);
   const pendingFocusPaneIdRef = useRef<string | null>(null);
-  const newTabHostRef = useRef<string | null>(null);
+  const pendingNewTabHostRef = useRef(new Map<string, string>());
   const newThread = useNewThreadHandler();
   const { pendingDraftOpsRef, consumeSuppressedDraftRoute, createDraftPane } =
     useDraftCreation(newThread);
@@ -887,16 +887,20 @@ function SpatialWorkspaceView({
       return;
     }
     const previousById = new Map(previous.map((pane) => [pane.paneId, pane]));
-    const tabHost = newTabHostRef.current;
-    const newTab =
-      tabHost === null
-        ? undefined
-        : panes.find((pane) => pane.surfaceKind === "draft" && !previousById.has(pane.paneId));
-    if (tabHost !== null && newTab) {
-      newTabHostRef.current = null;
-      pendingFocusPaneIdRef.current = newTab.paneId;
-      applyChatTabs((groups) => joinChat(groups, tabHost, newTab.paneId));
-      return;
+    if (pendingNewTabHostRef.current.size > 0) {
+      const matchedTab = panes.find(
+        (pane) =>
+          pane.surfaceKind === "draft" &&
+          !previousById.has(pane.paneId) &&
+          pendingNewTabHostRef.current.has(pane.paneId),
+      );
+      if (matchedTab) {
+        const tabHost = pendingNewTabHostRef.current.get(matchedTab.paneId)!;
+        pendingNewTabHostRef.current.delete(matchedTab.paneId);
+        pendingFocusPaneIdRef.current = matchedTab.paneId;
+        applyChatTabs((groups) => joinChat(groups, tabHost, matchedTab.paneId));
+        return;
+      }
     }
     panesRef.current = panes;
     const grouped = usesSidebarGroups(layoutMode);
@@ -2168,15 +2172,32 @@ function SpatialWorkspaceView({
           : readThreadShell(scopeThreadRef(data.environmentId, data.threadId));
       if (!owner) return;
       const host = chatTabGroupOf(chatTabs.groupsRef.current, paneId)?.activeId ?? paneId;
-      newTabHostRef.current = host;
-      const draft = await newThread(scopeProjectRef(data.environmentId, owner.projectId), {
-        fresh: true,
-        ...(owner.group ? { group: owner.group } : {}),
-      });
-      if (newTabHostRef.current !== host) return;
-      newTabHostRef.current = null;
-      if (!draft) return;
+      let createdPaneId: string | null = null;
+      let draft: Awaited<ReturnType<typeof newThread>>;
+      try {
+        draft = await newThread(scopeProjectRef(data.environmentId, owner.projectId), {
+          fresh: true,
+          ...(owner.group ? { group: owner.group } : {}),
+          onDraftCreated: (created) => {
+            createdPaneId = draftPaneId({ environmentId: data.environmentId, ...created });
+            pendingNewTabHostRef.current.set(createdPaneId, host);
+          },
+        });
+      } catch (error) {
+        if (createdPaneId) pendingNewTabHostRef.current.delete(createdPaneId);
+        toastManager.add({
+          type: "error",
+          title: "Could not create a new chat tab",
+          description: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
+      if (!draft) {
+        if (createdPaneId) pendingNewTabHostRef.current.delete(createdPaneId);
+        return;
+      }
       const draftId = draftPaneId({ environmentId: data.environmentId, ...draft });
+      if (!pendingNewTabHostRef.current.delete(draftId)) return;
       pendingFocusPaneIdRef.current = draftId;
       applyChatTabs((groups) => joinChat(groups, host, draftId));
     },

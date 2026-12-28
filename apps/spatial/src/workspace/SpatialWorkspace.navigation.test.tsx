@@ -1418,7 +1418,7 @@ it.each(["thread", "draft"])(
     await command("KeyT");
     expect(fixture.newThread).toHaveBeenCalledExactlyOnceWith(
       { environmentId: "e", projectId: "music" },
-      { fresh: true, group },
+      { fresh: true, group, onDraftCreated: expect.any(Function) },
     );
   },
 );
