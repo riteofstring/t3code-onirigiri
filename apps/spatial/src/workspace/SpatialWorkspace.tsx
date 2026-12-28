@@ -9,19 +9,15 @@ import {
   type OnirigiriShortcutBindings,
   type OnirigiriWorkspaceProps,
   serializeWorkspaceLayout,
-  type OnirigiriPaneRenderState,
   type OnirigiriWorkspaceHandle,
-  type WorkspaceFocusedPaneFrame,
-  type WorkspacePane,
 } from "@riteofstring/onirigiri";
 import "@riteofstring/onirigiri/styles.css";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -30,35 +26,19 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { LinkPullRequestDialogHost } from "@t3tools/web/src/components/pullRequest/LinkPullRequestDialog";
-import { readLocalApi } from "@t3tools/web/src/localApi";
-import { contextMenuSourceOf } from "@t3tools/web/src/contextMenuSource";
-import { mSource, msg } from "gt-react";
-import { toastManager } from "@t3tools/web/src/components/ui/toast";
-import { writeTextToClipboard } from "@t3tools/web/src/hooks/useCopyToClipboard";
 import {
   BrowserSurfaceProjectionContext,
   type BrowserSurfaceProjectionPolicy,
 } from "@t3tools/web/src/browser/browserSurfaceProjection";
-import { useAtomCommand } from "@t3tools/web/src/state/use-atom-command";
 import type { ThreadRouteTarget } from "@t3tools/web/src/threadRoutes";
 import { useComposerDraftStore, type DraftId } from "@t3tools/web/src/composerDraftStore";
-import { openCommandPalette } from "@t3tools/web/src/commandPaletteBus";
 import { useNewThreadHandler } from "@t3tools/web/src/hooks/useHandleNewThread";
-import { useScratchProject } from "@t3tools/web/src/hooks/useScratchProject";
 import { useThreadActions } from "@t3tools/web/src/hooks/useThreadActions";
 import { usePrimaryEnvironmentId } from "@t3tools/web/src/state/environments";
 import { serverEnvironment } from "@t3tools/web/src/state/server";
-import {
-  readProjects,
-  readThreadShell,
-  readThreadShells,
-  useVisibleThreadShells,
-} from "@t3tools/web/src/state/entities";
+import { readThreadShells, useVisibleThreadShells } from "@t3tools/web/src/state/entities";
 
-import { ToolPaneView } from "./ToolPaneView";
-import { SpatialSurfaceHost } from "./SpatialSurfaceHost";
 import { useSpatialController } from "./SpatialSurfaceProvider";
 import { WorkspaceTooltips, WorkspaceControlButton } from "./WorkspaceTooltips";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
@@ -74,29 +54,14 @@ import {
   type WorkspacePreferences,
 } from "./useWorkspacePreferences";
 import {
-  isGroupGrid,
   isStripMode,
-  usesSidebarGroups,
   readPaneLayout,
   createPaneLayoutPersistence,
   reconcilePaneLayout,
-  rippleRemovedSlots,
   threadLayoutPositions,
-  placePane,
-  placePaneInSplit,
-  splitPlacementOf,
-  pullPane,
-  cycleColumnWidth,
   fitRows,
-  dockPane,
-  replacePane,
   restoreChatTabSlots,
-  type DockSide,
-  type PanePlacement,
-  type RemovedColumnSlot,
-  type SplitPlacement,
 } from "./workspaceLayout";
-import { workspaceCommandForKey, type WorkspaceCommand } from "./workspaceCommands";
 import { groupShortcuts, usePaneGroups } from "./usePaneGroups";
 import { useChatTabs } from "./useChatTabs";
 import { usePaneReconciliation } from "./usePaneReconciliation";
@@ -108,30 +73,11 @@ import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 import { useWorkspaceTabActions } from "./useWorkspaceTabActions";
 import { useDraftCreation } from "./useDraftCreation";
 import { useOverviewSelection } from "./useOverviewSelection";
-import {
-  beginTabDrag,
-  splitAvailability,
-  type TabDragHandlers,
-  type TabDragSource,
-} from "./tabDrag";
 import { TabDragOverlay } from "./TabDragOverlay";
-import { ChatTabBar } from "./ChatTabBar";
-import { tabMenuItems, type TabMenuSource } from "./tabMenu";
-import {
-  chatTabGroupOf,
-  detachChat,
-  joinChat,
-  moveChatTab,
-  pruneChatTabs,
-  selectChatTab,
-  stepChatTab,
-} from "./chatTabs";
+import { pruneChatTabs, selectChatTab } from "./chatTabs";
 import { PaneLifecycleContext, createPaneLifecycleStore } from "./paneLifecycle";
-import { SavedPanePicture } from "./SavedPanePicture";
 import { spatialBrowserOccluders } from "./spatialBrowserOccluders";
-import { ThreadCard } from "./ThreadCard";
-import { SpatialWorkspaceActiveContext, ThreadPane } from "./ThreadPane";
-import { canTakeTab, toolPaneSurface, toolPaneSurfaces, type ToolPane } from "./useToolPanes";
+import { SpatialWorkspaceActiveContext } from "./ThreadPane";
 import { beginFullScreenGrow, FullScreenBorder, useFullScreenBorder } from "./FullScreenBorder";
 import { deferOtherPanes, releaseDeferredPanes } from "./deferredPanes";
 import { PictureStatusPanel, pictureStatusRequested } from "./PictureStatusPanel";
@@ -141,13 +87,11 @@ import { PaneSnapshotContext, useSavedPanePictures } from "./useSavedPanePicture
 import {
   draftPaneId,
   threadPaneId,
-  toolSurfaceTitle,
   useWorkspacePanes,
   type ThreadPaneData,
   type WorkspaceDraft,
   type WorkspacePaneDefinition,
 } from "./useWorkspacePanes";
-import { DraftPane } from "./DraftPane";
 import { GroupLabels } from "./GroupLabels";
 import { watchMinimapComposer } from "./minimapComposer";
 import { PaneStatuses } from "./MinimapStatuses";
@@ -159,7 +103,6 @@ const WORKSPACE_CHROME = { WorkspaceControlButton };
 const WORKSPACE_ID = "onirigiri-t3";
 const COMPACT_STAGE_WIDTH = 640;
 const LAYOUT_SETTLE_MS = 150;
-const GROUP_DOCK_TIMEOUT_MS = 15_000;
 const OVERVIEW_CAMERA_MOTION = {
   overview: {
     durationMs: 210,
@@ -224,15 +167,6 @@ const BROWSER_SHORTCUTS = (
     action.startsWith("focus") && binding.shiftKey ? { ...binding, whileEditing: true } : binding,
   ),
 );
-const COMMANDS_WHILE_TYPING: ReadonlySet<WorkspaceCommand> = new Set([
-  "newPane",
-  "newPaneBelow",
-  "newChatTab",
-  "nextTab",
-  "previousTab",
-  "toggleRippleDelete",
-]);
-
 function paneRowHeights(layout: OnirigiriLayout): Map<string, number | null> {
   const map = new Map<string, number | null>();
   for (const column of layout.columns)
@@ -253,17 +187,6 @@ function withoutPane(paneIds: ReadonlySet<string>, paneId: string) {
   const next = new Set(paneIds);
   next.delete(paneId);
   return next;
-}
-
-function latestThread(environmentId: EnvironmentId, projectId?: ProjectId) {
-  return readThreadShells()
-    .filter(
-      (thread) =>
-        thread.environmentId === environmentId &&
-        (projectId === undefined || thread.projectId === projectId) &&
-        thread.archivedAt === null,
-    )
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
 }
 
 export function SpatialWorkspace({
@@ -1413,11 +1336,4 @@ function SpatialWorkspaceView({
       </div>
     </WorkspaceTooltips>
   );
-}
-
-function ReleaseWhenHidden({ visible, onHidden }: { visible: boolean; onHidden: () => void }) {
-  useEffect(() => {
-    if (!visible) onHidden();
-  }, [onHidden, visible]);
-  return null;
 }
