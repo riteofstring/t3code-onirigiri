@@ -1,7 +1,9 @@
-import type { OnirigiriLayout } from "@riteofstring/onirigiri";
+import type { OnirigiriLayout, OnirigiriOverlayHosts } from "@riteofstring/onirigiri";
 import {
   memo,
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -87,13 +89,13 @@ const empty: readonly EmptySpot[] = [];
 
 function measureGrid(
   stage: HTMLElement,
+  viewElement: HTMLElement | null,
   world: HTMLElement,
   layout: OnirigiriLayout | null,
   focusedPaneId: string | null,
   defaultRowHeight: number | null,
   mode: WorkspaceLayoutMode,
 ): readonly EmptySpot[] {
-  const viewElement = stage.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
   if (!viewElement || !layout || world.offsetWidth === 0) return empty;
   const origin = world.getBoundingClientRect();
   const scale = origin.width / world.offsetWidth || 1;
@@ -139,7 +141,8 @@ function measureGrid(
     const parsed = parseTransform2D(element.style.transform);
     const pw = parsed ? Number.parseFloat(element.style.width) : Number.NaN;
     const ph = parsed ? Number.parseFloat(element.style.height) : Number.NaN;
-    const hasFast = parsed !== null && Number.isFinite(pw) && Number.isFinite(ph) && pw > 0 && ph > 0;
+    const hasFast =
+      parsed !== null && Number.isFinite(pw) && Number.isFinite(ph) && pw > 0 && ph > 0;
     const box = hasFast ? null : element.getBoundingClientRect();
     const start = box ? toWorld(box.left, box.top) : null;
     placed.push({
@@ -229,6 +232,7 @@ function measureGrid(
 
 export const EmptySpotGrid = memo(function EmptySpotGrid({
   stage,
+  getOverlayHosts,
   enabled,
   subscribeMotion,
   isCameraMoving,
@@ -242,6 +246,7 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
   onAdd,
 }: {
   stage: HTMLElement | null;
+  getOverlayHosts?: () => OnirigiriOverlayHosts;
   enabled: boolean;
   subscribeMotion: ((listener: () => void) => () => void) | undefined;
   isCameraMoving: (() => boolean) | undefined;
@@ -258,22 +263,34 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const press = useRef<{ x: number; y: number } | null>(null);
-  const latest = useRef({ getLayout, getFocusedPaneId, isCameraMoving });
-  // oxlint-disable-next-line react/refs -- The settle timer reads the latest layout getters without restarting when they change.
-  latest.current = { getLayout, getFocusedPaneId, isCameraMoving };
+  const readHosts = useEffectEvent(() => {
+    const hosts = getOverlayHosts?.();
+    return {
+      viewElement:
+        hosts?.stage ?? stage?.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]') ?? null,
+      worldSurface:
+        hosts?.worldSurface ??
+        stage?.querySelector<HTMLElement>("[data-onirigiri-world-surface]") ??
+        null,
+    };
+  });
+  const readMeasurementInputs = useEffectEvent(() => ({
+    layout: getLayout(),
+    focusedPaneId: getFocusedPaneId(),
+    moving: isCameraMoving?.() ?? false,
+  }));
   const cells = enabled ? grid : empty;
-  // oxlint-disable-next-line react/refs -- Keeps the Enter-key handler in sync without re-rendering the workspace.
-  cellsRef.current = cells;
+  useLayoutEffect(() => {
+    cellsRef.current = cells;
+  }, [cells, cellsRef]);
   useEffect(() => {
     if (!stage || !enabled) {
-      // oxlint-disable-next-line react/set-state-in-effect -- Drops the layer when the stage is gone or empty spots are turned off.
-      setContainer(null);
       return;
     }
     const layer = stage.ownerDocument.createElement("div");
     layer.className = "spatial-empty-cells";
     const attach = () => {
-      const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
+      const world = readHosts().worldSurface;
       if (!world) return;
       observer.disconnect();
       world.prepend(layer);
@@ -310,19 +327,24 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
     };
   }, [container, stage]);
   useEffect(() => {
-    const world = stage?.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
+    void revision;
+    const { worldSurface: world } = readHosts();
     if (!stage || !world || !enabled) {
-      // oxlint-disable-next-line react/set-state-in-effect -- Clears the measured cells when there is no world surface to measure.
-      setGrid(empty);
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let covered: { left: number; top: number; right: number; bottom: number; scale: number } | null =
-      null;
+    let covered: {
+      left: number;
+      top: number;
+      right: number;
+      bottom: number;
+      scale: number;
+    } | null = null;
     const measure = () => {
-      if (latest.current.isCameraMoving?.()) return;
+      const inputs = readMeasurementInputs();
+      if (inputs.moving) return;
       if (container) delete container.dataset.resizing;
-      const viewElement = stage.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
+      const { viewElement } = readHosts();
       if (viewElement && world.offsetWidth > 0) {
         const origin = world.getBoundingClientRect();
         const scale = origin.width / world.offsetWidth || 1;
@@ -354,9 +376,10 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
       setGrid(
         measureGrid(
           stage,
+          viewElement,
           world,
-          latest.current.getLayout(),
-          latest.current.getFocusedPaneId(),
+          inputs.layout,
+          inputs.focusedPaneId,
           defaultRowHeight,
           mode,
         ),
@@ -364,7 +387,7 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
     };
     const schedule = () => {
       clearTimeout(timer);
-      if (!latest.current.isCameraMoving?.()) timer = setTimeout(measure, MEASURE_SETTLE_MS);
+      if (!readMeasurementInputs().moving) timer = setTimeout(measure, MEASURE_SETTLE_MS);
     };
     schedule();
     const stopMotion = subscribeMotion?.(schedule);
@@ -375,9 +398,8 @@ export const EmptySpotGrid = memo(function EmptySpotGrid({
       stopMotion?.();
       resize.disconnect();
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new layout revision measures the empty cells again.
   }, [container, defaultRowHeight, enabled, mode, revision, stage, subscribeMotion]);
-  if (!container) return null;
+  if (!enabled || !container) return null;
   const centre = (event: ReactPointerEvent<HTMLDivElement>) => {
     const cell = event.currentTarget;
     const box = cell.getBoundingClientRect();

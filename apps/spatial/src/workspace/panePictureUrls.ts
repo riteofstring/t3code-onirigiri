@@ -4,9 +4,7 @@ type PictureUrl = {
   decoder?: HTMLImageElement;
 };
 
-type OverviewEntry =
-  | { kind: "same" }
-  | { kind: "thumb"; entry: PictureUrl };
+type OverviewEntry = { kind: "same" } | { kind: "thumb"; entry: PictureUrl };
 
 const MAX_CONCURRENT_DECODES = 4;
 const MAX_CONCURRENT_THUMBS = 2;

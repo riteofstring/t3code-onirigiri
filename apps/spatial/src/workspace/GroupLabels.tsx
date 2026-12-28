@@ -1,6 +1,7 @@
+import type { OnirigiriOverlayHosts } from "@riteofstring/onirigiri";
 import type { ProjectIconColor, ThreadGroup } from "@t3tools/contracts";
 import { groupIconColor } from "@t3tools/web/src/projectIconColors";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { paneBoxInStage, parseTransform2D } from "./worldPaneGeometry";
 
@@ -8,13 +9,13 @@ type Groups = ReadonlyMap<string, ThreadGroup | null>;
 
 function trackGroups(
   stage: HTMLElement,
+  world: HTMLElement | null,
   overlay: HTMLElement | null,
   bands: HTMLElement | null,
   getLabels: () => Groups,
   columns: boolean,
   getShowColors: () => boolean,
 ) {
-  const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
   if (!world) return;
   const panes = new Map<HTMLElement, string | null>();
   let names = new Map<string | null, HTMLElement>();
@@ -195,12 +196,14 @@ function trackGroups(
 
 export function GroupLabels({
   workspace,
+  getOverlayHosts,
   labels,
   columns,
   overview = true,
   showColors = true,
 }: {
   workspace: HTMLElement;
+  getOverlayHosts?: () => OnirigiriOverlayHosts;
   labels: Groups;
   columns: boolean;
   overview?: boolean;
@@ -208,7 +211,10 @@ export function GroupLabels({
 }) {
   const overlay = useRef<HTMLDivElement>(null);
   const bands = useRef<HTMLDivElement>(null);
-  const [stage, setStage] = useState<HTMLElement | null>(null);
+  const [hosts, setHosts] = useState<{
+    stage: HTMLElement | null;
+    worldSurface: HTMLElement | null;
+  }>({ stage: null, worldSurface: null });
   const groups = new Map<string | null, { name: string; color: ProjectIconColor | undefined }>();
   for (const group of labels.values()) {
     const id = group?.id ?? null;
@@ -224,32 +230,42 @@ export function GroupLabels({
       entry[1].color !== undefined,
   );
   const active = overview || coloredGroups.length > 0;
-  const labelsRef = useRef(labels);
-  labelsRef.current = labels;
-  const showColorsRef = useRef(showColors);
-  showColorsRef.current = showColors;
+  const readLabels = useEffectEvent(() => labels);
+  const readShowColors = useEffectEvent(() => showColors);
+  const readOverlayHosts = useEffectEvent(() => {
+    const resolved = getOverlayHosts?.();
+    const nextStage =
+      resolved?.stage ?? workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
+    const nextWorld =
+      resolved?.worldSurface ??
+      nextStage?.querySelector<HTMLElement>("[data-onirigiri-world-surface]") ??
+      null;
+    return { stage: nextStage, worldSurface: nextWorld };
+  });
   const trackerRef = useRef<ReturnType<typeof trackGroups> | null>(null);
   const colorSignature = coloredGroups.map(([id, { color }]) => `${id ?? ""}:${color}`).join("|");
   useLayoutEffect(() => {
-    setStage(workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]'));
+    setHosts(readOverlayHosts());
   }, [workspace, active]);
+  const { stage, worldSurface } = hosts;
   useLayoutEffect(() => {
     if (!stage || !active) return;
     if (!overlay.current && !bands.current) return;
     const tracker = trackGroups(
       stage,
+      worldSurface,
       overlay.current,
       bands.current,
-      () => labelsRef.current,
+      readLabels,
       columns,
-      () => showColorsRef.current,
+      readShowColors,
     );
     trackerRef.current = tracker ?? null;
     return () => {
       trackerRef.current = null;
       tracker?.dispose();
     };
-  }, [stage, columns, overview, active, showColors, colorSignature]);
+  }, [stage, worldSurface, columns, overview, active, showColors, colorSignature]);
   useLayoutEffect(() => {
     trackerRef.current?.refresh();
   }, [labels]);

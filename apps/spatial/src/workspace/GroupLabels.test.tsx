@@ -7,7 +7,16 @@ import { GroupLabels } from "./GroupLabels";
 
 const originalResizeObserver = globalThis.ResizeObserver;
 
-function makeWorkspace(panes: ReadonlyArray<{ id: string; left: number; top: number; width: number; height: number; focused?: boolean }>) {
+function makeWorkspace(
+  panes: ReadonlyArray<{
+    id: string;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    focused?: boolean;
+  }>,
+) {
   const host = document.createElement("div");
   const workspace = document.createElement("div");
   const stage = document.createElement("div");
@@ -122,9 +131,7 @@ describe("GroupLabels", () => {
     document.body.appendChild(mount);
     const root = createRoot(mount);
     act(() => {
-      root.render(
-        <GroupLabels workspace={workspace} labels={labels} columns overview={false} />,
-      );
+      root.render(<GroupLabels workspace={workspace} labels={labels} columns overview={false} />);
     });
 
     expect(workspace.querySelector(".spatial-group-labels")).toBeNull();

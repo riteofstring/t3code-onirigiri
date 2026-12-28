@@ -178,7 +178,9 @@ export function createSnapshotQueue() {
           continuation.background &&
           [...pending].some(
             (candidate) =>
-              !candidate[1].background && !shown(candidate[1].element) && due(candidate) <= resumeAt,
+              !candidate[1].background &&
+              !shown(candidate[1].element) &&
+              due(candidate) <= resumeAt,
           )
         ) {
           const yielding = continuation;

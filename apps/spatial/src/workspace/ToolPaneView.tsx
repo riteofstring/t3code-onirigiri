@@ -270,7 +270,8 @@ export function ToolPaneView({
         ...(profileId === undefined ? {} : { profileId }),
       });
       if (result._tag === "Failure") {
-        if (rootRef.current === source) setError(formatEnvironmentQueryError(result.cause, mSource));
+        if (rootRef.current === source)
+          setError(formatEnvironmentQueryError(result.cause, mSource));
       } else if (rootRef.current === source && isPresent()) {
         navigation.openBrowser(threadRef, result.value.tabId);
       } else {
@@ -307,7 +308,8 @@ export function ToolPaneView({
         },
       });
       if (result._tag === "Failure") {
-        if (rootRef.current === source) setError(formatEnvironmentQueryError(result.cause, mSource));
+        if (rootRef.current === source)
+          setError(formatEnvironmentQueryError(result.cause, mSource));
       } else if (
         rootRef.current !== source ||
         !isPresent() ||

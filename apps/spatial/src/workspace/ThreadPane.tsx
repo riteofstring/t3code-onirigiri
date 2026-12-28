@@ -1,6 +1,5 @@
 import { PaneLoading, ThreadCard } from "./ThreadCard";
-import { COMPOSER_NAVIGATION } from "./composerNavigation";
-import { flushPaneVisualChanges, observePaneVisualChanges } from "./paneVisualChanges";
+import { flushPaneVisualChanges } from "./paneVisualChanges";
 import { useOnirigiriPaneContentReady, useOnirigiriPaneInteractive } from "@riteofstring/onirigiri";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -21,6 +20,7 @@ import {
   startTransition,
   use,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -60,11 +60,13 @@ import {
 
 import { usePaneActivity } from "./paneActivity";
 import { enqueueLiveOffscreenMount } from "./liveMountQueue";
+import { PaneScrollState, type SavedScrollPosition } from "./PaneScrollState";
 import { ThreadDataReady } from "./ThreadDataReady";
-import { type ChatRemoval, PaneLifecycleContext, usePaneMounted } from "./paneLifecycle";
-import { hasLivePaneProducer, livePaneProducer } from "./panePictureSnapshot";
-import { describeElement, pictureLog, pictureStatusRequested } from "./PictureStatusPanel";
+import { PaneLifecycleContext, usePaneMounted } from "./paneLifecycle";
+import { pictureLog, pictureStatusRequested } from "./PictureStatusPanel";
 import { PICTURE_IDLE_BUDGET_MS } from "./panePictureIdle";
+import { useArrivalTyping } from "./useArrivalTyping";
+import { usePaneSnapshotInvalidation } from "./usePaneSnapshotInvalidation";
 import { PaneSnapshotContext, markPaneSynced, usePanePictureTheme } from "./useSavedPanePictures";
 
 export const SpatialWorkspaceActiveContext = createContext(true);
@@ -129,7 +131,6 @@ const PaneRouter = memo(function PaneRouter({
 
 const NEIGHBOUR_MOUNT_DELAY_MS = 300;
 const STATUS_WAIT_MS = 1000;
-const SCROLL_GESTURE_MS = 1000;
 const PICTURE_FADE_MS = 100;
 const COMPOSER_EDITOR = '[data-testid="composer-editor"]';
 
@@ -182,6 +183,7 @@ function usePaneContent(
     return enqueueLiveOffscreenMount(paneId, () => setLiveAdmitted(true));
   }, [focused, liveAdmitted, liveOnly, mounted, paneId, visible]);
   useEffect(() => {
+    void settledVisible;
     // oxlint-disable-next-line react/set-state-in-effect -- An unmounted pane drops its content so the next mount is staged again.
     if (!mounted) setContentMounted(false);
     else if (contentAvailable && !contentMounted) {
@@ -219,9 +221,9 @@ function usePaneContent(
     contentMounted,
     focused,
     lifecycle,
+    liveOnly,
     mounted,
     paneId,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A change in where the move will rest decides again when to mount.
     settledVisible,
     snapshots,
     visible,
@@ -298,12 +300,10 @@ function usePaneContent(
     `${revision}|${presented && !prepared}|${visualRevision}`,
   );
 
-  const focusedRef = useRef(focused);
-  // oxlint-disable-next-line react/refs -- Settling reads whether the pane is focused without resetting settled on focus changes.
-  focusedRef.current = focused;
+  const readFocused = useEffectEvent(() => focused);
   useEffect(() => {
     if (!renderContent || !synced || !contentReady) return;
-    if (focusedRef.current || lifecycle?.pictureMount(paneId) === "background") {
+    if (readFocused() || lifecycle?.pictureMount(paneId) === "background") {
       const frame = requestAnimationFrame(() => setSettled(true));
       return () => {
         cancelAnimationFrame(frame);
@@ -447,16 +447,21 @@ const PaneBody = memo(function PaneBody({
     [paneControls, preparing],
   );
 
-  const arrivalText = useRef("");
-  const focusOnArrival = useRef(false);
-  const [composerNavigations, setComposerNavigations] = useState(0);
   const paneComposerRef = usePaneComposerHandle(active, setEditorAttached);
+  const { hasBufferedText } = useArrivalTyping({
+    active,
+    focused,
+    mounted,
+    editorAttached,
+    interactive,
+    workspaceActive,
+    lifecycle,
+    paneComposerRef,
+  });
 
   const contentRef = useRef<HTMLDivElement>(null);
-  const scrollPositions = useRef<{ top: number; atEnd: boolean }[]>([]);
+  const scrollPositions = useRef<SavedScrollPosition[]>([]);
   const localStateAtRisk = useRef(false);
-  const scrollGestureAt = useRef(-Infinity);
-  const scrollPointers = useRef(new Set<number>());
   const changedSincePicture = useRef(false);
   const noteLocalEdit = (event: { target: EventTarget }) => {
     if (!(event.target instanceof Element && event.target.closest(COMPOSER_EDITOR)))
@@ -465,37 +470,28 @@ const PaneBody = memo(function PaneBody({
     else changedSincePicture.current = true;
   };
   const snapshots = use(PaneSnapshotContext);
-  const maximizedRef = useRef(maximized);
-  // oxlint-disable-next-line react/refs -- The removal handlers read the latest maximized state when the engine calls them.
-  maximizedRef.current = maximized;
-  const removal = useRef<ChatRemoval>({ blocksRemoval: () => true, prepareRemoval: () => {} });
-  // oxlint-disable-next-line react/refs -- The engine keeps one removal handle per pane; it always calls the latest handlers.
-  removal.current = {
-    blocksRemoval: (transit) => {
-      flushPaneVisualChanges(paneId);
-      if (changedSincePicture.current && snapshots?.hasFreshPicture(paneId))
-        changedSincePicture.current = false;
-      return (
-        localStateAtRisk.current ||
-        changedSincePicture.current ||
-        arrivalText.current !== "" ||
-        maximizedRef.current ||
-        (!transit && !snapshots?.timelinePicture(paneId, "decoded"))
-      );
-    },
-    prepareRemoval: () => {
-      const element = contentRef.current;
-      if (element?.contains(document.activeElement))
-        element
-          .closest<HTMLElement>('[data-onirigiri-slot="pane"]')
-          ?.focus({ preventScroll: true });
-    },
-  };
+  const blocksRemoval = useEffectEvent((transit?: boolean) => {
+    flushPaneVisualChanges(paneId);
+    if (changedSincePicture.current && snapshots?.hasFreshPicture(paneId))
+      changedSincePicture.current = false;
+    return (
+      localStateAtRisk.current ||
+      changedSincePicture.current ||
+      hasBufferedText() ||
+      maximized ||
+      (!transit && !snapshots?.timelinePicture(paneId, "decoded"))
+    );
+  });
+  const prepareRemoval = useEffectEvent(() => {
+    const element = contentRef.current;
+    if (element?.contains(document.activeElement))
+      element.closest<HTMLElement>('[data-onirigiri-slot="pane"]')?.focus({ preventScroll: true });
+  });
   useLayoutEffect(
     () =>
       lifecycle?.registerChat(paneId, {
-        blocksRemoval: (transit) => removal.current.blocksRemoval(transit),
-        prepareRemoval: () => removal.current.prepareRemoval(),
+        blocksRemoval: (transit) => blocksRemoval(transit),
+        prepareRemoval: () => prepareRemoval(),
       }),
     [lifecycle, paneId],
   );
@@ -532,286 +528,19 @@ const PaneBody = memo(function PaneBody({
   const activity = usePaneActivity(active, liveVisible, contentRef);
   const storedPicture = mounted ? null : (snapshots?.timelinePicture(paneId)?.url ?? null);
 
-  const focusedRef = useRef(focused);
-  // oxlint-disable-next-line react/refs -- The window key listener reads the latest focus without being added again.
-  focusedRef.current = focused;
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      const editing =
-        event.target instanceof Element &&
-        event.target.closest('[contenteditable="true"], input, textarea, select');
-      if (
-        event.altKey &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        event.key.startsWith("Arrow") &&
-        !editing
-      )
-        focusOnArrival.current = true;
-      else if (event.key === "Tab" || event.key === "Escape") focusOnArrival.current = false;
-    };
-    const cancel = () => {
-      focusOnArrival.current = false;
-    };
-    const composerNavigation = () => {
-      focusOnArrival.current = true;
-      if (focusedRef.current) setComposerNavigations((count) => count + 1);
-    };
-    window.addEventListener(COMPOSER_NAVIGATION, composerNavigation);
-    window.addEventListener("keydown", key, true);
-    window.addEventListener("pointerdown", cancel, true);
-    return () => {
-      window.removeEventListener(COMPOSER_NAVIGATION, composerNavigation);
-      window.removeEventListener("keydown", key, true);
-      window.removeEventListener("pointerdown", cancel, true);
-    };
-  }, []);
-  useEffect(() => {
-    if (!lifecycle || !focused || !workspaceActive) return;
-    const capture = (event: KeyboardEvent) => {
-      if (
-        (!focusOnArrival.current &&
-          mounted &&
-          editorAttached &&
-          interactive &&
-          paneComposerRef.current) ||
-        event.defaultPrevented ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.isComposing ||
-        (event.target instanceof Element &&
-          event.target.closest('input, textarea, select, [contenteditable="true"]') &&
-          !event.target.closest("[inert]"))
-      )
-        return;
-      if ([...event.key].length === 1) arrivalText.current += event.key;
-      else if (event.key === "Enter" && arrivalText.current) arrivalText.current += "\n";
-      else if (event.key === "Backspace" && arrivalText.current)
-        arrivalText.current = [...arrivalText.current].slice(0, -1).join("");
-      else return;
-      focusOnArrival.current = true;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (active && paneComposerRef.current?.insertTextAtEnd(arrivalText.current)) {
-        arrivalText.current = "";
-        focusOnArrival.current = false;
-        paneComposerRef.current.focusAtEnd();
-      }
-    };
-    window.addEventListener("keydown", capture, true);
-    return () => window.removeEventListener("keydown", capture, true);
-  }, [
+  usePaneSnapshotInvalidation({
+    paneId,
     active,
-    editorAttached,
-    focused,
-    interactive,
-    lifecycle,
+    visible,
     mounted,
-    paneComposerRef,
-    workspaceActive,
-  ]);
-  useLayoutEffect(() => {
-    if (
-      active &&
-      mounted &&
-      editorAttached &&
-      (focusOnArrival.current || arrivalText.current) &&
-      paneComposerRef.current
-    ) {
-      if (arrivalText.current) {
-        if (!paneComposerRef.current.insertTextAtEnd(arrivalText.current)) return;
-        arrivalText.current = "";
-      }
-      focusOnArrival.current = false;
-      paneComposerRef.current.focusAtEnd();
-    }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A composer navigation tries the arrival focus again.
-  }, [active, composerNavigations, editorAttached, mounted, paneComposerRef]);
-
-  const snapshotPrepared = useRef(false);
-  const producerInspected = useRef(false);
-  const scrollOffsets = useRef(new WeakMap<HTMLElement, string>());
-  useLayoutEffect(() => {
-    const element = contentRef.current;
-    if (!element || !snapshots) return;
-    if (!mounted) {
-      snapshotPrepared.current = false;
-      producerInspected.current = false;
-      pictureLog.producers.delete(paneId);
-      return;
-    }
-    const inspectProducer = () => {
-      if (!snapshots) return;
-      const producer = livePaneProducer(element);
-      if (producer && pictureStatusRequested)
-        pictureLog.producers.set(paneId, describeElement(producer));
-      else pictureLog.producers.delete(paneId);
-      setVisualRevision(snapshots.setLiveProducer(paneId, producer !== null));
-    };
-    if (!producerInspected.current) {
-      inspectProducer();
-      producerInspected.current = true;
-    }
-    const producerChanged = (record: MutationRecord) =>
-      record.attributeName === "data-browser-surface-slot" ||
-      [...record.addedNodes, ...record.removedNodes].some(
-        (node) => node instanceof Element && hasLivePaneProducer(node),
-      );
-    if (picturable !== null && !snapshotPrepared.current) {
-      for (const scroller of element.querySelectorAll<HTMLElement>(
-        `.messages-timeline-scroll, [data-tool-group-scroll], ${COMPOSER_EDITOR}`,
-      ))
-        scrollOffsets.current.set(scroller, `${scroller.scrollLeft}|${scroller.scrollTop}`);
-      snapshotPrepared.current = true;
-    }
-    const invalidate = (event?: Event) => {
-      if (lifecycle && !lifecycle.isMounted(paneId)) return;
-      if (event?.type === "scroll" && event.target instanceof HTMLElement) {
-        const target = event.target;
-        const next = `${target.scrollLeft}|${target.scrollTop}`;
-        const previous = scrollOffsets.current.get(target);
-        scrollOffsets.current.set(target, next);
-        const restored =
-          previous === undefined &&
-          target.matches(".messages-timeline-scroll, [data-tool-group-scroll]");
-        if (restored || next === (previous ?? "0|0")) return;
-        // A picture from before the user scrolled would show the old position for the length of a move.
-        if (
-          scrollPointers.current.size > 0 ||
-          performance.now() - scrollGestureAt.current < SCROLL_GESTURE_MS
-        )
-          changedSincePicture.current = true;
-      }
-      if (!snapshotPrepared.current) return;
-      if (active && picturable !== null) snapshots?.invalidate(paneId, true);
-      else snapshots?.invalidate(paneId);
-      if (picturable === null || !snapshots) return;
-      setVisualRevision(snapshots.request(paneId, element));
-    };
-    const contentChanged = (records: MutationRecord[]) => {
-      const attributes = new Map<Element, Set<string>>();
-      return records.some((record) => {
-        const { target, type, attributeName, oldValue } = record;
-        const node = target instanceof Element ? target : target.parentElement;
-        if (!node?.closest('[data-chat-composer-surface="true"]'))
-          return (
-            type === "attributes" &&
-            ["aria-expanded", "data-user-message-collapsed", "open"].includes(
-              attributeName ?? "",
-            ) &&
-            oldValue !== node?.getAttribute(attributeName!)
-          );
-        if (type !== "attributes" || !(target instanceof Element) || attributeName === null)
-          return true;
-        if (attributeName === "name" || target.matches('[hidden], .hidden, input[type="hidden"]'))
-          return false;
-        if (
-          attributeName === "aria-expanded" &&
-          (oldValue ?? "false") === (target.getAttribute(attributeName) ?? "false")
-        )
-          return false;
-        let seen = attributes.get(target);
-        if (!seen) attributes.set(target, (seen = new Set()));
-        if (seen.has(attributeName)) return false;
-        seen.add(attributeName);
-        const currentValue = target.getAttribute(attributeName);
-        if (attributeName === "style" && target.matches("input, textarea, [contenteditable]")) {
-          const pictureStyle = (value: string | null) =>
-            (value ?? "")
-              .split(";")
-              .map((property) => property.trim())
-              .filter((property) => property && !/^caret-color\s*:/.test(property))
-              .join(";");
-          return pictureStyle(oldValue) !== pictureStyle(currentValue);
-        }
-        if (attributeName === "class" && target.matches(COMPOSER_EDITOR)) {
-          const pictureClasses = (value: string | null) =>
-            (value ?? "")
-              .split(/\s+/)
-              .filter((name) => name !== "ProseMirror-focused")
-              .join(" ")
-              .trim();
-          return pictureClasses(oldValue) !== pictureClasses(currentValue);
-        }
-        return oldValue !== currentValue;
-      });
-    };
-    const inspectChanges = (records: MutationRecord[]) => {
-      if (lifecycle && !lifecycle.isMounted(paneId)) return;
-      if (
-        snapshotPrepared.current &&
-        records.some(
-          (record) =>
-            record.type === "attributes" &&
-            ["aria-expanded", "data-user-message-collapsed", "open"].includes(
-              record.attributeName ?? "",
-            ) &&
-            (record.target as Element).closest(".messages-timeline-scroll") !== null &&
-            record.oldValue !== (record.target as Element).getAttribute(record.attributeName!),
-        )
-      )
-        localStateAtRisk.current = true;
-      if (records.some(producerChanged)) inspectProducer();
-      if (contentChanged(records)) {
-        // A composer change made without typing, such as a removed attachment, also has to reach the picture.
-        if (snapshotPrepared.current) changedSincePicture.current = true;
-        invalidate();
-      }
-    };
-    const observer = new MutationObserver(inspectChanges);
-    const stopFlushing = observePaneVisualChanges(paneId, () => {
-      inspectChanges(observer.takeRecords());
-    });
-    observer.observe(element, {
-      attributes: true,
-      attributeOldValue: true,
-      characterData: true,
-      childList: true,
-      subtree: true,
-    });
-    const events = ["scroll", "input", "drop", "load"] as const;
-    for (const event of events)
-      element.addEventListener(event, invalidate, { capture: true, passive: true });
-    const gestures = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
-    // A scrollbar can be held for any time before it is dragged; keys in the composer scroll nothing the user aimed at.
-    const noteGesture = (event: Event) => {
-      if (event.type === "keydown" && (event.target as Element).closest?.(COMPOSER_EDITOR)) return;
-      if (event.type === "pointerdown")
-        scrollPointers.current.add((event as PointerEvent).pointerId);
-      scrollGestureAt.current = performance.now();
-    };
-    for (const event of gestures)
-      element.addEventListener(event, noteGesture, { capture: true, passive: true });
-    // A drag that began here can end over any pane.
-    const releases = ["pointerup", "pointercancel", "lostpointercapture", "blur"] as const;
-    const releasePointer = (event: Event) => {
-      if (event.type === "blur") {
-        if (event.target === window) scrollPointers.current.clear();
-      } else if (scrollPointers.current.delete((event as PointerEvent).pointerId))
-        scrollGestureAt.current = performance.now();
-    };
-    for (const event of releases)
-      window.addEventListener(event, releasePointer, { capture: true, passive: true });
-    return () => {
-      for (const event of releases) window.removeEventListener(event, releasePointer, true);
-      for (const event of gestures) element.removeEventListener(event, noteGesture, true);
-      const pending = observer.takeRecords();
-      if (element.childElementCount > 0 && (!lifecycle || lifecycle.isMounted(paneId))) {
-        if (pending.some(producerChanged)) inspectProducer();
-        if (snapshotPrepared.current && contentChanged(pending)) snapshots?.invalidate(paneId);
-      }
-      stopFlushing();
-      observer.disconnect();
-      for (const event of events) element.removeEventListener(event, invalidate, true);
-    };
-  }, [active, lifecycle, mounted, paneId, picturable, snapshots]);
-  useEffect(() => {
-    if (picturable !== null && contentRef.current && snapshots) {
-      setVisualRevision(snapshots.request(paneId, contentRef.current));
-    }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Visibility retries a previously unmeasurable pane.
-  }, [active, paneId, picturable, snapshots, visible]);
+    picturable,
+    contentRef,
+    lifecycle,
+    snapshots,
+    localStateAtRisk,
+    changedSincePicture,
+    onVisualRevision: setVisualRevision,
+  });
 
   const capturing = mounted && lifecycle?.pictureMount(paneId) === "background";
   const keepCaptureLaidOut = preparing || capturing;
@@ -889,6 +618,7 @@ function TimelinePicture({
   const ref = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   useLayoutEffect(() => {
+    void picture?.url;
     const element = ref.current;
     const pane = element?.closest<HTMLElement>(".spatial-thread-pane");
     if (!element || !pane) return;
@@ -896,7 +626,6 @@ function TimelinePicture({
     const root = pane.getBoundingClientRect();
     const scale = root.width / pane.offsetWidth || 1;
     setOffset({ x: (root.left - box.left) / scale, y: (root.top - box.top) / scale });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new picture is measured against the pane again.
   }, [picture?.url]);
   return (
     <div
@@ -925,78 +654,6 @@ function TimelinePicture({
       ) : (
         <PaneLoading />
       )}
-    </div>
-  );
-}
-
-function PaneScrollState({
-  positions,
-  ready,
-  children,
-}: {
-  positions: React.RefObject<{ top: number; atEnd: boolean }[]>;
-  ready: boolean;
-  children: React.ReactNode;
-}) {
-  const root = useRef<HTMLDivElement>(null);
-  const restored = useRef(false);
-  const remember = useRef(() => {});
-  // Positions are remembered as the chat scrolls or its contents change height, at most once a frame.
-  // Reading them when the camera starts moving or when the chat unmounts made the browser restyle
-  // the page at the worst moment.
-  useLayoutEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    let frame: number | null = null;
-    const rememberSoon = () => {
-      frame ??= requestAnimationFrame(() => {
-        frame = null;
-        remember.current();
-      });
-    };
-    const heights = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(rememberSoon);
-    let observed = new Set<Element>();
-    remember.current = () => {
-      const scrollers = [
-        ...element.querySelectorAll<HTMLElement>(
-          ".messages-timeline-scroll, [data-tool-group-scroll]",
-        ),
-      ];
-      const contents = new Set(scrollers.flatMap((scroller) => scroller.firstElementChild ?? []));
-      for (const content of observed) if (!contents.has(content)) heights?.unobserve(content);
-      for (const content of contents) if (!observed.has(content)) heights?.observe(content);
-      observed = contents;
-      if (!restored.current) return;
-      positions.current = scrollers.map((scroller) => ({
-        top: scroller.scrollTop,
-        atEnd: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1,
-      }));
-    };
-    element.addEventListener("scroll", rememberSoon, { capture: true, passive: true });
-    return () => {
-      element.removeEventListener("scroll", rememberSoon, true);
-      if (frame !== null) cancelAnimationFrame(frame);
-      heights?.disconnect();
-      remember.current = () => {};
-      restored.current = false;
-    };
-  }, [positions]);
-  useLayoutEffect(() => {
-    if (!ready || restored.current || !root.current) return;
-    const scrollers = root.current.querySelectorAll<HTMLElement>(
-      ".messages-timeline-scroll, [data-tool-group-scroll]",
-    );
-    scrollers.forEach((element, index) => {
-      const saved = positions.current[index];
-      if (saved)
-        element.scrollTop = saved.atEnd ? element.scrollHeight - element.clientHeight : saved.top;
-    });
-    restored.current = true;
-    remember.current();
-  }, [positions, ready]);
-  return (
-    <div ref={root} className="h-full w-full">
-      {children}
     </div>
   );
 }

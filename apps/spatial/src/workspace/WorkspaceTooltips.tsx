@@ -38,7 +38,11 @@ export function WorkspaceTooltipText({
     <TooltipTrigger
       handle={handle ?? undefined}
       payload={tooltip}
-      render={<span className="cursor-help underline decoration-dotted decoration-muted-foreground/50 underline-offset-2">{children}</span>}
+      render={
+        <span className="cursor-help underline decoration-dotted decoration-muted-foreground/50 underline-offset-2">
+          {children}
+        </span>
+      }
     />
   );
 }

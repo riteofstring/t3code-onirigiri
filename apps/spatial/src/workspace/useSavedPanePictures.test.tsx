@@ -1841,9 +1841,7 @@ it.each([false, true])(
     expect(presentationAt("rest")).toBe("dom");
     for (const phase of ["motion", "overview", "overview-motion"] as const) {
       expect(presentationAt(phase)).toEqual(
-        phase === "motion"
-          ? { kind: "placeholder" }
-          : { kind: "placeholder", variant: "overview" },
+        phase === "motion" ? { kind: "placeholder" } : { kind: "placeholder", variant: "overview" },
       );
       expect(pictureImageFor(paneId)).toBe(picture.image);
     }

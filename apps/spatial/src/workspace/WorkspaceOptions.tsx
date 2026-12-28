@@ -37,7 +37,15 @@ export function Option({
       aria-pressed={active}
       onClick={() => onChange(!active)}
     >
-      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         {children}
       </svg>
       <span>{label}</span>
@@ -99,7 +107,13 @@ export function WorkspaceOptions({
   return (
     <div role="group" aria-label="Workspace options" className="spatial-options">
       {OPTION_ITEMS.map(({ key, label, detail, icon }) => (
-        <Option key={key} label={label} detail={detail} active={preferences[key]} onChange={(v) => update({ [key]: v })}>
+        <Option
+          key={key}
+          label={label}
+          detail={detail}
+          active={preferences[key]}
+          onChange={(v) => update({ [key]: v })}
+        >
           {icon}
         </Option>
       ))}
@@ -113,13 +127,36 @@ export function WorkspaceOptions({
         <path d="m1.5 11 4-4 3 3 2-2 4 4" />
         <circle cx="11" cy="5.5" r="1" />
       </Option>
-      <WorkspaceTooltipButton size="default" className="spatial-option" aria-label="Keyboard shortcuts" aria-haspopup="dialog" tooltip="Keyboard shortcuts" onClick={onShortcuts}>
-        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+      <WorkspaceTooltipButton
+        size="default"
+        className="spatial-option"
+        aria-label="Keyboard shortcuts"
+        aria-haspopup="dialog"
+        tooltip="Keyboard shortcuts"
+        onClick={onShortcuts}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        >
           <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
           <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" />
         </svg>
         Keyboard shortcuts
-        <svg aria-hidden="true" className="spatial-open-dialog" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          aria-hidden="true"
+          className="spatial-open-dialog"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="m6 3 5 5-5 5" />
         </svg>
       </WorkspaceTooltipButton>

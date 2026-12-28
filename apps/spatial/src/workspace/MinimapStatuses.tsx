@@ -1,3 +1,4 @@
+import type { OnirigiriOverlayHosts } from "@riteofstring/onirigiri";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { paneBoxInStage, parseTransform2D } from "./worldPaneGeometry";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -102,6 +103,7 @@ interface StatusProps {
   minimap: boolean;
   overview: boolean;
   workspace: HTMLElement;
+  getOverlayHosts?: () => OnirigiriOverlayHosts;
   panes: readonly WorkspacePaneDefinition[];
   groups: ChatTabGroups;
 }
@@ -115,6 +117,7 @@ export const PaneStatuses = memo(function PaneStatuses(props: StatusProps) {
 
 export function MinimapStatusLayer({
   workspace,
+  getOverlayHosts,
   minimap,
   overview,
   panes,
@@ -158,7 +161,10 @@ export function MinimapStatusLayer({
   }
   const enabled = minimap && statuses.size > 0;
   useLayoutEffect(() => {
-    const map = workspace.querySelector<SVGSVGElement>('[data-onirigiri-slot="minimap"] svg');
+    const minimapHost =
+      getOverlayHosts?.().minimap ??
+      workspace.querySelector<HTMLElement>('[data-onirigiri-slot="minimap"]');
+    const map = minimapHost?.querySelector<SVGSVGElement>("svg") ?? null;
     if (!enabled || !map) return;
     layer.setAttribute("pointer-events", "none");
     map.append(layer);
@@ -167,11 +173,21 @@ export function MinimapStatusLayer({
       stop();
       layer.remove();
     };
-  }, [workspace, layer, enabled]);
-  const stage = overview && workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]');
+  }, [workspace, getOverlayHosts, layer, enabled]);
+  const overlayHosts = overview ? getOverlayHosts?.() : undefined;
+  const stage =
+    overview &&
+    (overlayHosts?.stage ?? workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]'));
+  const world =
+    overview && stage
+      ? (overlayHosts?.worldSurface ??
+        stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]"))
+      : null;
   return (
     <>
-      {stage && statuses.size > 0 && <OverviewStatuses stage={stage} statuses={statuses} />}
+      {stage && statuses.size > 0 && (
+        <OverviewStatuses stage={stage} world={world} statuses={statuses} />
+      )}
       {enabled &&
         createPortal(
           <>
@@ -210,12 +226,13 @@ function StatusIcon({ status }: { status: Status }) {
 
 function OverviewStatuses({
   stage,
+  world,
   statuses,
 }: {
   stage: HTMLElement;
+  world: HTMLElement | null;
   statuses: ReadonlyMap<string, Status>;
 }) {
-  const world = stage.querySelector<HTMLElement>("[data-onirigiri-world-surface]");
   const overlay = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const layer = overlay.current;

@@ -22,6 +22,21 @@ function noteInput() {
   schedule();
 }
 
+function removeListeners() {
+  if (!listening || typeof window === "undefined") return;
+  listening = false;
+  for (const type of INPUT_EVENTS) {
+    window.removeEventListener(type, noteInput, { capture: true });
+  }
+}
+
+function cleanupIfIdle() {
+  if (queue.size === 0) {
+    cancelScheduled();
+    removeListeners();
+  }
+}
+
 function ensureListeners() {
   if (listening || typeof window === "undefined") return;
   listening = true;
@@ -71,6 +86,8 @@ function schedule() {
         timer = null;
         schedule();
       }, LIVE_STEP_MS);
+    } else {
+      cleanupIfIdle();
     }
   });
 }
@@ -87,6 +104,9 @@ export function enqueueLiveOffscreenMount(paneId: string, admit: () => void): ()
   queue.set(paneId, { admit });
   schedule();
   return () => {
-    if (queue.get(paneId)?.admit === admit) queue.delete(paneId);
+    if (queue.get(paneId)?.admit === admit) {
+      queue.delete(paneId);
+      cleanupIfIdle();
+    }
   };
 }
