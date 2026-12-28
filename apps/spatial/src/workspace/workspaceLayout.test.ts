@@ -1008,3 +1008,21 @@ it("keeps uniform rows stable and restores independent manual heights per lane",
   const fitted = fitRows(manual, 500, 800, 8);
   expect(fitted.columns.map((column) => column.cells[0]!.heightPx)).toEqual([510, 510, 300]);
 });
+
+it("preserves nested split-tree axis in splitPlacementOf", () => {
+  const base = layoutFor([pane("a", 0, 0), pane("b", 0, 1), pane("c", 0, 2)]);
+  const splitV = placePaneInSplit(base, "b", { anchorPaneId: "a", position: "below" });
+  const splitH = placePaneInSplit(splitV, "c", { anchorPaneId: "b", position: "right" });
+  expect(splitPlacementOf(splitH, "c")).toEqual({ anchorPaneId: "b", position: "right" });
+  expect(splitPlacementOf(splitH, "b")).toEqual({ anchorPaneId: "c", position: "left" });
+});
+
+it("avoids duplicate splitTree leaves when replacePane replaces within the same column", () => {
+  const base = layoutFor([pane("a", 0, 0), pane("b", 0, 1), pane("c", 0, 2)]);
+  const splitV = placePaneInSplit(base, "b", { anchorPaneId: "a", position: "below" });
+  const splitH = placePaneInSplit(splitV, "c", { anchorPaneId: "b", position: "right" });
+  const replaced = replacePane(splitH, "b", "c");
+  assertOnirigiriLayout(replaced);
+  const col = replaced.columns[0]!;
+  expect(col.cells.map((cell) => cell.paneId)).toEqual(["a", "c"]);
+});

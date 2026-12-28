@@ -5,7 +5,7 @@ import {
   type OnirigiriWorkspaceHandle,
   type WorkspaceGridAxes,
 } from "@riteofstring/onirigiri";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 
 import { joinChat, type ChatTabChange, type ChatTabGroups } from "./chatTabs";
 import type { createPaneLifecycleStore } from "./paneLifecycle";
@@ -44,6 +44,17 @@ export interface PendingDockOp {
   side: DockSide;
   destination?: string | null | undefined;
   expiresAt?: number;
+}
+
+export interface ReconciliationQueue {
+  readonly enqueueFocus: (paneId: string) => void;
+  readonly enqueuePlacement: (paneId: string, placement: PanePlacement) => void;
+  readonly enqueueSplit: (paneId: string, split: SplitPlacement) => void;
+  readonly enqueueDock: (paneId: string, dock: PendingDockOp) => void;
+  readonly cancelDock: (paneId: string, expected: PendingDockOp) => void;
+  readonly enqueueNewTabHost: (paneId: string, hostPaneId: string) => void;
+  readonly consumeNewTabHost: (paneId: string) => boolean;
+  readonly recordRippleSlot: (paneId: string, slot: RemovedColumnSlot) => void;
 }
 
 export interface UsePaneReconciliationOptions {
@@ -428,12 +439,33 @@ export function usePaneReconciliation({
     workspaceRef,
   ]);
 
-  return {
-    pendingFocusPaneIdRef,
-    pendingNewTabHostRef,
-    pendingRippleColumnsRef,
-    pendingPlacementRef,
-    pendingSplitRef,
-    pendingDockRef,
-  };
+  return useMemo<ReconciliationQueue>(
+    () => ({
+      enqueueFocus: (paneId) => {
+        pendingFocusPaneIdRef.current = paneId;
+      },
+      enqueuePlacement: (paneId, placement) => {
+        pendingPlacementRef.current.set(paneId, placement);
+      },
+      enqueueSplit: (paneId, split) => {
+        pendingSplitRef.current.set(paneId, split);
+      },
+      enqueueDock: (paneId, dock) => {
+        pendingDockRef.current.set(paneId, dock);
+      },
+      cancelDock: (paneId, expected) => {
+        if (pendingDockRef.current.get(paneId) === expected) {
+          pendingDockRef.current.delete(paneId);
+        }
+      },
+      enqueueNewTabHost: (paneId, hostPaneId) => {
+        pendingNewTabHostRef.current.set(paneId, hostPaneId);
+      },
+      consumeNewTabHost: (paneId) => pendingNewTabHostRef.current.delete(paneId),
+      recordRippleSlot: (paneId, slot) => {
+        pendingRippleColumnsRef.current.set(paneId, slot);
+      },
+    }),
+    [],
+  );
 }

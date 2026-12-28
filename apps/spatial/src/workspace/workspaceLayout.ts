@@ -2,6 +2,7 @@ import {
   assertOnirigiriLayout,
   type OnirigiriLayout,
   type WorkspaceColumn,
+  type WorkspaceSplitNode,
 } from "@riteofstring/onirigiri";
 import type { ChatTabGroups } from "./chatTabs";
 import type { WorkspaceLayoutMode } from "./useWorkspacePanes";
@@ -392,6 +393,8 @@ export function reconcilePaneLayout(
         focusedPaneId,
         rowGap,
         "group-rows",
+        undefined,
+        beside,
       ),
     );
   }
@@ -630,9 +633,39 @@ export interface SplitPlacement {
   readonly position: "above" | "below" | "left" | "right";
 }
 
+function firstLeafPaneId(node: WorkspaceSplitNode): string | null {
+  if (node.kind === "pane") return node.paneId;
+  for (const child of node.children) {
+    const found = firstLeafPaneId(child);
+    if (found) return found;
+  }
+  return null;
+}
+
+function splitPlacementInTree(node: WorkspaceSplitNode, paneId: string): SplitPlacement | null {
+  if (node.kind === "pane") return null;
+  const idx = node.children.findIndex((child) => child.kind === "pane" && child.paneId === paneId);
+  if (idx >= 0) {
+    const horizontal = node.axis === "horizontal";
+    const before = idx > 0 ? firstLeafPaneId(node.children[idx - 1]!) : null;
+    if (before) return { anchorPaneId: before, position: horizontal ? "right" : "below" };
+    const after = idx + 1 < node.children.length ? firstLeafPaneId(node.children[idx + 1]!) : null;
+    return after ? { anchorPaneId: after, position: horizontal ? "left" : "above" } : null;
+  }
+  for (const child of node.children) {
+    const nested = splitPlacementInTree(child, paneId);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 export function splitPlacementOf(layout: OnirigiriLayout, paneId: string): SplitPlacement | null {
   const column = findColumn(layout.columns, paneId);
   if (!column || column.cells.length < 2) return null;
+  if (column.splitTree) {
+    const fromTree = splitPlacementInTree(column.splitTree, paneId);
+    if (fromTree) return fromTree;
+  }
   const horizontal = column.splitAxis === "horizontal";
   const at = column.cells.findIndex((c) => c.paneId === paneId);
   const before = column.cells[at - 1]?.paneId;
@@ -816,12 +849,23 @@ export function replacePane(
             ? []
             : [cell],
       );
-      const replacedTree = c.splitTree
-        ? replaceInSplitTree(c.splitTree, fromPaneId, toPaneId)
-        : null;
       const liveIds = new Set(
         nextCells.map((cell) => cell.paneId).filter((id): id is string => id !== null),
       );
+      const prunedExistingTarget =
+        c.splitTree && fromPaneId !== toPaneId
+          ? pruneSplitTree(
+              c.splitTree,
+              new Set(
+                c.cells
+                  .map((cell) => cell.paneId)
+                  .filter((id): id is string => id !== null && id !== toPaneId),
+              ),
+            )
+          : c.splitTree;
+      const replacedTree = prunedExistingTarget
+        ? replaceInSplitTree(prunedExistingTarget, fromPaneId, toPaneId)
+        : null;
       const meta = replacedTree ? splitTreeMetadata(pruneSplitTree(replacedTree, liveIds)) : {};
       return [
         {

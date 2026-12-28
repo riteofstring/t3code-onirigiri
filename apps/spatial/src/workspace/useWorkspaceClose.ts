@@ -36,7 +36,7 @@ import {
   type ThreadPaneData,
   type WorkspacePaneDefinition,
 } from "./useWorkspacePanes";
-import type { RemovedColumnSlot } from "./workspaceLayout";
+import type { ReconciliationQueue } from "./usePaneReconciliation";
 import type { WorkspaceRouter } from "./useWorkspaceRouting";
 
 function withoutPane(panes: ReadonlySet<string>, paneId: string) {
@@ -52,7 +52,7 @@ export interface UseWorkspaceCloseOptions {
   panesRef: RefObject<readonly WorkspacePaneDefinition[] | null>;
   routePaneIdRef: RefObject<string | null>;
   requestedRoutesRef: RefObject<Set<string>>;
-  pendingRippleColumnsRef: RefObject<Map<string, RemovedColumnSlot>>;
+  reconciliationQueue: ReconciliationQueue;
   toolController: ReturnType<typeof useToolPanes>;
   removeToolPane: (paneId: string) => void;
   settleThread: (ref: ReturnType<typeof scopeThreadRef>) => unknown;
@@ -68,7 +68,7 @@ export function useWorkspaceClose({
   panesRef,
   routePaneIdRef,
   requestedRoutesRef,
-  pendingRippleColumnsRef,
+  reconciliationQueue,
   toolController,
   removeToolPane,
   settleThread,
@@ -124,12 +124,12 @@ export function useWorkspaceClose({
             slotIndex: column.slotIndex ?? column.index,
           };
           for (const cell of column.cells) {
-            if (cell.paneId) pendingRippleColumnsRef.current.set(cell.paneId, slot);
+            if (cell.paneId) reconciliationQueue.recordRippleSlot(cell.paneId, slot);
           }
         }
       }
     },
-    [pendingRippleColumnsRef, workspaceRef],
+    [reconciliationQueue, workspaceRef],
   );
 
   const closeWorkspacePane = useCallback(

@@ -156,6 +156,9 @@ function paneGeometry(scene: PictureScene): Map<string, string> {
           cell.weight,
           typeof cell.paneId === "string" ? defaults.get(cell.paneId) : null,
         ]),
+        ...(column.splitAxis || column.splitTree
+          ? [column.splitAxis ?? null, column.splitTree ?? null]
+          : []),
       ]);
       return column.cells.flatMap((cell, index) =>
         typeof cell.paneId === "string" ? [[cell.paneId, `${sizing}|${index}`] as const] : [],
@@ -223,6 +226,11 @@ export function useSavedPanePictures(
     setSaved(next);
   }, []);
   const visualRevisions = useRef(new Map<string, number>());
+  useEffect(() => {
+    return () => {
+      syncedPanes.clear();
+    };
+  }, []);
   const pictureVisualRevisions = useRef(new WeakMap<Blob, number>());
   const visualRevision = useCallback(
     (paneId: string) => visualRevisions.current.get(paneId) ?? 0,

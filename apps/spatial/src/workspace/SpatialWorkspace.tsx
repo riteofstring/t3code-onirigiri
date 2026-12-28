@@ -101,8 +101,11 @@ import { groupShortcuts, usePaneGroups } from "./usePaneGroups";
 import { useChatTabs } from "./useChatTabs";
 import { usePaneReconciliation } from "./usePaneReconciliation";
 import { useWorkspaceClose } from "./useWorkspaceClose";
+import { useWorkspacePaneCreation } from "./useWorkspacePaneCreation";
+import { useWorkspacePaneRenderers } from "./useWorkspacePaneRenderers";
 import { useWorkspaceRouting } from "./useWorkspaceRouting";
-import { isModalDialogOpen, useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
+import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
+import { useWorkspaceTabActions } from "./useWorkspaceTabActions";
 import { useDraftCreation } from "./useDraftCreation";
 import { useOverviewSelection } from "./useOverviewSelection";
 import {
@@ -885,14 +888,7 @@ function SpatialWorkspaceView({
     setLifecycleSeed([threadLayoutPositions(initialLayout), routePaneId]);
   }
 
-  const {
-    pendingFocusPaneIdRef,
-    pendingNewTabHostRef,
-    pendingRippleColumnsRef,
-    pendingPlacementRef,
-    pendingSplitRef,
-    pendingDockRef,
-  } = usePaneReconciliation({
+  const reconciliationQueue = usePaneReconciliation({
     workspaceId: WORKSPACE_ID,
     gridAxes,
     layoutMode,
@@ -961,358 +957,35 @@ function SpatialWorkspaceView({
     setPicturesCovered,
   ]);
 
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const { scratchEnvironmentId, startScratchThread } = useScratchProject();
-  const resolveDraftProject = useCallback((paneId: string | null | undefined) => {
-    for (const candidateId of [paneId, focusedPaneIdRef.current]) {
-      if (!candidateId) continue;
-      const pane = workspaceRef.current?.getScene().paneById.get(candidateId);
-      if (pane?.surfaceKind === "draft") {
-        const draft = pane.data as WorkspaceDraft;
-        return scopeProjectRef(draft.environmentId, draft.projectId);
-      }
-    }
-    const anyDraft = panesRef.current?.find((pane) => pane.surfaceKind === "draft");
-    if (anyDraft) {
-      const draft = anyDraft.data as WorkspaceDraft;
-      return scopeProjectRef(draft.environmentId, draft.projectId);
-    }
-    const firstProject = readProjects()[0];
-    return firstProject ? scopeProjectRef(firstProject.environmentId, firstProject.id) : undefined;
-  }, []);
-  const startNewEmptyWorkspacePane = useCallback(() => {
-    const envId = scratchEnvironmentId(primaryEnvironmentId);
-    if (envId) void startScratchThread(envId, { fresh: true });
-    else {
-      const firstProject = readProjects()[0];
-      if (firstProject) {
-        void newThread(scopeProjectRef(firstProject.environmentId, firstProject.id), {
-          fresh: true,
-        });
-      } else {
-        openCommandPalette({ open: "add-project" });
-      }
-    }
-  }, [newThread, primaryEnvironmentId, scratchEnvironmentId, startScratchThread]);
-
-  const autoOpenedEmptyChatRef = useRef(false);
-  useEffect(() => {
-    if (!active || panes === null) return;
-    if (panes.length > 0) {
-      autoOpenedEmptyChatRef.current = false;
-      return;
-    }
-    if (autoOpenedEmptyChatRef.current) return;
-    const envId = scratchEnvironmentId(primaryEnvironmentId);
-    if (envId) {
-      autoOpenedEmptyChatRef.current = true;
-      void startScratchThread(envId, { fresh: true });
-      return;
-    }
-    const firstProject = readProjects()[0];
-    if (firstProject) {
-      autoOpenedEmptyChatRef.current = true;
-      void newThread(scopeProjectRef(firstProject.environmentId, firstProject.id), {
-        fresh: true,
-      });
-    }
-  }, [active, newThread, panes, primaryEnvironmentId, scratchEnvironmentId, startScratchThread]);
-
-  const resolvePaneOwner = useCallback(
-    (
-      paneId: string | null | undefined,
-    ): { owner: ThreadPaneData; after: string | null } | undefined => {
-      if (!paneId) return undefined;
-      const tool = getPanes().find((pane) => pane.paneId === paneId);
-      if (tool) return { owner: tool, after: tool.paneId };
-      const pane = workspaceRef.current?.getScene().paneById.get(paneId);
-      if (pane?.surfaceKind === "thread")
-        return { owner: pane.data as ThreadPaneData, after: null };
-      if (pane?.surfaceKind !== "draft") return undefined;
-      const draft = pane.data as WorkspaceDraft;
-      const latest = latestThread(draft.environmentId, draft.projectId);
-      return latest
-        ? { owner: { environmentId: latest.environmentId, threadId: latest.id }, after: null }
-        : undefined;
-    },
-    [getPanes],
-  );
-  const addPaneBeside = useCallback(
-    (paneId: string | null) => {
-      const resolved = resolvePaneOwner(paneId);
-      if (!resolved) {
-        const project = resolveDraftProject(paneId);
-        if (!project) {
-          startNewEmptyWorkspacePane();
-          return;
-        }
-        const op =
-          paneId && !usesSidebarGroups(layoutMode)
-            ? ({
-                kind: "dock",
-                anchorPaneId: paneId,
-                side: "new-column",
-                shouldFocus: true,
-              } as const)
-            : ({ kind: "focus" } as const);
-        void createDraftPane({
-          project,
-          op,
-          onUnconsumed: (added) => {
-            if (op.kind === "dock") {
-              pendingDockRef.current.set(added, { anchorPaneId: paneId!, side: "new-column" });
-            }
-            pendingFocusPaneIdRef.current = added;
-          },
-        });
-        return;
-      }
-      const added = addEmpty(
-        { environmentId: resolved.owner.environmentId, threadId: resolved.owner.threadId },
-        resolved.after,
-      );
-      pendingFocusPaneIdRef.current = added;
-      if (paneId && !usesSidebarGroups(layoutMode))
-        pendingDockRef.current.set(added, { anchorPaneId: paneId, side: "new-column" });
-    },
-    [
-      addEmpty,
-      layoutMode,
-      newThread,
-      resolveDraftProject,
-      resolvePaneOwner,
-      startNewEmptyWorkspacePane,
-    ],
-  );
   const emptySpotCellsRef = useRef<readonly EmptySpot[]>([]);
-  const selectPaneProject = useCallback(
-    (tool: ToolPane, project: { environmentId: EnvironmentId; id: ProjectId }) => {
-      const latest = latestThread(project.environmentId, project.id);
-      if (latest) {
-        toolController.attachEmpty(tool.paneId, {
-          environmentId: latest.environmentId,
-          threadId: latest.id,
-        });
-        return;
-      }
-      const owner =
-        project.environmentId === tool.environmentId
-          ? tool.threadId
-          : latestThread(project.environmentId)?.id;
-      if (owner)
-        toolController.attachEmpty(tool.paneId, {
-          environmentId: project.environmentId,
-          threadId: owner,
-          projectId: project.id,
-        });
-    },
-    [toolController],
-  );
-  const startChatInPane = useCallback(
-    async (tool: ToolPane) => {
-      const shell = readThreadShell(scopeThreadRef(tool.environmentId, tool.threadId));
-      if (!shell) return;
-      const layout = workspaceRef.current?.getLayout();
-      const column = layout?.columns.find((candidate) =>
-        candidate.cells.some((cell) => cell.paneId === tool.paneId),
-      );
-      const shouldFocus =
-        preferences.focusOnClick ||
-        workspaceRef.current?.getSnapshot().focusedPaneId === tool.paneId;
-      const project = scopeProjectRef(tool.environmentId, tool.projectId ?? shell.projectId);
-      const rowSibling =
-        column === undefined
-          ? undefined
-          : layout?.columns
-              .filter((candidate) =>
-                layoutMode === "group-columns"
-                  ? (candidate.slotIndex ?? candidate.index) === (column.slotIndex ?? column.index)
-                  : candidate.planeIndex === column.planeIndex,
-              )
-              .flatMap((candidate) => candidate.cells)
-              .map((cell) =>
-                cell.paneId && cell.paneId !== tool.paneId
-                  ? panesRef.current?.find((p) => p.paneId === cell.paneId)
-                  : undefined,
-              )
-              .find((candidate) => candidate?.laneGroup !== undefined);
-      const group =
-        rowSibling?.laneGroup ?? panesRef.current?.find((p) => p.paneId === tool.paneId)?.laneGroup;
-      const replaceOp = { kind: "replace", toolPaneId: tool.paneId, shouldFocus } as const;
-      const result = await createDraftPane({
-        project,
-        op: replaceOp,
-        ...(isGroupGrid(layoutMode) && group ? { group } : {}),
-        suppressRouteFocus: !shouldFocus,
-      });
-      if (!result || result.alreadyConsumed) return;
-      const draftId = result.paneId;
-      if (shouldFocus) pendingFocusPaneIdRef.current = draftId;
-      const split = layout && splitPlacementOf(layout, tool.paneId);
-      if (split) pendingSplitRef.current.set(draftId, split);
-      else if (column)
-        pendingPlacementRef.current.set(draftId, {
-          plane: column.planeIndex,
-          slot: column.slotIndex ?? column.index,
-          heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-          inserted: false,
-        });
-      const liveWorkspace = workspaceRef.current;
-      const liveLayout = liveWorkspace?.getLayout();
-      if (
-        liveWorkspace &&
-        liveLayout &&
-        liveLayout.columns.some((c) => c.cells.some((cell) => cell.paneId === tool.paneId)) &&
-        liveLayout.columns.some((c) => c.cells.some((cell) => cell.paneId === draftId))
-      ) {
-        liveWorkspace.restoreLayout(
-          fitSplits(replacePane(liveLayout, tool.paneId, draftId, rowGap())),
-          { keepPresentation: true },
-        );
-        if (shouldFocus) liveWorkspace.focusPane(draftId);
-      }
-      remove(tool.paneId);
-    },
-    [fitSplits, layoutMode, newThread, preferences.focusOnClick, remove, rowGap],
-  );
-  const addPaneAt = useCallback(
-    (spot: EmptySpot) => {
-      const resolved =
-        resolvePaneOwner(spot.ownerPaneId) ??
-        resolvePaneOwner(focusedPaneIdRef.current) ??
-        resolvePaneOwner(panesRef.current?.find((pane) => pane.surfaceKind === "thread")?.paneId);
-      if (!resolved) {
-        const project = resolveDraftProject(spot.ownerPaneId);
-        if (!project) {
-          startNewEmptyWorkspacePane();
-          return;
-        }
-        const placeOp = {
-          kind: "place",
-          placement: spot.placement,
-          shouldFocus: preferences.focusOnClick,
-        } as const;
-        void createDraftPane({
-          project,
-          op: placeOp,
-          suppressRouteFocus: !preferences.focusOnClick,
-          onUnconsumed: (paneId) => {
-            pendingPlacementRef.current.set(paneId, spot.placement);
-            const liveWorkspace = workspaceRef.current;
-            const liveLayout = liveWorkspace?.getLayout();
-            if (
-              liveWorkspace &&
-              liveLayout &&
-              liveLayout.columns.some((c) => c.cells.some((cell) => cell.paneId === paneId))
-            ) {
-              liveWorkspace.restoreLayout(
-                placePane(liveLayout, paneId, spot.placement, {
-                  focusPaneId: liveWorkspace.getSnapshot().focusedPaneId,
-                  inserted: spot.placement.inserted ?? false,
-                }),
-                { keepPresentation: true },
-              );
-              if (preferences.focusOnClick) liveWorkspace.focusPane(paneId);
-              else requestedRoutesRef.current.add(paneId);
-            } else if (preferences.focusOnClick) {
-              pendingFocusPaneIdRef.current = paneId;
-            } else {
-              requestedRoutesRef.current.add(paneId);
-            }
-          },
-        });
-        return;
-      }
-      const paneId = addEmpty(
-        { environmentId: resolved.owner.environmentId, threadId: resolved.owner.threadId },
-        resolved.after,
-      );
-      pendingPlacementRef.current.set(paneId, spot.placement);
-      if (
-        preferences.focusOnClick &&
-        workspaceRef.current?.getSnapshot().presentationMode === "overview"
-      )
-        pendingFocusPaneIdRef.current = paneId;
-    },
-    [
-      addEmpty,
-      newThread,
-      preferences.focusOnClick,
-      resolveDraftProject,
-      resolvePaneOwner,
-      startNewEmptyWorkspacePane,
-    ],
-  );
-
-  const addPaneBelow = useCallback(
-    (paneId: string | null) => {
-      const resolved = resolvePaneOwner(paneId);
-      if (!resolved || !paneId) {
-        if (!paneId) return;
-        const project = resolveDraftProject(paneId);
-        if (!project) return;
-        const splitOp = {
-          kind: "split",
-          anchorPaneId: paneId,
-          position: "below",
-          shouldFocus: true,
-        } as const;
-        void createDraftPane({
-          project,
-          op: splitOp,
-          onUnconsumed: (added) => {
-            pendingSplitRef.current.set(added, { anchorPaneId: paneId, position: "below" });
-            pendingFocusPaneIdRef.current = added;
-          },
-        });
-        return;
-      }
-      const added = addEmpty(
-        { environmentId: resolved.owner.environmentId, threadId: resolved.owner.threadId },
-        resolved.after,
-      );
-      pendingSplitRef.current.set(added, { anchorPaneId: paneId, position: "below" });
-      pendingFocusPaneIdRef.current = added;
-    },
-    [addEmpty, newThread, resolveDraftProject, resolvePaneOwner],
-  );
-  const pullFocusedPane = useCallback(
-    (side: "left" | "right") => {
-      const workspace = workspaceRef.current;
-      const paneId = workspace?.getSnapshot().focusedPaneId;
-      if (!workspace || !paneId) return;
-      const layout = workspace.getLayout();
-      if (layoutMode === "group-columns") {
-        toastManager.add({
-          type: "info",
-          title: "Use Split down to keep chats in their sidebar column.",
-        });
-        return;
-      }
-      const next = pullPane(
-        layout,
-        paneId,
-        side,
-        rowGap(),
-        stripGroups(layoutMode, panesRef.current ?? []),
-      );
-      if (next !== layout) workspace.restoreLayout(fitSplits(next), { keepPresentation: true });
-    },
-    [fitSplits, layoutMode, rowGap],
-  );
-  const cycleFocusedColumnWidth = useCallback(() => {
-    const workspace = workspaceRef.current;
-    const paneId = workspace?.getSnapshot().focusedPaneId;
-    if (!workspace || !paneId || !paneViewport) return;
-    const layout = workspace.getLayout();
-    const available = paneViewport.width;
-    const next = cycleColumnWidth(layout, paneId, {
-      available,
-      minimum: MIN_COLUMN_WIDTH,
-      maximum: fullScreen ? available : Math.min(available, columnWidthCap ?? available),
-    });
-    if (next !== layout) workspace.restoreLayout(next, { keepPresentation: true });
-  }, [columnWidthCap, fullScreen, paneViewport]);
+  const {
+    startNewEmptyWorkspacePane,
+    addPaneBeside,
+    selectPaneProject,
+    startChatInPane,
+    addPaneAt,
+    addPaneBelow,
+    pullFocusedPane,
+    cycleFocusedColumnWidth,
+  } = useWorkspacePaneCreation({
+    active,
+    layoutMode,
+    focusOnClick: preferences.focusOnClick,
+    fullScreen,
+    columnWidthCap,
+    paneViewport,
+    panes,
+    panesRef,
+    workspaceRef,
+    focusedPaneIdRef,
+    requestedRoutesRef,
+    reconciliationQueue,
+    toolController,
+    newThread,
+    createDraftPane,
+    fitSplits,
+    rowGap,
+  });
   const { closingToolPanes, isPaneClosing, settleChatPane, onPaneClose, onCloseSelectedOverview } =
     useWorkspaceClose({
       rippleDelete: preferences.rippleDelete,
@@ -1320,7 +993,7 @@ function SpatialWorkspaceView({
       panesRef,
       routePaneIdRef,
       requestedRoutesRef,
-      pendingRippleColumnsRef,
+      reconciliationQueue,
       toolController,
       removeToolPane: remove,
       settleThread,
@@ -1406,7 +1079,7 @@ function SpatialWorkspaceView({
   const focusSurfacePane = useCallback(
     (paneId: string) => {
       if (workspaceRef.current?.focusPane(paneId, { exitOverview: true })) return;
-      pendingFocusPaneIdRef.current = paneId;
+      reconciliationQueue.enqueueFocus(paneId);
       applyChatTabs((groups) => selectChatTab(groups, paneId));
       setDismissedPaneIds((current) => withoutPane(current, paneId));
       if (isSettledThreadPane(paneId)) {
@@ -1418,12 +1091,8 @@ function SpatialWorkspaceView({
     [applyChatTabs],
   );
   const knownChatKey = useMemo(
-    () =>
-      [
-        shownThreadKey,
-        ...(JSON.parse(draftKey) as WorkspaceDraft[]).map((draft) => draftPaneId(draft)),
-      ].join("\n"),
-    [draftKey, shownThreadKey],
+    () => [shownThreadKey, ...parsedDrafts.map((draft) => draftPaneId(draft))].join("\n"),
+    [parsedDrafts, shownThreadKey],
   );
   useEffect(() => {
     if (!panes) return;
@@ -1431,361 +1100,40 @@ function SpatialWorkspaceView({
     applyChatTabs((groups) => pruneChatTabs(groups, known));
     dropChatSwapsTo((paneId) => !known.has(paneId));
   }, [applyChatTabs, dropChatSwapsTo, knownChatKey, panes]);
-  const chatPane = useCallback(
-    (paneId: string) =>
-      panesRef.current?.find(
-        (pane) =>
-          pane.paneId === paneId && (pane.surfaceKind === "thread" || pane.surfaceKind === "draft"),
-      ) ?? null,
-    [],
-  );
-  const closeChatTab = useCallback(
-    (paneId: string) => {
-      rememberClosedChat(paneId);
-      settleChatPane(paneId);
-      applyChatTabs((groups) => detachChat(groups, paneId));
-      dropChatSwapsTo((id) => id === paneId);
-      setOpenedSettledPaneIds((current) => withoutPane(current, paneId));
-      setDismissedPaneIds((current) => new Set([...current, paneId]));
-    },
-    [applyChatTabs, dropChatSwapsTo, rememberClosedChat, settleChatPane],
-  );
-  const newChatTab = useCallback(
-    async (paneId: string) => {
-      const pane = chatPane(paneId);
-      if (!pane) return;
-      const data = pane.data as ThreadPaneData;
-      const owner =
-        pane.surfaceKind === "draft"
-          ? (pane.data as WorkspaceDraft)
-          : readThreadShell(scopeThreadRef(data.environmentId, data.threadId));
-      if (!owner) return;
-      const host = chatTabGroupOf(chatTabs.groupsRef.current, paneId)?.activeId ?? paneId;
-      let createdPaneId: string | null = null;
-      let draft: Awaited<ReturnType<typeof newThread>>;
-      try {
-        draft = await newThread(scopeProjectRef(data.environmentId, owner.projectId), {
-          fresh: true,
-          ...(owner.group ? { group: owner.group } : {}),
-          onDraftCreated: (created) => {
-            createdPaneId = draftPaneId({ environmentId: data.environmentId, ...created });
-            pendingNewTabHostRef.current.set(createdPaneId, host);
-          },
-        });
-      } catch (error) {
-        if (createdPaneId) pendingNewTabHostRef.current.delete(createdPaneId);
-        toastManager.add({
-          type: "error",
-          title: "Could not create a new chat tab",
-          description: error instanceof Error ? error.message : String(error),
-        });
-        return;
-      }
-      if (!draft) {
-        if (createdPaneId) pendingNewTabHostRef.current.delete(createdPaneId);
-        return;
-      }
-      const draftId = draftPaneId({ environmentId: data.environmentId, ...draft });
-      if (!pendingNewTabHostRef.current.delete(draftId)) return;
-      pendingFocusPaneIdRef.current = draftId;
-      applyChatTabs((groups) => joinChat(groups, host, draftId));
-    },
-    [applyChatTabs, chatPane, chatTabs.groupsRef, newThread],
-  );
-  const tabIntoNeighbour = useCallback(
-    (side: "left" | "right") => {
-      const workspace = workspaceRef.current;
-      const paneId = workspace?.getSnapshot().focusedPaneId;
-      if (!workspace || !paneId || !chatPane(paneId)) return false;
-      const layout = workspace.getLayout();
-      const column = layout.columns.find((candidate) =>
-        candidate.cells.some((cell) => cell.paneId === paneId),
-      );
-      if (!column) return false;
-      const split = column.cells.findIndex((cell) => cell.paneId === paneId);
-      const step = side === "left" ? -1 : 1;
-      const neighbour = layout.columns.find(
-        (candidate) =>
-          candidate.planeIndex === column.planeIndex &&
-          (candidate.slotIndex ?? candidate.index) === (column.slotIndex ?? column.index) + step,
-      );
-      const target = neighbour?.cells[Math.min(split, neighbour.cells.length - 1)]?.paneId ?? null;
-      if (!target || !chatPane(target)) return false;
-      applyChatTabs((groups) => joinChat(groups, target, paneId));
-      return true;
-    },
-    [applyChatTabs, chatPane],
-  );
-  const toggleThreadToolPanes = useCallback(
-    (ref: ScopedThreadRef, kind: "terminal" | "side") => {
-      const chat = panesRef.current?.find(
-        (pane) =>
-          (pane.surfaceKind === "thread" || pane.surfaceKind === "draft") &&
-          (pane.data as ThreadPaneData).environmentId === ref.environmentId &&
-          (pane.data as ThreadPaneData).threadId === ref.threadId,
-      );
-      if (chat?.surfaceKind === "draft") return true;
-      const fits = (pane: ToolPane) =>
-        pane.environmentId === ref.environmentId &&
-        pane.threadId === ref.threadId &&
-        (toolPaneSurface(pane)?.kind === "terminal") === (kind === "terminal");
-      const shown = getPanes().filter((pane) => fits(pane) && !isPaneClosing(pane.paneId));
-      if (shown.length > 0) {
-        recordUserAction(ref);
-        hidePanes(shown.map((pane) => pane.paneId));
-        return true;
-      }
-      const side = kind === "terminal" && preferences.terminalBelow ? "below" : "new-column";
-      const hidden = getHiddenPanes().filter(fits);
-      const opened =
-        hidden.length > 0
-          ? hidden.map((pane) => pane.paneId)
-          : kind === "side"
-            ? [addEmpty(ref, null)]
-            : [];
-      if (opened.length === 0) return false;
-      recordUserAction(ref);
-      if (chat)
-        opened.forEach((paneId, index) =>
-          pendingDockRef.current.set(paneId, {
-            anchorPaneId: opened[index - 1] ?? chat.paneId,
-            side,
-          }),
-        );
-      pendingFocusPaneIdRef.current = opened[0]!;
-      if (hidden.length > 0) restorePanes(opened);
-      return true;
-    },
-    [
-      addEmpty,
-      getHiddenPanes,
-      getPanes,
-      hidePanes,
-      isPaneClosing,
-      recordUserAction,
-      restorePanes,
-      preferences.terminalBelow,
-    ],
-  );
-  const surfaceToggles = useMemo(
-    () => ({
-      toggleSidePane: (ref: ScopedThreadRef) => void toggleThreadToolPanes(ref, "side"),
-      toggleTerminal: (ref: ScopedThreadRef) => toggleThreadToolPanes(ref, "terminal"),
-      terminalShown: {
-        subscribe: subscribeToolPanes,
-        get: (ref: ScopedThreadRef) =>
-          getPanes().some(
-            (pane) =>
-              pane.environmentId === ref.environmentId &&
-              pane.threadId === ref.threadId &&
-              toolPaneSurface(pane)?.kind === "terminal",
-          ),
-      },
-    }),
-    [getPanes, subscribeToolPanes, toggleThreadToolPanes],
-  );
-  const dockTab = useCallback(
-    (source: Pick<TabDragSource, "kind" | "tabId" | "paneId">, anchor: string, side: DockSide) => {
-      if (source.kind === "chat") {
-        const change = applyChatTabs((groups) => detachChat(groups, source.tabId));
-        const anchorPaneId =
-          anchor === source.paneId
-            ? (change.swaps.find((swap) => swap.from === source.tabId)?.to ?? anchor)
-            : anchor;
-        const remainingHost =
-          anchor === source.paneId
-            ? (chatTabGroupOf(change.groups, anchorPaneId)?.hostId ?? anchorPaneId)
-            : undefined;
-        const move = onDock(source.tabId, anchor, remainingHost);
-        const dock = {
-          anchorPaneId,
-          side,
-          ...(move
-            ? { destination: move.destination, expiresAt: Date.now() + GROUP_DOCK_TIMEOUT_MS }
-            : {}),
-        };
-        pendingDockRef.current.set(source.tabId, dock);
-        void move?.result.then((success) => {
-          if (!success && pendingDockRef.current.get(source.tabId) === dock)
-            pendingDockRef.current.delete(source.tabId);
-        });
-        pendingFocusPaneIdRef.current = source.tabId;
-        return;
-      }
-      const added = transferTab(source.paneId, source.tabId, null);
-      if (!added) return;
-      pendingDockRef.current.set(added, { anchorPaneId: anchor, side });
-      pendingFocusPaneIdRef.current = added;
-    },
-    [applyChatTabs, onDock, transferTab],
-  );
-  const openTabMenu = useCallback(
-    async (source: TabMenuSource, event: React.MouseEvent<HTMLElement>) => {
-      const api = readLocalApi();
-      if (!api) return;
-      const paneEl = (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>(
-        "[data-onirigiri-pane-id]",
-      );
-      const room = paneEl ? splitAvailability(paneEl.getBoundingClientRect()) : undefined;
-      const action = await api.contextMenu.show(
-        tabMenuItems(source, layoutMode === "group-columns", room),
-        { x: event.clientX, y: event.clientY },
-        contextMenuSourceOf(event),
-      );
-      const close = (tabId: string) => {
-        if (source.kind === "chat") closeChatTab(tabId);
-        else closeToolTab(source.paneId, tabId);
-      };
-      switch (action) {
-        case "split-down":
-          dockTab(source, source.paneId, "below");
-          return;
-        case "split-left":
-          dockTab(source, source.paneId, "left");
-          return;
-        case "split-right":
-          dockTab(source, source.paneId, "right");
-          return;
-        case "new-column":
-          dockTab(source, source.paneId, "new-column");
-          return;
-        case "copy":
-          if (source.copyText) {
-            void writeTextToClipboard(source.copyText).catch(() => {
-              toastManager.add({
-                type: "error",
-                title:
-                  source.kind === "chat"
-                    ? mSource(msg`Failed to copy link to the clipboard.`)
-                    : mSource(msg`Failed to copy path`),
-              });
-            });
-          }
-          return;
-        case "close":
-          close(source.tabId);
-          return;
-        case "close-selected":
-          for (const tabId of source.selectedIds) close(tabId);
-          return;
-        case "close-others":
-          if (source.kind === "chat") focusSurfacePane(source.tabId);
-          else selectToolTab(source.paneId, source.tabId);
-          for (const tabId of source.tabIds) if (tabId !== source.tabId) close(tabId);
-          return;
-      }
-    },
-    [closeChatTab, closeToolTab, dockTab, focusSurfacePane, layoutMode, selectToolTab],
-  );
-  const tabDragHandlers = useMemo<TabDragHandlers>(
-    () => ({
-      accepts: (source, paneId) => {
-        const pane = panesRef.current?.find((candidate) => candidate.paneId === paneId);
-        if (!pane) return null;
-        if (source.kind === "chat")
-          return pane.surfaceKind === "thread" || pane.surfaceKind === "draft" ? "tabs" : "split";
-        if (paneId === source.paneId) return "tabs";
-        const tools = getPanes();
-        const from = tools.find((candidate) => candidate.paneId === source.paneId);
-        const to = tools.find((candidate) => candidate.paneId === paneId);
-        return from && to && canTakeTab(from, to) ? "tabs" : "split";
-      },
-      drop: (source, target) => {
-        if (source.kind === "chat") {
-          if (target.kind === "into") {
-            const group = chatTabGroupOf(chatTabs.groupsRef.current, target.paneId);
-            if (group?.tabs.some((tab) => tab.id === source.tabId))
-              applyChatTabs((groups) => ({
-                groups: moveChatTab(groups, source.tabId, target.index),
-                swaps: [],
-              }));
-            else {
-              pendingFocusPaneIdRef.current = source.tabId;
-              applyChatTabs((groups) =>
-                joinChat(groups, target.paneId, source.tabId, target.index),
-              );
-            }
-            return;
-          }
-          dockTab(source, target.paneId, target.side);
-          return;
-        }
-        if (target.kind === "into") {
-          if (target.paneId === source.paneId)
-            moveToolTab(source.paneId, source.tabId, target.index);
-          else
-            transferTab(source.paneId, source.tabId, {
-              paneId: target.paneId,
-              index: target.index,
-            });
-          return;
-        }
-        dockTab(source, target.paneId, target.side);
-      },
-    }),
-    [applyChatTabs, chatTabs.groupsRef, dockTab, getPanes, moveToolTab, transferTab],
-  );
-  const startTabDrag = useCallback(
-    (source: TabDragSource, event: React.PointerEvent<HTMLElement>) =>
-      beginTabDrag(event.nativeEvent, source, tabDragHandlers),
-    [tabDragHandlers],
-  );
+
+  const {
+    chatPane,
+    closeChatTab,
+    newChatTab,
+    tabIntoNeighbour,
+    surfaceToggles,
+    openTabMenu,
+    startTabDrag,
+    runPaneTabCommand,
+  } = useWorkspaceTabActions({
+    layoutMode,
+    terminalBelow: preferences.terminalBelow,
+    workspaceRef,
+    panesRef,
+    reconciliationQueue,
+    toolController,
+    chatTabGroupsRef: chatTabs.groupsRef,
+    applyChatTabs,
+    dropChatSwapsTo,
+    setDismissedPaneIds,
+    setOpenedSettledPaneIds,
+    settleChatPane,
+    isPaneClosing,
+    focusSurfacePane,
+    newThread,
+    onDock,
+  });
 
   useEffect(() => {
     if (!active || !initialPanes || (!alwaysLive && !lifecycle) || !workspaceRef.current) return;
     bindWorkspace({ focusPane: focusSurfacePane, isPaneClosing });
     return () => bindWorkspace(null);
   }, [active, alwaysLive, bindWorkspace, focusSurfacePane, initialPanes, isPaneClosing, lifecycle]);
-
-  const runPaneTabCommand = useCallback(
-    (paneId: string, command: WorkspaceCommand) => {
-      const tool = toolController.getPanes().find((candidate) => candidate.paneId === paneId);
-      const chatGroup = tool ? null : chatTabGroupOf(chatTabs.groupsRef.current, paneId);
-      if (chatGroup && (command === "nextTab" || command === "previousTab")) {
-        applyChatTabs((groups) => stepChatTab(groups, paneId, command === "nextTab" ? 1 : -1));
-        return true;
-      }
-      if (chatGroup && command === "closeTab") {
-        closeChatTab(paneId);
-        return true;
-      }
-      switch (command) {
-        case "nextTab":
-        case "previousTab":
-          return tool ? toolController.stepTab(paneId, command === "nextTab" ? 1 : -1) : false;
-        case "closeTab": {
-          const surface = tool && toolPaneSurface(tool);
-          if (tool?.tabs && tool.tabs.length > 1 && surface)
-            return toolController.closeTab(paneId, surface.id);
-          void workspaceRef.current?.closePane(paneId);
-          return true;
-        }
-        case "reopenTab": {
-          const closed = toolController.takeClosedTab();
-          if (!closed) return false;
-          if (closed.kind === "chat") {
-            focusSurfacePane(closed.paneId);
-            return true;
-          }
-          const host = toolController
-            .getPanes()
-            .find(
-              (candidate) =>
-                candidate.environmentId === closed.environmentId &&
-                candidate.threadId === closed.threadId &&
-                candidate.paneId === paneId,
-            );
-          focusSurfacePane(
-            toolController.openSurface(closed, closed.surface, host?.paneId ?? null),
-          );
-          return true;
-        }
-        default:
-          return false;
-      }
-    },
-    [applyChatTabs, chatTabs.groupsRef, closeChatTab, focusSurfacePane, toolController],
-  );
 
   useWorkspaceShortcuts({
     active,
@@ -1808,266 +1156,43 @@ function SpatialWorkspaceView({
     runPaneTabCommand,
   });
 
-  const renderPane = useCallback(
-    (pane: WorkspacePane, state: OnirigiriPaneRenderState) => {
-      const chatGroup = chatTabGroupOf(chatTabs.groups, pane.paneId);
-      const withChatTabs = (content: React.ReactNode) => (
-        <div className="flex h-full min-h-0 flex-col">
-          {chatGroup ? (
-            <ChatTabBar
-              key="tabs"
-              group={chatGroup}
-              paneId={pane.paneId}
-              onSelect={focusSurfacePane}
-              onClose={closeChatTab}
-              onDragStart={startTabDrag}
-              onMenu={openTabMenu}
-              focused={state.focused}
-            />
-          ) : null}
-          <div key="content" className="min-h-0 flex-1">
-            {content}
-          </div>
-        </div>
-      );
-      if (pane.surfaceKind === "empty-frame") {
-        return (
-          <div className="flex h-full items-center justify-center p-6">
-            <button
-              type="button"
-              className="rounded-md border border-border bg-secondary/50 px-3 py-1.5 text-sm text-foreground hover:bg-secondary"
-              onClick={startNewEmptyWorkspacePane}
-            >
-              New chat
-            </button>
-          </div>
-        );
-      }
-      if (pane.surfaceKind === "draft") {
-        return (
-          <SpatialSurfaceHost
-            controller={toolController}
-            paneId={pane.paneId}
-            focusPane={focusSurfacePane}
-            isPaneClosing={isPaneClosing}
-            toggles={surfaceToggles}
-          >
-            {sentHeldDraftPaneIds.has(pane.paneId) ? (
-              <ReleaseWhenHidden
-                visible={state.visible && active}
-                onHidden={() => releaseHeldDraft(pane.paneId)}
-              />
-            ) : null}
-            {withChatTabs(
-              <DraftPane
-                draftId={(pane.data as WorkspaceDraft).draftId}
-                paneId={pane.paneId}
-                focused={state.focused}
-                maximized={state.maximized || fullScreenRequested}
-                onNavigateAway={navigateAway}
-                onAddPane={addPaneBeside}
-                onClosePane={closeChatPane}
-                onToggleMaximized={togglePaneMaximized}
-              />,
-            )}
-          </SpatialSurfaceHost>
-        );
-      }
-      const tool =
-        pane.surfaceKind === "thread"
-          ? null
-          : (toolPanes.find((candidate) => candidate.paneId === pane.paneId) ??
-            (pane.data as ToolPane));
-      return (
-        <SpatialSurfaceHost
-          controller={toolController}
-          paneId={pane.paneId}
-          focusPane={focusSurfacePane}
-          isPaneClosing={isPaneClosing}
-          toggles={surfaceToggles}
-        >
-          {tool ? (
-            <div className="h-full min-h-0" inert={closingToolPanes.has(pane.paneId)}>
-              <ToolPaneView
-                pane={tool}
-                title={pane.title}
-                subtitle={pane.subtitle}
-                controls={{
-                  maximized: state.maximized || fullScreenRequested,
-                  addPane: () => addPaneBeside(pane.paneId),
-                  closePane: () => closeChatPane(pane.paneId),
-                  toggleMaximized: () => togglePaneMaximized(pane.paneId),
-                }}
-                isPresent={() =>
-                  !isPaneClosing(tool.paneId) &&
-                  toolController.getPanes().some((candidate) => candidate.paneId === tool.paneId)
-                }
-                focused={state.focused && active && !closingToolPanes.has(pane.paneId)}
-                visible={state.visible && active}
-                onNavigate={navigateFromTerminal}
-                onDismissDeviceSetup={(surface) => {
-                  toolController.recordUserAction(tool);
-                  toolController.clearSurface(tool.paneId, surface.id);
-                }}
-                onFocusThread={() =>
-                  focusSurfacePane(threadPaneId(tool.environmentId, tool.threadId))
-                }
-                onStartChat={() => void startChatInPane(tool)}
-                onSelectProject={(project) => selectPaneProject(tool, project)}
-                tabs={{
-                  select: (surfaceId) => toolController.selectTab(tool.paneId, surfaceId),
-                  close: (surfaceId) => toolController.closeTab(tool.paneId, surfaceId),
-                  menu: (surfaceId, event, selectedIds, copyText) =>
-                    void openTabMenu(
-                      {
-                        kind: "tool",
-                        tabId: surfaceId,
-                        paneId: tool.paneId,
-                        tabIds: toolPaneSurfaces(tool).map((surface) => surface.id),
-                        copyText,
-                        selectedIds,
-                      },
-                      event,
-                    ),
-                  dragStart: (surfaceId, event) => {
-                    const surface = toolPaneSurfaces(tool).find((entry) => entry.id === surfaceId);
-                    startTabDrag(
-                      {
-                        kind: "tool",
-                        tabId: surfaceId,
-                        paneId: tool.paneId,
-                        title: surface ? toolSurfaceTitle(surface) : "Tab",
-                        tabCount: toolPaneSurfaces(tool).length,
-                      },
-                      event,
-                    );
-                  },
-                }}
-              />
-            </div>
-          ) : (
-            withChatTabs(
-              <ThreadPane
-                thread={pane.data as ThreadPaneData}
-                focused={state.focused}
-                visible={state.visible}
-                settledVisible={state.settledVisible}
-                paneId={pane.paneId}
-                onNavigateAway={navigateAway}
-                maximized={state.maximized}
-                fullScreen={fullScreenRequested}
-                onAddPane={addPaneBeside}
-                onClosePane={closeChatPane}
-                onToggleMaximized={togglePaneMaximized}
-                fromDraft={
-                  sentDraftPaneIds.has(pane.paneId) ||
-                  heldDraftPaneIds.has(pane.paneId) ||
-                  chatTabs.arrivals.has(pane.paneId)
-                }
-              />,
-            )
-          )}
-        </SpatialSurfaceHost>
-      );
-    },
-    [
-      active,
-      addPaneBeside,
-      chatTabs.arrivals,
-      chatTabs.groups,
-      closeChatPane,
-      closeChatTab,
-      closingToolPanes,
-      openTabMenu,
-      startTabDrag,
-      surfaceToggles,
-      focusSurfacePane,
-      fullScreenRequested,
-      heldDraftPaneIds,
-      isPaneClosing,
-      navigateAway,
-      navigateFromTerminal,
-      releaseHeldDraft,
-      selectPaneProject,
-      sentDraftPaneIds,
-      sentHeldDraftPaneIds,
-      togglePaneMaximized,
-      startChatInPane,
-      startNewEmptyWorkspacePane,
-      toolController,
-      toolPanes,
-    ],
-  );
-
-  const cardsAwaitingPicture = useRef(new Set<string>());
-  useEffect(() => {
-    if (!overview) cardsAwaitingPicture.current.clear();
-  }, [overview]);
-  const renderPanePlaceholder = useCallback(
-    (pane: WorkspacePane, presentation?: { readonly variant?: string }) => {
-      if (pane.surfaceKind !== "thread") return null;
-      const data = pane.data as ThreadPaneData;
-      const picture = displayedPictureFor(pane.paneId);
-      const inOverview =
-        presentation?.variant === "overview" ||
-        (presentation === undefined &&
-          workspaceRef.current?.getSnapshot().presentationMode === "overview");
-      if (
-        !picture &&
-        !inOverview &&
-        (sentDraftPaneIds.has(pane.paneId) ||
-          heldDraftPaneIds.has(pane.paneId) ||
-          chatTabs.arrivals.has(pane.paneId))
-      ) {
-        return null;
-      }
-      const card = (
-        <ThreadCard
-          variant={inOverview ? "title" : "summary"}
-          environmentId={data.environmentId}
-          threadId={data.threadId}
-        />
-      );
-      if (!picture) {
-        if (inOverview) cardsAwaitingPicture.current.add(pane.paneId);
-        return card;
-      }
-      const fadeIn = inOverview && cardsAwaitingPicture.current.has(pane.paneId);
-      const useOverviewThumb =
-        inOverview &&
-        preferences.overviewZoom !== "auto" &&
-        pane.paneId !== focusedPaneIdRef.current;
-      return (
-        <SavedPanePicture
-          key={picture.geometryRevision.endsWith("|compact") ? "compact" : "tiled"}
-          image={picture.image}
-          cssSize={picture.cssSize}
-          preparedUrl={
-            useOverviewThumb
-              ? overviewPreparedPictureUrl(picture.image)
-              : preparedPictureUrl(picture.image)
-          }
-          pictureUrl={useOverviewThumb ? overviewPictureUrl : pictureUrl}
-          summary={card}
-          fadeIn={fadeIn}
-          mayFade={lifecycle?.isRested}
-          onFadeIn={() => cardsAwaitingPicture.current.delete(pane.paneId)}
-        />
-      );
-    },
-    [
-      chatTabs.arrivals,
-      displayedPictureFor,
-      heldDraftPaneIds,
-      lifecycle,
-      overviewPictureUrl,
-      overviewPreparedPictureUrl,
-      sentDraftPaneIds,
-      pictureUrl,
-      preferences.overviewZoom,
-      preparedPictureUrl,
-    ],
-  );
+  const { renderPane, renderPanePlaceholder } = useWorkspacePaneRenderers({
+    active,
+    overview,
+    overviewZoom: preferences.overviewZoom,
+    fullScreenRequested,
+    workspaceRef,
+    focusedPaneIdRef,
+    lifecycle,
+    toolController,
+    toolPanes,
+    chatTabGroups: chatTabs.groups,
+    chatTabArrivals: chatTabs.arrivals,
+    closingToolPanes,
+    sentDraftPaneIds,
+    heldDraftPaneIds,
+    sentHeldDraftPaneIds,
+    surfaceToggles,
+    isPaneClosing,
+    focusSurfacePane,
+    closeChatPane,
+    closeChatTab,
+    togglePaneMaximized,
+    addPaneBeside,
+    startNewEmptyWorkspacePane,
+    startChatInPane,
+    selectPaneProject,
+    releaseHeldDraft,
+    navigateAway,
+    navigateFromTerminal,
+    startTabDrag,
+    openTabMenu,
+    displayedPictureFor,
+    pictureUrl,
+    preparedPictureUrl,
+    overviewPictureUrl,
+    overviewPreparedPictureUrl,
+  });
 
   const [stageElement, setStageElement] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
