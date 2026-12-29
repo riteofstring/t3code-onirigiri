@@ -32,6 +32,7 @@ function removeListeners() {
 
 function cleanupIfIdle() {
   if (queue.size === 0) {
+    moving = false;
     cancelScheduled();
     removeListeners();
   }

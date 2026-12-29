@@ -68,7 +68,10 @@ export function createPanePictureUrls() {
     });
   };
 
+  let disposed = false;
+
   const buildOverviewThumb = async (image: Blob) => {
+    if (disposed) return;
     if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function") {
       overviewEntries.set(image, { kind: "same" });
       return;
@@ -76,6 +79,7 @@ export function createPanePictureUrls() {
     let bitmap: ImageBitmap | null = null;
     try {
       bitmap = await createImageBitmap(image);
+      if (disposed) return;
       const longest = Math.max(bitmap.width, bitmap.height);
       if (longest <= OVERVIEW_THRESHOLD_EDGE) {
         overviewEntries.set(image, { kind: "same" });
@@ -98,6 +102,7 @@ export function createPanePictureUrls() {
       const blob =
         (await canvas.convertToBlob({ type: "image/webp", quality: 0.9 }).catch(() => null)) ??
         (await canvas.convertToBlob({ type: "image/png" }));
+      if (disposed) return;
       const url = URL.createObjectURL(blob);
       const thumbEntry: PictureUrl = { url, state: "decoding" };
       const record: OverviewEntry = { kind: "thumb", entry: thumbEntry };
@@ -106,12 +111,12 @@ export function createPanePictureUrls() {
       thumbEntry.decoder = decoder;
       decoder.src = url;
       await decoder.decode();
-      if (overviewEntries.get(image) === record) thumbEntry.state = "ready";
+      if (!disposed && overviewEntries.get(image) === record) thumbEntry.state = "ready";
       else revoke(thumbEntry);
     } catch {
       const current = overviewEntries.get(image);
       if (current?.kind === "thumb") revoke(current.entry);
-      overviewEntries.set(image, { kind: "same" });
+      if (!disposed) overviewEntries.set(image, { kind: "same" });
     } finally {
       bitmap?.close();
     }
@@ -119,6 +124,7 @@ export function createPanePictureUrls() {
 
   const scheduleOverview = () => {
     if (
+      disposed ||
       overviewIdle !== null ||
       buildingThumbs >= MAX_CONCURRENT_THUMBS ||
       overviewQueue.size === 0
@@ -223,6 +229,7 @@ export function createPanePictureUrls() {
       schedule();
     },
     dispose() {
+      disposed = true;
       if (idle !== null) cancelIdleCallback(idle);
       if (overviewIdle !== null) cancelIdleCallback(overviewIdle);
       idle = null;
