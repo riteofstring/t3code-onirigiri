@@ -1,5 +1,11 @@
 import {
   assertOnirigiriLayout,
+  insertPaneIntoSplitTree as insertIntoSplitTree,
+  pruneSplitTree,
+  replacePaneInSplitTree as replaceInSplitTree,
+  splitTreeForColumn,
+  splitTreeLeafWeights,
+  splitTreeMetadata,
   type OnirigiriLayout,
   type WorkspaceColumn,
   type WorkspaceSplitNode,
@@ -74,110 +80,10 @@ function uniqueColumnId(ids: Set<string>, paneId: string): string {
   return id;
 }
 
-type SplitNode = NonNullable<WorkspaceColumn["splitTree"]>;
-
 function isTreeColumn(column: Pick<WorkspaceColumn, "splitAxis" | "splitTree" | "cells">): boolean {
   return (
     Boolean(column.splitTree) || (column.splitAxis === "horizontal" && column.cells.length > 1)
   );
-}
-
-function splitTreeForColumn(column: WorkspaceColumn): SplitNode | null {
-  if (column.splitTree) return column.splitTree;
-  const leaves: SplitNode[] = [];
-  for (const cell of column.cells) {
-    if (cell.paneId !== null)
-      leaves.push({ kind: "pane", paneId: cell.paneId, weight: cell.weight });
-  }
-  if (leaves.length === 0) return null;
-  if (leaves.length === 1) return leaves[0]!;
-  return {
-    kind: "split",
-    axis: column.splitAxis === "horizontal" ? "horizontal" : "vertical",
-    weight: 1,
-    children: leaves,
-  };
-}
-
-function insertIntoSplitTree(
-  node: SplitNode,
-  anchorPaneId: string,
-  paneId: string,
-  position: "above" | "below" | "left" | "right",
-): SplitNode {
-  const axis = position === "left" || position === "right" ? "horizontal" : "vertical";
-  const after = position === "below" || position === "right";
-  if (node.kind === "pane") {
-    if (node.paneId !== anchorPaneId) return node;
-    const inserted: SplitNode = { kind: "pane", paneId, weight: 1 };
-    const anchorLeaf: SplitNode = { ...node, weight: 1 };
-    return {
-      kind: "split",
-      axis,
-      weight: node.weight,
-      children: after ? [anchorLeaf, inserted] : [inserted, anchorLeaf],
-    };
-  }
-  if (node.axis === axis) {
-    const directIndex = node.children.findIndex(
-      (child) => child.kind === "pane" && child.paneId === anchorPaneId,
-    );
-    if (directIndex !== -1) {
-      const target = node.children[directIndex]!;
-      const children = [...node.children];
-      children.splice(after ? directIndex + 1 : directIndex, 0, {
-        kind: "pane",
-        paneId,
-        weight: target.weight,
-      });
-      return { ...node, children };
-    }
-  }
-  let changed = false;
-  const children = node.children.map((child) => {
-    const next = insertIntoSplitTree(child, anchorPaneId, paneId, position);
-    if (next !== child) changed = true;
-    return next;
-  });
-  return changed ? { ...node, children } : node;
-}
-
-function pruneSplitTree(node: SplitNode, livePaneIds: ReadonlySet<string>): SplitNode | null {
-  if (node.kind === "pane") return livePaneIds.has(node.paneId) ? node : null;
-  const children: SplitNode[] = [];
-  for (const child of node.children) {
-    const pruned = pruneSplitTree(child, livePaneIds);
-    if (pruned) children.push(pruned);
-  }
-  if (children.length === 0) return null;
-  if (children.length === 1) return { ...children[0]!, weight: node.weight };
-  return { ...node, children };
-}
-
-function replaceInSplitTree(node: SplitNode, fromPaneId: string, toPaneId: string): SplitNode {
-  if (node.kind === "pane") {
-    return node.paneId === fromPaneId ? { ...node, paneId: toPaneId } : node;
-  }
-  let changed = false;
-  const children = node.children.map((child) => {
-    const next = replaceInSplitTree(child, fromPaneId, toPaneId);
-    if (next !== child) changed = true;
-    return next;
-  });
-  return changed ? { ...node, children } : node;
-}
-
-function splitTreeMetadata(
-  tree: SplitNode | null,
-): Pick<WorkspaceColumn, "splitAxis" | "splitTree"> {
-  if (!tree || tree.kind === "pane") return {};
-  if (tree.axis === "vertical" && tree.children.every((child) => child.kind === "pane")) {
-    return {};
-  }
-  if (tree.axis === "horizontal" && tree.children.every((child) => child.kind === "pane")) {
-    return { splitAxis: "horizontal", splitTree: tree };
-  }
-  return { splitTree: tree };
 }
 
 function stripSplitMeta(column: WorkspaceColumn): WorkspaceColumn {
@@ -232,11 +138,18 @@ function withCells(
   const prunedTree = existingTree ? pruneSplitTree(existingTree, liveIds) : null;
   const meta = splitTreeMetadata(prunedTree);
   const nextTree = Boolean(meta.splitTree) || (meta.splitAxis === "horizontal" && cells.length > 1);
+  const preservedWeights = wasTree && !nextTree ? splitTreeLeafWeights(prunedTree) : null;
+  const weightedCells = preservedWeights
+    ? cells.map((cell) => {
+        const weight = cell.paneId !== null ? preservedWeights.get(cell.paneId) : undefined;
+        return weight !== undefined ? { ...cell, weight } : cell;
+      })
+    : cells;
   const base = { ...stripSplitMeta(column), ...meta };
-  if (cells.length === column.cells.length) return { ...base, cells: [...cells] };
+  if (weightedCells.length === column.cells.length) return { ...base, cells: [...weightedCells] };
   return {
     ...base,
-    cells: fillHeight(cells, columnHeight(column.cells, rowGap, wasTree), rowGap, nextTree),
+    cells: fillHeight(weightedCells, columnHeight(column.cells, rowGap, wasTree), rowGap, nextTree),
   };
 }
 

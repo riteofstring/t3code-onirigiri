@@ -67,7 +67,7 @@ import { pictureLog, pictureStatusRequested } from "./PictureStatusPanel";
 import { PICTURE_IDLE_BUDGET_MS } from "./panePictureIdle";
 import { useArrivalTyping } from "./useArrivalTyping";
 import { usePaneSnapshotInvalidation } from "./usePaneSnapshotInvalidation";
-import { PaneSnapshotContext, markPaneSynced, usePanePictureTheme } from "./useSavedPanePictures";
+import { PaneSnapshotContext, usePanePictureTheme } from "./useSavedPanePictures";
 
 export const SpatialWorkspaceActiveContext = createContext(true);
 
@@ -281,15 +281,15 @@ function usePaneContent(
   }, [focused, history.loading, presented, renderContent, settled, status, synced, viewReady]);
 
   useLayoutEffect(() => {
-    markPaneSynced(
+    snapshots?.markSynced?.(
       paneId,
       prepared && projectionUpdatedAt !== null
         ? { updatedAt: projectionUpdatedAt, theme: pictureTheme }
         : null,
       visualRevision,
     );
-    return () => markPaneSynced(paneId, null);
-  }, [projectionUpdatedAt, paneId, pictureTheme, prepared, visualRevision]);
+    return () => snapshots?.markSynced?.(paneId, null);
+  }, [projectionUpdatedAt, paneId, pictureTheme, prepared, snapshots, visualRevision]);
 
   const [composerShown, setComposerShown] = useState(false);
   if (composerShown && !renderContent) setComposerShown(false);

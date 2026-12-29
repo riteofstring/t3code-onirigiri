@@ -39,6 +39,19 @@ function stripGroups(mode: string, panes: readonly WorkspacePaneDefinition[]) {
     : undefined;
 }
 
+const PENDING_INTENT_TTL_MS = 15_000;
+
+interface ExpiringIntent<T> {
+  readonly value: T;
+  readonly expiresAt: number;
+}
+
+function pruneExpired<T>(map: Map<string, ExpiringIntent<T>>, now: number) {
+  for (const [key, entry] of map) {
+    if (now >= entry.expiresAt) map.delete(key);
+  }
+}
+
 export interface PendingDockOp {
   anchorPaneId: string;
   side: DockSide;
@@ -99,15 +112,20 @@ export function usePaneReconciliation({
   fitSplits,
 }: UsePaneReconciliationOptions) {
   const pendingFocusPaneIdRef = useRef<string | null>(null);
-  const pendingNewTabHostRef = useRef(new Map<string, string>());
-  const pendingRippleColumnsRef = useRef(new Map<string, RemovedColumnSlot>());
-  const pendingPlacementRef = useRef(new Map<string, PanePlacement>());
-  const pendingSplitRef = useRef(new Map<string, SplitPlacement>());
+  const pendingNewTabHostRef = useRef(new Map<string, ExpiringIntent<string>>());
+  const pendingRippleColumnsRef = useRef(new Map<string, ExpiringIntent<RemovedColumnSlot>>());
+  const pendingPlacementRef = useRef(new Map<string, ExpiringIntent<PanePlacement>>());
+  const pendingSplitRef = useRef(new Map<string, ExpiringIntent<SplitPlacement>>());
   const pendingDockRef = useRef(new Map<string, PendingDockOp>());
 
   useEffect(() => {
     const workspace = workspaceRef.current;
     if (!panes || !workspace) return;
+    const now = Date.now();
+    pruneExpired(pendingNewTabHostRef.current, now);
+    pruneExpired(pendingRippleColumnsRef.current, now);
+    pruneExpired(pendingPlacementRef.current, now);
+    pruneExpired(pendingSplitRef.current, now);
     const previous = panesRef.current ?? initialPanes;
     if (!previous || previous === panes) {
       panesRef.current = panes;
@@ -122,7 +140,7 @@ export function usePaneReconciliation({
           pendingNewTabHostRef.current.has(pane.paneId),
       );
       if (matchedTab) {
-        const tabHost = pendingNewTabHostRef.current.get(matchedTab.paneId)!;
+        const tabHost = pendingNewTabHostRef.current.get(matchedTab.paneId)!.value;
         pendingNewTabHostRef.current.delete(matchedTab.paneId);
         pendingFocusPaneIdRef.current = matchedTab.paneId;
         applyChatTabs((groups) => joinChat(groups, tabHost, matchedTab.paneId));
@@ -162,10 +180,10 @@ export function usePaneReconciliation({
       if (pendingRippleColumnsRef.current.size > 0) {
         const livePaneIds = new Set(panes.map((pane) => pane.paneId));
         const removedSlots: RemovedColumnSlot[] = [];
-        for (const [paneId, slot] of pendingRippleColumnsRef.current) {
+        for (const [paneId, entry] of pendingRippleColumnsRef.current) {
           if (livePaneIds.has(paneId)) continue;
           pendingRippleColumnsRef.current.delete(paneId);
-          removedSlots.push(slot);
+          removedSlots.push(entry.value);
         }
         if (removedSlots.length > 0) {
           current = rippleRemovedSlots(current, removedSlots, layoutMode);
@@ -203,20 +221,24 @@ export function usePaneReconciliation({
             removeToolPane(op.toolPaneId);
             if (op.shouldFocus) focusAfterOp = newDraft.paneId;
           } else if (op.kind === "place") {
-            pendingPlacementRef.current.set(newDraft.paneId, op.placement);
+            pendingPlacementRef.current.set(newDraft.paneId, {
+              value: op.placement,
+              expiresAt: now + PENDING_INTENT_TTL_MS,
+            });
             if (op.shouldFocus) pendingFocusPaneIdRef.current = newDraft.paneId;
             handledAll = false;
           } else if (op.kind === "dock") {
             pendingDockRef.current.set(newDraft.paneId, {
               anchorPaneId: op.anchorPaneId,
               side: op.side,
+              expiresAt: now + PENDING_INTENT_TTL_MS,
             });
             if (op.shouldFocus) pendingFocusPaneIdRef.current = newDraft.paneId;
             handledAll = false;
           } else if (op.kind === "split") {
             pendingSplitRef.current.set(newDraft.paneId, {
-              anchorPaneId: op.anchorPaneId,
-              position: op.position,
+              value: { anchorPaneId: op.anchorPaneId, position: op.position },
+              expiresAt: now + PENDING_INTENT_TTL_MS,
             });
             if (op.shouldFocus) pendingFocusPaneIdRef.current = newDraft.paneId;
             handledAll = false;
@@ -251,13 +273,20 @@ export function usePaneReconciliation({
           continue;
         }
         const split = splitPlacementOf(current, from);
-        if (split) pendingSplitRef.current.set(to, split);
+        if (split)
+          pendingSplitRef.current.set(to, {
+            value: split,
+            expiresAt: now + PENDING_INTENT_TTL_MS,
+          });
         else
           pendingPlacementRef.current.set(to, {
-            plane: column.planeIndex,
-            slot: column.slotIndex ?? column.index,
-            heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-            inserted: true,
+            value: {
+              plane: column.planeIndex,
+              slot: column.slotIndex ?? column.index,
+              heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
+              inserted: true,
+            },
+            expiresAt: now + PENDING_INTENT_TTL_MS,
           });
       }
       let resolvedSelectedId = selectedId;
@@ -289,13 +318,20 @@ export function usePaneReconciliation({
           continue;
         }
         const split = splitPlacementOf(current, draft.paneId);
-        if (split) pendingSplitRef.current.set(promoted, split);
+        if (split)
+          pendingSplitRef.current.set(promoted, {
+            value: split,
+            expiresAt: now + PENDING_INTENT_TTL_MS,
+          });
         else
           pendingPlacementRef.current.set(promoted, {
-            plane: column.planeIndex,
-            slot: column.slotIndex ?? column.index,
-            heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
-            inserted: false,
+            value: {
+              plane: column.planeIndex,
+              slot: column.slotIndex ?? column.index,
+              heightPx: column.cells.length === 1 ? (column.cells[0]!.heightPx ?? null) : null,
+              inserted: false,
+            },
+            expiresAt: now + PENDING_INTENT_TTL_MS,
           });
       }
       const added = panes.some((pane) => pane.paneId === pendingFocusPaneIdRef.current)
@@ -337,9 +373,10 @@ export function usePaneReconciliation({
         beside,
       );
       let next = reconciled;
-      for (const [paneId, placement] of pendingPlacementRef.current) {
+      for (const [paneId, entry] of pendingPlacementRef.current) {
         if (!panes.some((pane) => pane.paneId === paneId)) continue;
         pendingPlacementRef.current.delete(paneId);
+        const placement = entry.value;
         next = placePane(next, paneId, placement, {
           focusPaneId: focused?.paneId ?? null,
           inserted: placement.inserted ?? (grouped && !previousById.has(paneId)),
@@ -356,13 +393,17 @@ export function usePaneReconciliation({
           )
             continue;
           pendingSplitRef.current.set(pane.paneId, {
-            anchorPaneId: threadPaneId(tool.environmentId, tool.threadId),
-            position: "below",
+            value: {
+              anchorPaneId: threadPaneId(tool.environmentId, tool.threadId),
+              position: "below",
+            },
+            expiresAt: now + PENDING_INTENT_TTL_MS,
           });
         }
-      for (const [paneId, split] of pendingSplitRef.current) {
+      for (const [paneId, entry] of pendingSplitRef.current) {
         if (!panes.some((pane) => pane.paneId === paneId)) continue;
         pendingSplitRef.current.delete(paneId);
+        const split = entry.value;
         if (groups && groups.get(paneId) !== groups.get(split.anchorPaneId)) continue;
         next = placePaneInSplit(next, paneId, split, rowGap());
       }
@@ -445,25 +486,43 @@ export function usePaneReconciliation({
         pendingFocusPaneIdRef.current = paneId;
       },
       enqueuePlacement: (paneId, placement) => {
-        pendingPlacementRef.current.set(paneId, placement);
+        pendingPlacementRef.current.set(paneId, {
+          value: placement,
+          expiresAt: Date.now() + PENDING_INTENT_TTL_MS,
+        });
       },
       enqueueSplit: (paneId, split) => {
-        pendingSplitRef.current.set(paneId, split);
+        pendingSplitRef.current.set(paneId, {
+          value: split,
+          expiresAt: Date.now() + PENDING_INTENT_TTL_MS,
+        });
       },
       enqueueDock: (paneId, dock) => {
-        pendingDockRef.current.set(paneId, dock);
+        pendingDockRef.current.set(paneId, {
+          ...dock,
+          expiresAt: dock.expiresAt ?? Date.now() + PENDING_INTENT_TTL_MS,
+        });
       },
       cancelDock: (paneId, expected) => {
-        if (pendingDockRef.current.get(paneId) === expected) {
+        if (
+          pendingDockRef.current.get(paneId)?.anchorPaneId === expected.anchorPaneId &&
+          pendingDockRef.current.get(paneId)?.side === expected.side
+        ) {
           pendingDockRef.current.delete(paneId);
         }
       },
       enqueueNewTabHost: (paneId, hostPaneId) => {
-        pendingNewTabHostRef.current.set(paneId, hostPaneId);
+        pendingNewTabHostRef.current.set(paneId, {
+          value: hostPaneId,
+          expiresAt: Date.now() + PENDING_INTENT_TTL_MS,
+        });
       },
       consumeNewTabHost: (paneId) => pendingNewTabHostRef.current.delete(paneId),
       recordRippleSlot: (paneId, slot) => {
-        pendingRippleColumnsRef.current.set(paneId, slot);
+        pendingRippleColumnsRef.current.set(paneId, {
+          value: slot,
+          expiresAt: Date.now() + PENDING_INTENT_TTL_MS,
+        });
       },
     }),
     [],

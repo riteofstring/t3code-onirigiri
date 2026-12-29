@@ -1,5 +1,12 @@
 import { createContext, startTransition, use, useEffect, useState } from "react";
 
+import { subscribeInputActivity } from "./inputActivity";
+import {
+  gridDistance,
+  isAdjacentGridPosition,
+  nearestPaneId,
+  selectRecentPaneIds,
+} from "./paneLifecyclePolicy";
 import { PICTURE_IDLE_BUDGET_MS, PICTURE_REST_MS } from "./panePictureIdle";
 
 const MAX_MOUNTED = 10;
@@ -184,15 +191,7 @@ export function createPaneLifecycleStore(
     }
   };
   const recentlyViewed = (keep: Set<string>) =>
-    keepRecent
-      ? new Set(
-          [...seenAt]
-            .filter(([id]) => panes.has(id) && !keep.has(id))
-            .sort(([, a], [, b]) => b - a)
-            .slice(0, RECENT_CHATS)
-            .map(([id]) => id),
-        )
-      : new Set<string>();
+    keepRecent ? selectRecentPaneIds(seenAt, panes, keep, RECENT_CHATS) : new Set<string>();
   const capacity = (keep: Set<string>) =>
     keepRecent ? keep.size + RECENT_CHATS : Math.max(maxMounted, keep.size);
   const evictionOrder = (a: string, b: string) =>
@@ -216,28 +215,14 @@ export function createPaneLifecycleStore(
           unmount(paneId);
       });
   };
-  const adjacent = (paneId: string) => [1, 1000].includes(distance(paneId));
-  const distance = (paneId: string) => {
-    const pane = panes.get(paneId);
-    if (!pane) return Number.MAX_SAFE_INTEGER;
+  const centerPosition = () => {
     const centerId = focused ?? (overview ? overviewFocus : null);
-    const center = centerId ? panes.get(centerId) : undefined;
-    return (
-      Math.abs(pane.plane - (center?.plane ?? 0)) * 1000 + Math.abs(pane.slot - (center?.slot ?? 0))
-    );
+    return centerId ? panes.get(centerId) : undefined;
   };
+  const adjacent = (paneId: string) => isAdjacentGridPosition(panes.get(paneId), centerPosition());
+  const distance = (paneId: string) => gridDistance(panes.get(paneId), centerPosition());
   function nearest(ids: Iterable<string>, wanted?: (id: string) => boolean) {
-    let best: string | undefined;
-    let shortest = Infinity;
-    for (const id of ids) {
-      if (wanted && !wanted(id)) continue;
-      const score = distance(id);
-      if (score < shortest) {
-        best = id;
-        shortest = score;
-      }
-    }
-    return best;
+    return nearestPaneId(ids, distance, wanted);
   }
   const nextPicture = () =>
     [...panes.keys()]
@@ -457,20 +442,7 @@ export function createPaneLifecycleStore(
     if (!TEXT_EVENTS.has(event.type)) for (const listener of motionListeners) listener();
     schedule();
   };
-  const inputEvents = [
-    "keydown",
-    "pointerdown",
-    "pointerup",
-    "pointercancel",
-    "lostpointercapture",
-    "wheel",
-    "beforeinput",
-    "input",
-    "compositionstart",
-    "blur",
-  ] as const;
-  for (const type of inputEvents)
-    window.addEventListener(type, noteInput, { capture: true, passive: true });
+  const unsubscribeInput = subscribeInputActivity(noteInput);
 
   reconcile();
   const store = {
@@ -735,8 +707,7 @@ export function createPaneLifecycleStore(
       cancel();
       if (arrivalTimer !== null) clearTimeout(arrivalTimer);
       if (storedTimer !== null) clearTimeout(storedTimer);
-      for (const type of inputEvents)
-        window.removeEventListener(type, noteInput, { capture: true });
+      unsubscribeInput();
     },
   };
   return store;

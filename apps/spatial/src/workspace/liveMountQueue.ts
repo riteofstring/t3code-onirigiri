@@ -1,3 +1,4 @@
+import { subscribeInputActivity } from "./inputActivity";
 import { PICTURE_IDLE_BUDGET_MS } from "./panePictureIdle";
 
 const LIVE_INPUT_QUIET_MS = 400;
@@ -12,22 +13,21 @@ let moving = false;
 let lastInput = typeof performance !== "undefined" ? performance.now() + 800 : 0;
 let idle: number | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
-let listening = false;
+let unsubscribeInput: (() => void) | null = null;
 
-const INPUT_EVENTS = ["keydown", "pointerdown", "wheel", "beforeinput", "input"] as const;
+const LIVE_INPUT_EVENTS = new Set(["keydown", "pointerdown", "wheel", "beforeinput", "input"]);
 
-function noteInput() {
+function noteInput(event: Event) {
+  if (!LIVE_INPUT_EVENTS.has(event.type)) return;
   lastInput = performance.now();
   cancelScheduled();
   schedule();
 }
 
 function removeListeners() {
-  if (!listening || typeof window === "undefined") return;
-  listening = false;
-  for (const type of INPUT_EVENTS) {
-    window.removeEventListener(type, noteInput, { capture: true });
-  }
+  if (!unsubscribeInput) return;
+  unsubscribeInput();
+  unsubscribeInput = null;
 }
 
 function cleanupIfIdle() {
@@ -38,11 +38,8 @@ function cleanupIfIdle() {
 }
 
 function ensureListeners() {
-  if (listening || typeof window === "undefined") return;
-  listening = true;
-  for (const type of INPUT_EVENTS) {
-    window.addEventListener(type, noteInput, { capture: true, passive: true });
-  }
+  if (unsubscribeInput) return;
+  unsubscribeInput = subscribeInputActivity(noteInput);
 }
 
 function cancelScheduled() {

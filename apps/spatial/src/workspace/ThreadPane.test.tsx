@@ -20,7 +20,11 @@ import type { ThreadRouteTarget } from "@t3tools/web/src/threadRoutes";
 import { SpatialWorkspaceActiveContext, ThreadPane } from "./ThreadPane";
 import { COMPOSER_NAVIGATION } from "./composerNavigation";
 import { PaneLifecycleContext, type PaneLifecycleStore } from "./paneLifecycle";
-import { PaneSnapshotContext, type RequestPaneSnapshot } from "./useSavedPanePictures";
+import {
+  PaneSnapshotContext,
+  markPaneSynced,
+  type RequestPaneSnapshot,
+} from "./useSavedPanePictures";
 
 const state = vi.hoisted(() => ({
   revision: 0,
@@ -253,6 +257,7 @@ let snapshots: {
   request: RequestPaneSnapshot;
   invalidate: (paneId: string) => void;
   setLiveProducer: (paneId: string, present: boolean) => number;
+  markSynced: typeof markPaneSynced;
 };
 let liveProducer: boolean;
 let appComposerRef: ComposerHandleRef;
@@ -370,6 +375,7 @@ beforeEach(() => {
       liveProducer = present;
       return visualRevision;
     },
+    markSynced: markPaneSynced,
   };
   appSuppressed = false;
   container = document.createElement("div");

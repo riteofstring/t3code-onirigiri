@@ -89,16 +89,6 @@ export function useWorkspaceClose({
     settleThreadRef.current = settleThread;
   }, [settleThread]);
 
-  const closeNavTimerRef = useRef<number | null>(null);
-  useEffect(() => {
-    return () => {
-      if (closeNavTimerRef.current !== null) {
-        clearTimeout(closeNavTimerRef.current);
-        closeNavTimerRef.current = null;
-      }
-    };
-  }, []);
-
   const closeTerminal = useAtomCommand(terminalEnvironment.close, "terminal close");
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
 
@@ -149,25 +139,50 @@ export function useWorkspaceClose({
         setOpenedSettledPaneIds((current) => withoutPane(current, pane.paneId));
         setDismissedPaneIds((current) => new Set([...current, pane.paneId]));
         if (pane.surfaceKind === "draft" && routePaneIdRef.current === pane.paneId) {
-          if (closeNavTimerRef.current !== null) clearTimeout(closeNavTimerRef.current);
-          closeNavTimerRef.current = window.setTimeout(() => {
-            closeNavTimerRef.current = null;
-            const focused = workspaceRef.current?.getSnapshot().focusedPaneId;
-            const owner =
-              toolController.getPanes().find((candidate) => candidate.paneId === focused) ??
-              (panesRef.current?.find(
-                (candidate) => candidate.paneId === focused && candidate.surfaceKind === "thread",
-              )?.data as ThreadPaneData | undefined);
-            if (!owner) {
-              void router.navigate({ to: "/" });
-              return;
+          const layout = workspaceRef.current?.getLayout();
+          const candidateId = (() => {
+            if (!layout) return null;
+            const col = layout.columns.find((c) =>
+              c.cells.some((cell) => cell.paneId === pane.paneId),
+            );
+            const sameCol = col?.cells.find(
+              (cell) => cell.paneId && cell.paneId !== pane.paneId,
+            )?.paneId;
+            if (sameCol) return sameCol;
+            if (col) {
+              const colSlot = col.slotIndex ?? col.index;
+              const sameRow = layout.columns
+                .filter((c) => c !== col && c.planeIndex === col.planeIndex)
+                .toSorted(
+                  (a, b) =>
+                    Math.abs((a.slotIndex ?? a.index) - colSlot) -
+                    Math.abs((b.slotIndex ?? b.index) - colSlot),
+                );
+              const neighbor = sameRow[0]?.cells.find((cell) => cell.paneId)?.paneId;
+              if (neighbor) return neighbor;
             }
+            return (
+              layout.columns
+                .flatMap((c) => c.cells)
+                .find((cell) => cell.paneId && cell.paneId !== pane.paneId)?.paneId ?? null
+            );
+          })();
+          const owner = candidateId
+            ? (toolController.getPanes().find((candidate) => candidate.paneId === candidateId) ??
+              (panesRef.current?.find(
+                (candidate) =>
+                  candidate.paneId === candidateId && candidate.surfaceKind === "thread",
+              )?.data as ThreadPaneData | undefined))
+            : undefined;
+          if (!owner) {
+            void router.navigate({ to: "/" });
+          } else {
             requestedRoutesRef.current.add(threadPaneId(owner.environmentId, owner.threadId));
             void router.navigate({
               to: "/$environmentId/$threadId",
               params: { environmentId: owner.environmentId, threadId: owner.threadId },
             });
-          });
+          }
         }
         return false;
       }

@@ -66,8 +66,9 @@ function paneHasCommittedContent(
   paneId: string,
   expected: PaneContentRevision,
   visualRevision: number,
+  instanceSynced: ReadonlyMap<string, PaneContentRevision & { visualRevision: number }>,
 ): boolean {
-  const committed = syncedPanes.get(paneId);
+  const committed = instanceSynced.get(paneId) ?? syncedPanes.get(paneId);
   return (
     committed !== undefined &&
     committed.updatedAt >= expected.updatedAt &&
@@ -100,6 +101,11 @@ interface PaneSnapshots {
   request: RequestPaneSnapshot;
   invalidate: (paneId: string, committed?: boolean) => void;
   setLiveProducer: (paneId: string, present: boolean) => number;
+  markSynced?: (
+    paneId: string,
+    content: PaneContentRevision | null,
+    visualRevision?: number,
+  ) => void;
 }
 
 export const PaneSnapshotContext = createContext<PaneSnapshots | null>(null);
@@ -226,11 +232,9 @@ export function useSavedPanePictures(
     setSaved(next);
   }, []);
   const visualRevisions = useRef(new Map<string, number>());
-  useEffect(() => {
-    return () => {
-      syncedPanes.clear();
-    };
-  }, []);
+  const instanceSyncedPanesRef = useRef(
+    new Map<string, PaneContentRevision & { visualRevision: number }>(),
+  );
   const pictureVisualRevisions = useRef(new WeakMap<Blob, number>());
   const visualRevision = useCallback(
     (paneId: string) => visualRevisions.current.get(paneId) ?? 0,
@@ -628,7 +632,12 @@ export function useSavedPanePictures(
           revision() === before &&
           visualRevision(paneId) === beforeVisualRevision &&
           content !== undefined &&
-          paneHasCommittedContent(paneId, content, beforeVisualRevision) &&
+          paneHasCommittedContent(
+            paneId,
+            content,
+            beforeVisualRevision,
+            instanceSyncedPanesRef.current,
+          ) &&
           !snapshots.shown(element) &&
           canStart()
         );
@@ -705,7 +714,7 @@ export function useSavedPanePictures(
                 !content ||
                 liveProducersRef.current.get(paneId) === "live" ||
                 runningPanesRef.current.has(paneId) ||
-                !syncedPanes.has(paneId)
+                (!instanceSyncedPanesRef.current.has(paneId) && !syncedPanes.has(paneId))
               )
                 return false;
               const previous = savedRef.current?.get(key);
@@ -739,9 +748,20 @@ export function useSavedPanePictures(
         const previous = visualRevision(paneId);
         const next = previous + 1;
         visualRevisions.current.set(paneId, next);
+        const instanceContent = instanceSyncedPanesRef.current.get(paneId);
+        if (committed && instanceContent?.visualRevision === previous)
+          instanceSyncedPanesRef.current.set(paneId, {
+            ...instanceContent,
+            visualRevision: next,
+          });
         const content = syncedPanes.get(paneId);
         if (committed && content?.visualRevision === previous)
           syncedPanes.set(paneId, { ...content, visualRevision: next });
+      },
+      markSynced: (paneId, content, visualRev = 0) => {
+        if (content)
+          instanceSyncedPanesRef.current.set(paneId, { ...content, visualRevision: visualRev });
+        else instanceSyncedPanesRef.current.delete(paneId);
       },
       setLiveProducer: (paneId, present) => {
         if (!enabled) return visualRevision(paneId);

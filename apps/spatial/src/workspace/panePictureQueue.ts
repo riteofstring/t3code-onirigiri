@@ -1,3 +1,4 @@
+import { subscribeInputActivity } from "./inputActivity";
 import type { PictureMount } from "./paneLifecycle";
 import { PICTURE_IDLE_BUDGET_MS, PICTURE_REST_MS } from "./panePictureIdle";
 
@@ -99,18 +100,7 @@ export function createSnapshotQueue() {
     cancelScheduled();
     if (event) next();
   };
-  const inputEvents = [
-    "keydown",
-    "beforeinput",
-    "input",
-    "compositionstart",
-    "pointerdown",
-    "pointerup",
-    "pointercancel",
-    "lostpointercapture",
-    "wheel",
-    "blur",
-  ] as const;
+  let unsubscribeInput: (() => void) | null = null;
   const shown = (element: HTMLElement) =>
     (!covered || !!element.closest?.('[data-onirigiri-content-ready="true"]')) && onScreen(element);
   const cancelScheduled = () => {
@@ -314,9 +304,8 @@ export function createSnapshotQueue() {
     hasSavedPixels = nextHasSavedPixels;
     mountOf = nextMountOf;
     focusedAt = nextFocusedAt;
-    for (const type of inputEvents) {
-      window.addEventListener(type, noteInput, { capture: true, passive: true });
-    }
+    unsubscribeInput?.();
+    unsubscribeInput = subscribeInputActivity(noteInput);
     next();
     return () => {
       if (draw !== nextDraw) return;
@@ -328,9 +317,8 @@ export function createSnapshotQueue() {
       cancelScheduled();
       continuation?.resolve(false);
       continuation = null;
-      for (const type of inputEvents) {
-        window.removeEventListener(type, noteInput, { capture: true });
-      }
+      unsubscribeInput?.();
+      unsubscribeInput = null;
     };
   };
   const stop = () => {
